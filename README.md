@@ -159,3 +159,7 @@ Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also on the Gen
 ## Credits
 
 Auto Mark is adapted from *Auto Marker by Felix - Mouseover Raid Marks for Tanks* by Felix Helleckes, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, Felix!
+
+## Disclaimer
+
+FAA was made with the assistance and use of Claude AI by Anthropic, which helped write its code and documentation.
