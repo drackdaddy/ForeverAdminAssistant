@@ -48,6 +48,7 @@ local defaults = {
   tankOn = false, -- open the main tank window when a raid you lead has none
   -- Notes: notes[id] = { title, raid, text, from (sender, nil for your own), time }
   notes = {}, noteSeq = 0, noteShown = "", noteAutoOpen = true,
+  noteSamples = false, -- the sample notes were added (see Notes.lua)
   noteAlpha = 0.85, noteLocked = false, noteFontSize = 12, -- noteFontSize: notes text size
   noteWin = { point = "CENTER", x = 320, y = 60, w = 340, h = 320 },
   -- Marks bar

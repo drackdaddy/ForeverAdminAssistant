@@ -24,14 +24,104 @@ local db = ns.db
 -- right) lists your notes by raid to switch between them.
 -- Names of group members are shown in their class color (see Markdown.lua);
 -- the window is redrawn when the group changes so new members get theirs.
+-- Sample notes: four notes filed under the raid "Sample", added once
+-- (noteSamples) so players have examples to copy from. Deleted ones stay
+-- deleted.
 -- Events: GROUP_ROSTER_UPDATE (addon messages N and W, see Core.lua)
 -- SavedVariables: notes, noteSeq, noteShown, noteAutoOpen, noteAlpha,
---   noteLocked, noteWin, noteFontSize
+--   noteLocked, noteWin, noteFontSize, noteSamples
 --------------------------------------------------------------------------------
 -- Raids offered when filing a note: WoW Forever's raids. A note can also use
 -- any other name (type it in the Raid box), so raids added later need no
 -- update to be used.
 ns.RAIDS = { "General", "Barrow Deeps", "Hyjal Summit", "Onyxia's Lair" }
+
+-- The sample notes: title and Markdown text.
+local SAMPLES = {
+  { "1. How notes work", [[
+# How notes work
+Notes are written in **Markdown**. Each line stays its own line, so one assignment per line reads best.
+
+## Headings
+Start a line with `#`, `##` or `###`.
+
+## Lists
+- A bullet starts with a dash
+  - Indent two spaces for a sub-bullet
+1. Numbered lines start with a number and a dot
+
+## Styles
+**Bold** shows in gold, *italic* in light blue and `code` in light green.
+
+> A line starting with > is a quote, good for reminders.
+
+---
+
+## Icons
+Raid icons: {star} {circle} {diamond} {triangle} {moon} {square} {cross} {skull}
+Roles: {tank} {healer} {dps}
+Classes: {warrior} {paladin} {hunter} {rogue} {priest} {shaman} {mage} {warlock} {druid}
+
+Use the **Icons** and **Raid members** buttons above the editor to insert them. Names of people in your group show in their class color.
+]] },
+  { "2. Boss assignments", [[
+# Sample Boss
+> Replace the names with your raiders' First Last names.
+
+## Tanks
+{tank} {skull} Main tank: **Tank One**
+{tank} {cross} Off tank: **Tank Two**
+
+## Healers
+{healer} Tank One: **Healer One**, **Healer Two**
+{healer} Tank Two: **Healer Three**
+{healer} Raid: everyone else
+
+## Interrupts
+1. **Rogue One**
+2. **Warrior One**
+3. **Shaman One**
+
+## Phase 2
+- Stack on {star} when the boss takes off
+- Move out of fire, then back to {star}
+- `Bloodlust` on the pull of phase 2
+]] },
+  { "3. Trash kill order", [[
+# Trash kill order
+Kill in this order. Tanks pick up the marks below.
+
+{skull} Kill first
+{cross} Kill second
+{square} {mage} Polymorph
+{moon} {hunter} Freezing Trap
+{triangle} Off tank holds until {skull} and {cross} are dead
+
+---
+
+- **Don't** pull before the tank says go
+- Stay out of the next pack's range
+- Mana break after each pull if healers need it
+]] },
+  { "4. Raid rules", [[
+# Raid rules
+## Before the raid
+- Be on time: invites go out 15 minutes before the pull
+- Bring **flasks**, **food** and **weapon stones or oils**
+- Repair to full durability
+- Have FAA installed so Buff Inspection can see your buffs
+
+## During the raid
+- Answer every ready check
+- Keep chat clear on pulls
+- Follow the marks: {skull} first, then {cross}
+
+## Loot
+- Master looter hands out loot by priority
+- Main spec before off spec
+- Ask questions in whispers, not raid chat
+]] },
+}
 
 local win, scroll, body, grip
 local redrawSoon -- a redraw is waiting (group changes come in bursts)
@@ -256,6 +346,15 @@ local function Menu(_, root)
 end
 
 function ns.BuildNotes()
+  -- Fixed ids (no player is named "FAA Sample"), so they never replace a
+  -- player's own notes. "Shared by FAA" in the editor marks them as FAA's.
+  if not db.noteSamples then
+    db.noteSamples = true
+    for i, sample in ipairs(SAMPLES) do
+      db.notes["FAA Sample:" .. i] = { title = sample[1], raid = "Sample", text = strtrim(sample[2]), from = "FAA",
+        time = time() }
+    end
+  end
   -- Unnamed, so Escape doesn't close it in the middle of a fight.
   win = ns.Window(nil, db.noteWin.w, db.noteWin.h, "Notes")
   win:ClearAllPoints()
