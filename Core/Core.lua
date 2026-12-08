@@ -51,7 +51,7 @@ local defaults = {
   noteAlpha = 0.85, noteLocked = false, noteFontSize = 12, -- noteFontSize: notes text size
   noteWin = { point = "CENTER", x = 320, y = 60, w = 340, h = 320 },
   -- Marks bar
-  barOn = true, barGroupOnly = true, barRaidOnly = false, barLocked = false, barScale = 100,
+  barOn = true, barGroupOnly = true, barRaidOnly = true, barLocked = false, barScale = 100,
   barLogo = "tools", -- the options tab the bar's FAA logo opens
   barVertical = false, -- stacked layout instead of the wide one
   barCompact = false, -- no logo or row labels

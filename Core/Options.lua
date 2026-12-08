@@ -1062,7 +1062,8 @@ function ns.BuildOptions()
   Slider("Scale (%)", "barScale", 50, 200, 10, ns.RefreshMarksBar, BarOff)
   Slider("Opacity (%)", "barAlpha", 20, 100, 5, ns.RefreshMarksBar, BarOff)
   Choice("FAA logo opens", "barLogo", Nothing, BarOff, 150, 140)
-  Note("Changes made in combat apply when combat ends.")
+  Note("In a group or raid, only the leader and assistants see the bar. Changes made in combat apply when"
+    .. " combat ends.")
 
   Begin(right)
   Heading("Pull timer")

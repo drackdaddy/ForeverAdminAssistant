@@ -10,6 +10,13 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.1", date = "2026-12-08",
+    changed = {
+      "The marks bar now only shows in a group or raid for the leader and assistants, the players who can use it.",
+      "\"Only show in raid\" is now on by default for the marks bar. If you already use FAA, your current setting is kept.",
+      "The README is reorganized into short sections so it's easier to read.",
+    },
+  },
   { version = "1.0.0", date = "2026-12-07",
     added = {
       "Auto-invite by whispered keyword (anyone, guild, or guild and friends), and auto-accept of invites from guild or friends.",

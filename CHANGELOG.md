@@ -2,6 +2,13 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 1.0.1 (2026-12-08)
+
+### Changed
+- The marks bar now only shows in a group or raid for the leader and assistants, the players who can use it.
+- "Only show in raid" is now on by default for the marks bar. If you already use FAA, your current setting is kept.
+- The README is reorganized into short sections so it's easier to read.
+
 ## 1.0.0 (2026-12-07)
 
 ### Added
