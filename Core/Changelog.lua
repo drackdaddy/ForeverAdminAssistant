@@ -11,6 +11,9 @@ local _, ns = ...
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
   { version = "1.0.1", date = "2026-12-08",
+    added = {
+      "A Discord link on the General tab (/faa) for bugs, feature requests and questions.",
+    },
     changed = {
       "The marks bar now only shows in a group or raid for the leader and assistants, the players who can use it.",
       "\"Only show in raid\" is now on by default for the marks bar. If you already use FAA, your current setting is kept.",

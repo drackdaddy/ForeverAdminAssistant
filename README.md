@@ -152,6 +152,10 @@ Forever has no realms. Every character has a first name and a surname, and only 
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The marks bar uses secure buttons, so moving, resizing, showing or hiding it waits until combat ends.
 
+## Bugs, features and questions
+
+Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also on the General tab in game).
+
 ## Credits
 
 Auto Mark is adapted from *Auto Marker by Felix - Mouseover Raid Marks for Tanks* by Felix Helleckes, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, Felix!

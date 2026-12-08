@@ -7,7 +7,8 @@ local db = ns.db
 -- the game's dialog frame, a header band with the logo, name, version and a
 -- Change Log button, a sidebar on the left that picks the tab, and pages that
 -- read like a short readme (gold headings with a rule, then text and
--- settings). Tabs: General (what FAA does, slash commands, minimap icon),
+-- settings). Tabs: General (what FAA does, slash commands, minimap icon,
+-- the Discord link),
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
 -- Markdown), Mark Bar (marks bar, pull timer, Buff Inspection, Gear Inspection),
 -- Auto Mark (mouseover marking keys and settings) and Logging. It is its own window, opened
@@ -500,6 +501,29 @@ function ns.BuildOptions()
     ns.RefreshMinimap()
   end)
   Text("Click it for this window, right-click it for the notes window.")
+  Heading("Bugs, features and questions")
+  Text("Join the FAA Discord:")
+  -- Addons can't open links, so the link sits in a box to copy from. Typing
+  -- puts it back, and clicking selects it all for Ctrl+C. The template's art
+  -- reaches 6 px left of the box, hence the offsets.
+  local DISCORD = "https://discord.gg/Xja4mR87Bk"
+  local link = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+  link:SetSize(240, 20)
+  link:SetAutoFocus(false)
+  link:SetText(DISCORD)
+  link:SetCursorPosition(0)
+  link:SetScript("OnTextChanged", function(self, user)
+    if user then
+      self:SetText(DISCORD)
+      self:HighlightText()
+    end
+  end)
+  link:SetScript("OnEditFocusGained", link.HighlightText)
+  link:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
+  link:SetScript("OnEnterPressed", link.ClearFocus)
+  link:SetScript("OnEscapePressed", link.ClearFocus)
+  Place(link, 6, 6)
+  Text("Click the link, then press Ctrl+C to copy.", 6, -6)
 
   ------------------------------------------------------------------------------
   -- Invites
