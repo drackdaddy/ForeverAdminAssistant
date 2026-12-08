@@ -101,7 +101,7 @@ Set your keys on the Auto Mark tab (click a box, press a key) or in the game's K
 - **Mark key:** marks the mob under your mouse (or your target) with the next mark in your order: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star. Untick any you don't use.
 - **Marking mode:** every left click on a mob marks it.
 - **Alt + left click:** marks at any time.
-- **Fixed marks:** always give a mob the same mark, one per line, for example `Ragnaros = skull`.
+- **Fixed marks:** always give a mob the same mark. Click **Edit fixed marks** to open a window beside the options with a row per target: its name and a dropdown for its mark. **Add target** adds a row and the **x** removes one.
 
 The game allows one mark per key press or click.
 

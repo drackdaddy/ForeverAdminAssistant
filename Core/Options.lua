@@ -1212,6 +1212,11 @@ function ns.BuildOptions()
   })
   Note("One press or click sets one mark (the game's rule). In a raid, only the leader and assistants can mark.")
   Heading("Mark order")
+  -- Raid target number m's icon and name, like "Skull".
+  local function MarkText(m)
+    return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m .. ":14|t "
+      .. ns.MARK_NAMES[m]:gsub("^%l", string.upper)
+  end
   Note("Skull first, Star last. Untick the marks you don't use:")
   -- One checkbox per mark, with its icon, in order: three to a row.
   for r = 0, 2 do
@@ -1230,8 +1235,7 @@ function ns.BuildOptions()
       end)
       local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
-      label:SetText("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m .. ":14|t "
-        .. ns.MARK_NAMES[m]:gsub("^%l", string.upper))
+      label:SetText(MarkText(m))
     end
   end
 
@@ -1244,18 +1248,148 @@ function ns.BuildOptions()
   Toggle("Marking mode ends when combat starts", "amModeOff", ns.ApplyAutoMark)
   Choice("Modifier + left click marks", "amModifier", ns.ApplyAutoMark, nil, 190, 100)
   Note("Mobs that already have a mark are skipped (checked out of combat).")
-  Heading("Fixed marks")
-  Note("One per line, like " .. Key("Ragnaros = skull") .. ". That mob always gets that mark. Names are"
-    .. " read out of combat, so mark these before the pull.")
-  local rulesBox, rulesEdit = MultiEdit(page, function(text)
-    db.amRules = text
-    ns.ApplyAutoMark()
-  end)
-  rulesBox:SetHeight(110)
-  Place(rulesBox, 8, 0, true)
-  rulesBox:SetScript("OnShow", function()
-    if not rulesEdit:HasFocus() then rulesEdit:SetText(db.amRules) end
-  end)
+  -- Fixed marks. In a block so its locals don't add to this long function's (Lua allows 200).
+  do
+    Heading("Fixed marks")
+    Note("A mob on this list always gets its mark. Names are read out of combat, so mark these before the pull.")
+    -- The button opens the Fixed marks window (below); the count beside it.
+    local fixedPanel
+    local fixedButton = Action("Edit fixed marks", function() fixedPanel:SetShown(not fixedPanel:IsShown()) end, 160)
+    local countText = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    countText:SetPoint("LEFT", fixedButton, "RIGHT", 10, 0)
+    local function DrawCount()
+      local n = #ns.FixedMarks()
+      countText:SetText(n == 0 and Muted("None yet") or n == 1 and "1 target" or n .. " targets")
+    end
+    fixedButton:SetScript("OnShow", DrawCount)
+
+    -- Fixed marks window: a panel beside the options window (like the Notes
+    -- tab's Help) with a row per target: its name and a dropdown for its mark.
+    -- Every edit is saved to amRules as "Name = mark" lines, the format
+    -- AutoMark.lua reads; rows with no name are left out. Add target adds a
+    -- row; the x on a row removes it. It closes with the Auto Mark tab.
+    local fixed = {} -- the rows being edited: { name, raid target number }
+    local rows, ROW_H = {}, 28
+    fixedPanel = CreateFrame("Frame", nil, pages.marking, "BackdropTemplate")
+    fixedPanel:SetSize(360, HEIGHT)
+    fixedPanel:SetPoint("TOPLEFT", opt, "TOPRIGHT", -4, 0)
+    fixedPanel:SetBackdrop(DIALOG)
+    fixedPanel:EnableMouse(true)
+    fixedPanel:Hide()
+    pages.marking:HookScript("OnHide", function() fixedPanel:Hide() end)
+    CreateFrame("Button", nil, fixedPanel, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -2, -4)
+    local fixedTitle = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    fixedTitle:SetPoint("TOPLEFT", 22, -20)
+    fixedTitle:SetText("Fixed marks")
+    for _, col in ipairs({ { "Target name", 24 }, { "Mark", 190 } }) do
+      local fs = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      fs:SetPoint("TOPLEFT", col[2], -52)
+      fs:SetText(col[1])
+    end
+    local headRule = fixedPanel:CreateTexture(nil, "ARTWORK")
+    headRule:SetHeight(1)
+    headRule:SetPoint("TOPLEFT", 20, -68)
+    headRule:SetPoint("TOPRIGHT", -20, -68)
+    headRule:SetColorTexture(RGB("accent", 0.35))
+
+    local fixedNote = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fixedNote:SetPoint("BOTTOMLEFT", 22, 20)
+    fixedNote:SetPoint("BOTTOMRIGHT", -22, 20)
+    fixedNote:SetJustifyH("LEFT")
+    fixedNote:SetSpacing(4)
+    fixedNote:SetTextColor(RGB("muted"))
+    fixedNote:SetText("Type the name as the game shows it (any letter case). Names are read out of combat, so"
+      .. " mark these before the pull.")
+    local add = CreateFrame("Button", nil, fixedPanel, "UIPanelButtonTemplate")
+    add:SetSize(120, 22)
+    add:SetPoint("BOTTOMLEFT", fixedNote, "TOPLEFT", 0, 10)
+    add:SetText("Add target")
+
+    local scroll = CreateFrame("ScrollFrame", nil, fixedPanel, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 18, -74)
+    scroll:SetPoint("RIGHT", -40, 0)
+    scroll:SetPoint("BOTTOM", add, "TOP", 0, 10)
+    local list = CreateFrame("Frame", nil, scroll)
+    list:SetSize(300, 1)
+    scroll:SetScrollChild(list)
+    local empty = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    empty:SetPoint("TOPLEFT", 24, -84)
+    empty:SetText(Muted("No fixed marks yet. Click Add target."))
+
+    local function SaveFixed()
+      local lines = {}
+      for _, f in ipairs(fixed) do
+        local name = strtrim(f[1])
+        if name ~= "" then lines[#lines + 1] = name .. " = " .. ns.MARK_NAMES[f[2]] end
+      end
+      db.amRules = table.concat(lines, "\n")
+      DrawCount()
+    end
+
+    local DrawFixed
+    -- Row i of the list: a name box, a mark dropdown and an x that removes it.
+    local function FixedRow(i)
+      local row = CreateFrame("Frame", nil, list)
+      row:SetSize(300, ROW_H)
+      row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+      row.name = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+      row.name:SetSize(160, 20)
+      row.name:SetPoint("LEFT", 6, 0)
+      row.name:SetAutoFocus(false)
+      row.name:SetScript("OnEnterPressed", row.name.ClearFocus)
+      row.name:SetScript("OnEscapePressed", row.name.ClearFocus)
+      row.name:SetScript("OnTextChanged", function(self, user)
+        if user then
+          fixed[i][1] = self:GetText()
+          SaveFixed()
+        end
+      end)
+      row.mark = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
+      row.mark:SetWidth(100)
+      row.mark:SetPoint("LEFT", 172, 0)
+      row.mark:SetupMenu(function(_, root)
+        for _, m in ipairs(ns.MARK_ORDER) do
+          root:CreateRadio(MarkText(m), function() return fixed[i] and fixed[i][2] == m end, function()
+            fixed[i][2] = m
+            SaveFixed()
+          end)
+        end
+      end)
+      local remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
+      remove:SetSize(24, 24)
+      remove:SetPoint("LEFT", row.mark, "RIGHT", 2, 0)
+      remove:SetScript("OnClick", function()
+        table.remove(fixed, i)
+        SaveFixed()
+        DrawFixed()
+      end)
+      return row
+    end
+
+    DrawFixed = function()
+      for i, f in ipairs(fixed) do
+        rows[i] = rows[i] or FixedRow(i)
+        rows[i]:Show()
+        if not rows[i].name:HasFocus() then rows[i].name:SetText(f[1]) end
+        rows[i].mark:GenerateMenu()
+      end
+      for i = #fixed + 1, #rows do rows[i]:Hide() end
+      list:SetHeight(math.max(1, #fixed * ROW_H))
+      empty:SetShown(fixed[1] == nil)
+    end
+
+    add:SetScript("OnClick", function()
+      fixed[#fixed + 1] = { "", 8 }
+      DrawFixed()
+      scroll:UpdateScrollChildRect()
+      scroll:SetVerticalScroll(scroll:GetVerticalScrollRange())
+      rows[#fixed].name:SetFocus()
+    end)
+    fixedPanel:SetScript("OnShow", function()
+      fixed = ns.FixedMarks()
+      DrawFixed()
+    end)
+  end
   Heading("Credits")
   Text("Auto Mark is adapted from " .. Key("Auto Marker by Felix") .. " (Mouseover Raid Marks for Tanks) by"
     .. " Felix Helleckes, used under the MIT License. Thank you, Felix!")

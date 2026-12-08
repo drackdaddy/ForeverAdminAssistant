@@ -16,6 +16,7 @@ ns.CHANGELOG = {
       "A Discord link on the General tab (/faa) for bugs, feature requests and questions.",
     },
     changed = {
+      "Auto Mark: fixed marks now have their own window. Click Edit fixed marks to list each target's name with a dropdown for its mark, add targets and remove them. Your existing fixed marks carry over.",
       "The marks bar now only shows in a group or raid for the leader and assistants, the players who can use it.",
       "\"Only show in raid\" is now on by default for the marks bar. If you already use FAA, your current setting is kept.",
       "The README is reorganized into short sections so it's easier to read.",
