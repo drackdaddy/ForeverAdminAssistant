@@ -1,0 +1,650 @@
+local addonName, ns = ...
+local db = ns.db
+
+--------------------------------------------------------------------------------
+-- Buff Inspection
+-- The first tab of the inspection window (see Inspection.lua), opened when a
+-- ready check starts: one row per group member
+-- (name in class color, ready check answer and durability), in one of two
+-- views, switched with the "Compact view" checkbox at its top right and
+-- remembered:
+--   Expanded: a grid with a column for Food, Flask, Elixirs and each class
+--     buff kept on all raid long: Intellect, Fortitude, Spirit, Shadow
+--     Protection, Mark of the Wild and the five Blessings. Columns are grouped
+--     under the giving class's icon, with a class-colored underline and a
+--     faint band of that color behind them, and each column is headed by its
+--     buff's icon (hover it for the buff's name). Until someone in the group
+--     has a buff, its header shows the game's usual icon for it; then it shows
+--     the real one. A buff a member has shows its icon (with the time left
+--     when under 5 minutes; hover for its tooltip); a missing one a dim red x.
+--     The Flask and Elixirs cells show the first one with "+n" for more;
+--     hovering lists every flask or elixir that member has.
+--   What counts: a class's buffs only when someone of that class is in the
+--     group (the other headers are greyed out, their cells never a red x),
+--     and blessings only as many as there are paladins, since each gives a
+--     player one (no more than the blessings that do that player good).
+--   Compact: a bar of how many of those buffs each member has and, in words,
+--     only the missing ones, each in the giving class's color.
+-- Buffs that do nothing for a member's class are ignored for them (blank,
+-- never "missing", not counted): Intellect, Wisdom and Spirit for Warriors
+-- and Rogues, Might for Mages, Priests and Warlocks.
+-- Members out of range say so; buffs the game keeps secret (in combat) count
+-- as unknown, never as missing. It updates while open, and Refresh reads
+-- everything again. /faa buffs opens it.
+-- Buffs are recognized by their English names (GROUPS, FLASKS, ELIXIRS below).
+-- Durability and weapon enhancements (sharpening and weight stones, oils):
+-- the game only tells an addon its own player's, so each FAA user sends
+-- theirs (one short addon message, DU) when a ready check starts. Members
+-- without FAA show "-" for durability and a blank Weapon cell.
+-- Weapon counts only hands holding a weapon (a shield or off-hand item can't
+-- take a stone or oil), so dual wielders need both done; one done of two shows
+-- the icon with a red "1/2". No weapon at all: the cell stays blank.
+-- Who sees it (and Gear Inspection, which follows the same rule): the group
+-- leader and raid assistants always. Everyone else only when the group
+-- leader has "Open for all Raiders" on: the leader's FAA says so to the
+-- group when a ready check starts (addon message BP, see Core.lua). "Show it on ready checks" turns the pop-up off for yourself.
+-- Events: READY_CHECK, READY_CHECK_CONFIRM, UNIT_AURA, GROUP_ROSTER_UPDATE
+-- SavedVariables: buffWindow, buffOpen, buffCompact
+--------------------------------------------------------------------------------
+-- Flask buffs: any name with "Flask" in it, and these (named after their
+-- effect). Elixir buffs: any name with "Elixir" in it, and these.
+local FLASKS = { ["Supreme Power"] = true, ["Distilled Wisdom"] = true, ["Chromatic Resistance"] = true,
+  ["Petrification"] = true }
+local ELIXIRS = { ["Greater Agility"] = true, ["Greater Intellect"] = true, ["Greater Firepower"] = true,
+  ["Greater Armor"] = true, ["Mana Regeneration"] = true }
+-- Classes without mana, and pure casters: buffs that do them no good.
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+local CASTERS = { MAGE = true, PRIEST = true, WARLOCK = true }
+local I = "Interface\\Icons\\"
+-- Column groups: the giving class (its token and icon in Assets\Emoji; none
+-- for consumables) and its columns: short label (the compact view's word),
+-- the buff names that fill it (or kind "flask"/"elixir"), the classes it is
+-- ignored for and the header icon (the game's usual icon for the buff).
+local GROUPS = {
+  { cols = {
+    { label = "Food", names = { "Well Fed" }, icon = I .. "Spell_Misc_Food" },
+    { label = "Flask", kind = "flask", icon = I .. "INV_Potion_62" },
+    { label = "Elixirs", kind = "elixir", icon = I .. "INV_Potion_32" },
+    { label = "Weapon", kind = "weapon", icon = I .. "INV_Stone_SharpeningStone_05" } } },
+  { class = "MAGE", icon = "mage", cols = {
+    { label = "Int", names = { "Arcane Intellect", "Arcane Brilliance" }, skip = NO_MANA,
+      icon = I .. "Spell_Holy_MagicalSentry" } } },
+  { class = "PRIEST", icon = "priest", cols = {
+    { label = "Fort", names = { "Power Word: Fortitude", "Prayer of Fortitude" }, icon = I .. "Spell_Holy_WordFortitude" },
+    { label = "Spirit", names = { "Divine Spirit", "Prayer of Spirit" }, skip = NO_MANA,
+      icon = I .. "Spell_Holy_DivineSpirit" },
+    { label = "Shadow", names = { "Shadow Protection", "Prayer of Shadow Protection" },
+      icon = I .. "Spell_Shadow_AntiShadow" } } },
+  { class = "DRUID", icon = "druid", cols = {
+    { label = "Mark", names = { "Mark of the Wild", "Gift of the Wild" }, icon = I .. "Spell_Nature_Regeneration" } } },
+  -- Each paladin gives each player one blessing (perGiver).
+  { class = "PALADIN", icon = "paladin", perGiver = true, cols = {
+    { label = "Kings", names = { "Blessing of Kings", "Greater Blessing of Kings" }, icon = I .. "Spell_Magic_MageArmor" },
+    { label = "Might", names = { "Blessing of Might", "Greater Blessing of Might" }, skip = CASTERS,
+      icon = I .. "Spell_Holy_FistOfJustice" },
+    { label = "Wisdom", names = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }, skip = NO_MANA,
+      icon = I .. "Spell_Holy_SealOfWisdom" },
+    { label = "Light", names = { "Blessing of Light", "Greater Blessing of Light" },
+      icon = I .. "Spell_Holy_PrayerOfHealing02" },
+    { label = "Salv", names = { "Blessing of Salvation", "Greater Blessing of Salvation" },
+      icon = I .. "Spell_Holy_SealOfSalvation" } } },
+}
+local STATUS = {
+  ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
+  notready = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+  waiting = "Interface\\RaidFrame\\ReadyCheck-Waiting",
+}
+local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
+local ICON, COL, GROUP_GAP, ROW_H, MAX_ROWS = 28, 34, 10, 38, 40 -- icons and rows as in Gear Inspection
+local NAME_X, READY_X, GRID_X = 4, 160, 192 -- row positions, px from its left
+local BAR_W = 120 -- compact view's buff bar
+local columns = {} -- every column in order (GROUPS' entries), with its x and group
+local headIcons = {} -- the header icon of each column
+local GRID_W, ROW_W
+local page, body, toggle -- page: the Buff Inspection tab (see Inspection.lua)
+local rows, expandedOnly, compactOnly = {}, {}, {}
+local durability = {} -- [name key] = percent, as each FAA user reported it
+-- [name key] = { main hand, off hand }: the GetTime() each weapon enhancement
+-- ends (0 for none), as each FAA user reported it.
+local weapons = {}
+local allowed -- the group leader has opened the window to raiders
+local drawSoon
+
+do -- lay out the columns once
+  local x = 0
+  for _, g in ipairs(GROUPS) do
+    g.x = x
+    for _, col in ipairs(g.cols) do
+      col.skip, col.group, col.x = col.skip or {}, g, x
+      columns[#columns + 1] = col
+      x = x + COL
+    end
+    g.w = x - g.x
+    x = x + GROUP_GAP
+  end
+  GRID_W = x - GROUP_GAP
+  ROW_W = GRID_X + GRID_W + 60
+end
+
+-- Class color of group g (grey for consumables), as a ColorMixin.
+local function GroupColor(g)
+  return g.class and C_ClassColor.GetClassColor(g.class) or CreateColor(0.75, 0.75, 0.75)
+end
+
+-- Your durability: the percent left over everything you wear, or nil when
+-- nothing worn has durability.
+local function MyDurability()
+  local cur, max = 0, 0
+  for slot = 1, 19 do
+    local c, m = GetInventoryItemDurability(slot)
+    if c and m then
+      cur, max = cur + c, max + m
+    end
+  end
+  return max > 0 and math.floor(cur / max * 100 + 0.5) or nil
+end
+
+-- Whether you hold a weapon in inventory slot (16 main hand, 17 off hand).
+local function HoldsWeapon(slot)
+  local id = GetInventoryItemID("player", slot)
+  return id ~= nil and select(6, C_Item.GetItemInfoInstant(id)) == Enum.ItemClass.Weapon
+end
+
+-- Seconds left on your weapon enhancements: main hand, off hand (0 for none,
+-- -1 when that hand holds no weapon); nil when the game keeps them secret.
+local function MyWeapons()
+  local hasMain, mainMs, _, _, hasOff, offMs = GetWeaponEnchantInfo()
+  if issecretvalue(mainMs) or issecretvalue(offMs) then return end
+  local main = not HoldsWeapon(16) and -1 or hasMain and math.floor(mainMs / 1000) or 0
+  local off = not HoldsWeapon(17) and -1 or hasOff and math.floor(offMs / 1000) or 0
+  return main, off
+end
+
+-- Saves the weapon enhancements of the player with name key key, given as
+-- seconds left on main and off hand (as MyWeapons gives them).
+local function SaveWeapons(key, main, off)
+  if not main or not off then return end
+  local now = GetTime()
+  local function Ends(sec) return sec >= 0 and (sec > 0 and now + sec or 0) or false end
+  weapons[key] = { Ends(main), Ends(off) }
+end
+
+-- For w (an entry of weapons: per hand, the GetTime() its enhancement ends, 0
+-- for none, false for no weapon): how many hands hold a weapon, how many of
+-- those are enhanced, and the Weapon cell's stand-in aura (the column icon,
+-- and when the soonest enhancement ends) or nil when none is.
+local function WeaponState(w, icon)
+  local now, need, done, ends = GetTime(), 0, 0, nil
+  for _, t in ipairs(w) do
+    if t then
+      need = need + 1
+      if t > now then
+        done = done + 1
+        if not ends or t < ends then ends = t end
+      end
+    end
+  end
+  return need, done, ends and { icon = icon, expirationTime = ends }
+end
+
+-- Time left on aura as short text ("45s", "4m") when under 5 minutes.
+local function Left(aura)
+  if issecretvalue(aura.expirationTime) or not aura.expirationTime or aura.expirationTime == 0 then return "" end
+  local left = aura.expirationTime - GetTime()
+  if left >= 300 or left <= 0 then return "" end
+  return left < 60 and math.floor(left) .. "s" or math.floor(left / 60) .. "m"
+end
+
+-- Which consumable kind ("flask" or "elixir") a buff is, or nil.
+local function Kind(name)
+  if FLASKS[name] or name:find("Flask") then return "flask" end
+  if ELIXIRS[name] or name:find("Elixir") then return "elixir" end
+end
+
+-- unit's buffs: the aura filling each column (by column index), whether they
+-- could all be read (in range and none secret), and their flasks and elixirs
+-- (lists of auras, by kind).
+local function ReadBuffs(unit)
+  local byName, kinds, known = {}, { flask = {}, elixir = {} }, UnitIsConnected(unit) and UnitIsVisible(unit)
+  if known then
+    for index = 1, 40 do
+      local aura = C_UnitAuras.GetAuraDataByIndex(unit, index, "HELPFUL")
+      if not aura then break end
+      if issecretvalue(aura.name) or issecretvalue(aura.icon) or issecretvalue(aura.auraInstanceID) then
+        known = false
+      else
+        byName[aura.name] = aura
+        local kind = Kind(aura.name)
+        if kind then table.insert(kinds[kind], aura) end
+      end
+    end
+  end
+  local found = {}
+  for i, col in ipairs(columns) do
+    if col.kind then
+      found[i] = kinds[col.kind] and kinds[col.kind][1]
+    else
+      for _, name in ipairs(col.names) do found[i] = found[i] or byName[name] end
+    end
+  end
+  return found, known, kinds
+end
+
+-- Shows aura in grid cell b (unit for its tooltip); with no aura, a dim red x
+-- when known missing, or blank.
+-- list: every flask or elixir they have, for the Flask and Elixirs cells.
+local function Fill(b, unit, aura, known, list)
+  b.unit, b.auraID, b.list = unit, aura and aura.auraInstanceID, list
+  b.icon:SetTexture(aura and aura.icon)
+  b.time:SetText(aura and Left(aura) or "")
+  b.more:SetText(list and #list > 1 and "+" .. (#list - 1) or "")
+  b.x:SetShown(not aura and known)
+end
+
+local function Draw()
+  local compact = db.buffCompact
+  for _, r in ipairs(expandedOnly) do r:SetShown(not compact) end
+  for _, r in ipairs(compactOnly) do r:SetShown(compact) end
+  toggle:SetChecked(compact)
+
+  local list = {}
+  for _, unit in ipairs(ns.GroupUnits()) do
+    local name = ns.FullName(unit)
+    if name then list[#list + 1] = { unit = unit, name = name, class = select(2, UnitClass(unit)) } end
+  end
+  table.sort(list, function(a, b) return a.name < b.name end)
+  durability[ns.Key(ns.me)] = MyDurability()
+  SaveWeapons(ns.Key(ns.me), MyWeapons())
+
+  -- Class buffs only count when someone of that class is in the group; the
+  -- headers of the others are greyed out.
+  local givers = {} -- [class] = how many are in the group
+  for _, e in ipairs(list) do
+    if e.class then givers[e.class] = (givers[e.class] or 0) + 1 end
+  end
+  local function Possible(col) return not col.group.class or givers[col.group.class] ~= nil end
+  for c, col in ipairs(columns) do
+    headIcons[c]:SetDesaturated(not Possible(col))
+    headIcons[c]:SetAlpha(Possible(col) and 1 or 0.35)
+  end
+
+  for i, row in ipairs(rows) do
+    local e = list[i]
+    row:SetShown(e ~= nil)
+    if e then
+      local color = e.class and C_ClassColor.GetClassColor(e.class)
+      row.name:SetText(color and color:WrapTextInColorCode(e.name) or e.name)
+      row.status:SetTexture(STATUS[GetReadyCheckStatus(e.unit) or ""])
+      local inRange = UnitIsConnected(e.unit) and UnitIsVisible(e.unit)
+      local found, known, kinds = ReadBuffs(e.unit)
+      -- Weapon enhancements come from the member's FAA, not their buffs.
+      local w = weapons[ns.Key(e.name)]
+      row.note:SetText(inRange and "" or "out of range")
+
+      -- Blessings this member can get: one per paladin in the group, at most
+      -- one per blessing that does them good; and how many they have.
+      local blessings, blessed = {}, {}
+      for c, col in ipairs(columns) do
+        local g = col.group
+        if g.perGiver and not col.skip[e.class] then
+          blessings[g] = (blessings[g] or 0) + 1
+          if found[c] then blessed[g] = (blessed[g] or 0) + 1 end
+        end
+      end
+      for g, n in pairs(blessings) do blessings[g] = math.min(n, givers[g.class] or 0) end
+
+      -- Expanded: one cell per column.
+      row.grid:SetShown(not compact and inRange)
+      -- Buffs that do nothing for this member's class are left blank, and so
+      -- are missing ones no one in the group can give (or, for blessings, when
+      -- they already have as many as the paladins can give).
+      for c, col in ipairs(columns) do
+        local g = col.group
+        local enough = g.perGiver and (blessed[g] or 0) >= (blessings[g] or 0)
+        if col.skip[e.class] then
+          Fill(row.cells[c], e.unit, nil, false)
+        elseif not Possible(col) or enough then
+          Fill(row.cells[c], e.unit, found[c], false)
+        elseif col.kind == "weapon" then
+          local need, done, aura = 0, 0, nil
+          if w then need, done, aura = WeaponState(w, col.icon) end
+          Fill(row.cells[c], e.unit, aura, need > 0)
+          row.cells[c].weapon = need > 0 and w or nil
+          if done > 0 and done < need then row.cells[c].more:SetText("|cffff4040" .. done .. "/" .. need .. "|r") end
+        else
+          Fill(row.cells[c], e.unit, found[c], known, col.kind and kinds[col.kind])
+          -- Once someone has a buff, its header shows the real icon.
+          if found[c] and not col.kind then headIcons[c]:SetTexture(found[c].icon) end
+        end
+      end
+
+      -- Compact: bar of the buffs that count for this member's class, and the
+      -- missing ones in words.
+      local had, count, missing = 0, 0, {}
+      for c, col in ipairs(columns) do
+        local has, label, counts = found[c], col.label, true
+        if col.kind == "weapon" then
+          -- Without FAA (no answer) or a weapon, Weapon isn't counted.
+          local need, done = 0, 0
+          if w then need, done = WeaponState(w, col.icon) end
+          counts, has = need > 0, need > 0 and done == need
+          if done > 0 and not has then label = label .. (" (%d of %d)"):format(done, need) end
+        end
+        if counts and not col.skip[e.class] and not col.group.perGiver and Possible(col) then
+          count = count + 1
+          if has then
+            had = had + 1
+          elseif known then
+            missing[#missing + 1] = GroupColor(col.group):WrapTextInColorCode(label)
+          end
+        end
+      end
+      -- Blessings count as many as the paladins can give.
+      for g, n in pairs(blessings) do
+        local got = math.min(blessed[g] or 0, n)
+        count, had = count + n, had + got
+        if got < n and known then
+          missing[#missing + 1] = GroupColor(g):WrapTextInColorCode(("Blessings (%d of %d)"):format(got, n))
+        end
+      end
+      row.summary:SetShown(compact and inRange)
+      row.fill:SetShown(had > 0)
+      row.fill:SetWidth(math.max(1, BAR_W * had / count))
+      row.count:SetText(had .. " / " .. count .. " buffs")
+      if not inRange then
+        row.missing:SetText("")
+      elseif not known then
+        row.missing:SetText("|cffaaaaaaSome buffs are hidden in combat.|r")
+      elseif missing[1] then
+        row.missing:SetText("|cffff6b6bMissing:|r " .. table.concat(missing, ", "))
+      else
+        row.missing:SetText("|cff6fd46fAll buffs|r")
+      end
+
+      local pct = durability[ns.Key(e.name)]
+      if pct then
+        row.repair:SetText(pct .. "%")
+        row.repair:SetTextColor(pct < 50 and 1 or (100 - pct) / 50, pct >= 50 and 1 or pct / 50, 0.2)
+      else
+        row.repair:SetText("-")
+        row.repair:SetTextColor(0.6, 0.6, 0.6)
+      end
+    end
+  end
+  body:SetHeight(math.max(1, math.min(#list, MAX_ROWS) * ROW_H))
+end
+
+local function Open()
+  ns.ShowInspection("buffs")
+  Draw()
+end
+
+-- Whether you may open the inspection window's tabs: out of a group, as
+-- leader or assistant, or when the group leader opened them to raiders.
+-- Prints why not when you may not.
+function ns.MayInspect()
+  if not IsInGroup() or ns.IsLead("player") or allowed then return true end
+  ns.Print("The inspection window is only open to leaders and assistants in this group.")
+end
+
+-- Opens the window by hand (/faa buffs, the Mark Bar tab, the marks bar)
+-- when you may see it.
+function ns.OpenBuffCheck()
+  if ns.MayInspect() then Open() end
+end
+
+-- The group leader opened the window to raiders for this ready check.
+ns.comm.BP = function(sender, payload)
+  local unit = ns.UnitByName(sender)
+  if payload ~= "1" or not unit or not UnitIsGroupLeader(unit) then return end
+  allowed = true
+  if db.buffWindow and not ns.IsLead("player") then Open() end
+end
+
+-- A group member's durability and weapon enhancements: "percent,main,off"
+-- (percent empty when nothing they wear has durability; main and off the
+-- seconds left on each hand's enhancement, 0 for none, -1 for no weapon).
+ns.comm.DU = function(sender, payload)
+  if not ns.UnitByName(sender) then return end
+  local pct, main, off = strsplit(",", payload)
+  local key = ns.Key(sender)
+  durability[key] = tonumber(pct)
+  SaveWeapons(key, tonumber(main), tonumber(off))
+  if page:IsVisible() then Draw() end
+end
+
+-- New grid cell on parent at x px from its left, with a tooltip for its buff
+-- (or, for Flask and Elixirs, a list headed title of every one they have).
+local function Cell(parent, x, title)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(ICON, ICON)
+  b:SetPoint("LEFT", x + (COL - ICON) / 2, 0)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.time = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  b.time:SetPoint("BOTTOM", 0, 1)
+  b.more = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  b.more:SetPoint("TOPRIGHT", 1, -1)
+  b.x = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  b.x:SetPoint("CENTER", 0, 1)
+  b.x:SetText("x")
+  b.x:SetTextColor(0.8, 0.15, 0.15, 0.75)
+  b:SetScript("OnEnter", function(self)
+    if not self.auraID and not self.weapon then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if self.weapon then
+      GameTooltip:SetText("Weapon enhancements", 1, 1, 1)
+      for i, hand in ipairs({ "Main hand", "Off hand" }) do
+        local t = self.weapon[i]
+        local left = t and t - GetTime() or 0
+        GameTooltip:AddLine(hand .. ": " .. (not t and "|cffaaaaaano weapon|r"
+          or left > 0 and SecondsToTime(left) or "|cffff4040none|r"))
+      end
+    elseif self.list then
+      GameTooltip:SetText(title, 1, 1, 1)
+      for _, aura in ipairs(self.list) do
+        local left = Left(aura)
+        GameTooltip:AddLine("|T" .. aura.icon .. ":14|t " .. aura.name .. (left ~= "" and "  (" .. left .. ")" or ""))
+      end
+    else
+      GameTooltip:SetUnitBuffByAuraInstanceID(self.unit, self.auraID, "HELPFUL")
+    end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", GameTooltip_Hide)
+  return b
+end
+
+function ns.BuildBuffCheck()
+  page = ns.InspectionPage("buffs", "Buff Inspection", ROW_W + 54, 560, ns.OpenBuffCheck)
+  -- "Compact view" checkbox at the top right: ticked shows the compact view.
+  local toggleLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  toggleLabel:SetPoint("TOPRIGHT", -34, -18)
+  toggleLabel:SetText("Compact view")
+  toggle = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  toggle:SetSize(24, 24)
+  toggle:SetPoint("RIGHT", toggleLabel, "LEFT", -2, 0)
+  toggle:SetScript("OnClick", function(self)
+    db.buffCompact = self:GetChecked()
+    Draw()
+  end)
+
+  -- Header heights, px from the window's top: class icons, their underline,
+  -- the column icons, the text labels, the rows.
+  local LEFT, ICON_Y, LINE_Y, HEAD_Y, FLAT_Y, TOP = 18, -44, -62, -68, -76, -104
+  -- Text label on the window, x px from the rows' left edge, at y.
+  local function Label(text, x, y, w, color, template)
+    local fs = page:CreateFontString(nil, "OVERLAY", template or "GameFontNormalSmall")
+    fs:SetPoint("TOPLEFT", LEFT + x, y)
+    if w then
+      fs:SetWidth(w)
+      fs:SetJustifyH("CENTER")
+      fs:SetWordWrap(false)
+    end
+    fs:SetText(text)
+    if color then fs:SetTextColor(color:GetRGB()) end
+    return fs
+  end
+  Label("Name", NAME_X, FLAT_Y)
+  Label("Ready", READY_X - 6, FLAT_Y)
+  Label("Repair", GRID_X + GRID_W + 12, FLAT_Y)
+
+  -- Expanded header: class icon (or "Consumables") over each group with a
+  -- colored underline, the column icons under it.
+  for _, g in ipairs(GROUPS) do
+    local color = GroupColor(g)
+    local x = GRID_X + g.x
+    local top
+    if g.icon then
+      top = page:CreateTexture(nil, "ARTWORK")
+      top:SetSize(16, 16)
+      top:SetPoint("TOPLEFT", LEFT + x + (g.w - 16) / 2, ICON_Y)
+      top:SetTexture(EMOJI .. g.icon)
+    else
+      top = Label("Consumables", x, ICON_Y - 2, g.w, color, "GameFontHighlightSmall")
+    end
+    local line = page:CreateTexture(nil, "ARTWORK")
+    line:SetPoint("TOPLEFT", LEFT + x, LINE_Y)
+    line:SetSize(g.w, 2)
+    line:SetColorTexture(color.r, color.g, color.b, 0.55)
+    expandedOnly[#expandedOnly + 1] = top
+    expandedOnly[#expandedOnly + 1] = line
+  end
+  -- Column icons; hover one for the buff it checks and who it doesn't count for.
+  for c, col in ipairs(columns) do
+    local b = CreateFrame("Button", nil, page)
+    b:SetSize(ICON, ICON)
+    b:SetPoint("TOPLEFT", LEFT + GRID_X + col.x + (COL - ICON) / 2, HEAD_Y)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexture(col.icon)
+    headIcons[c] = icon
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      if col.kind == "weapon" then
+        GameTooltip:SetText("Weapon enhancement", 1, 1, 1)
+        GameTooltip:AddLine("Sharpening stones, weight stones and oils. Only shown for players with FAA.",
+          nil, nil, nil, true)
+      elseif col.kind then
+        GameTooltip:SetText(col.label, 1, 1, 1)
+        GameTooltip:AddLine("Hover a player's cell to list theirs.", nil, nil, nil, true)
+      else
+        GameTooltip:SetText(col.names[1], GroupColor(col.group):GetRGB())
+        for i = 2, #col.names do GameTooltip:AddLine("or " .. col.names[i]) end
+      end
+      local skipped = {}
+      for class in pairs(col.skip) do skipped[#skipped + 1] = LOCALIZED_CLASS_NAMES_MALE[class] end
+      if skipped[1] then
+        table.sort(skipped)
+        GameTooltip:AddLine("Not counted for " .. table.concat(skipped, ", ") .. ".", 0.6, 0.6, 0.6, true)
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    expandedOnly[#expandedOnly + 1] = b
+  end
+  -- Compact header.
+  compactOnly[#compactOnly + 1] = Label("Buffs", GRID_X, FLAT_Y)
+  compactOnly[#compactOnly + 1] = Label("Missing", GRID_X + BAR_W + 16, FLAT_Y)
+
+  local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", LEFT, TOP)
+  scroll:SetPoint("BOTTOMRIGHT", -36, 48)
+  -- Refresh: reads everyone's buffs again (durability and weapons come in on
+  -- each ready check).
+  local refresh = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+  refresh:SetSize(90, 22)
+  refresh:SetPoint("BOTTOMRIGHT", -20, 18)
+  refresh:SetText("Refresh")
+  refresh:SetScript("OnClick", function() Draw() end)
+  body = CreateFrame("Frame", nil, scroll)
+  body:SetSize(ROW_W, 1)
+  scroll:SetScrollChild(body)
+
+  -- Expanded: a faint band of the class color behind each group's columns.
+  for _, g in ipairs(GROUPS) do
+    local color = GroupColor(g)
+    local band = body:CreateTexture(nil, "BACKGROUND")
+    band:SetPoint("TOPLEFT", GRID_X + g.x, 0)
+    band:SetPoint("BOTTOMLEFT", GRID_X + g.x, 0)
+    band:SetWidth(g.w)
+    band:SetColorTexture(color.r, color.g, color.b, 0.06)
+    expandedOnly[#expandedOnly + 1] = band
+  end
+
+  for i = 1, MAX_ROWS do
+    local row = CreateFrame("Frame", nil, body)
+    row:SetSize(ROW_W, ROW_H)
+    row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+    local rule = row:CreateTexture(nil, "BORDER")
+    rule:SetPoint("TOPLEFT")
+    rule:SetPoint("TOPRIGHT")
+    rule:SetHeight(1)
+    rule:SetColorTexture(1, 1, 1, 0.05)
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.name:SetPoint("LEFT", NAME_X, 0)
+    row.name:SetWidth(READY_X - NAME_X - 6)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row.status = row:CreateTexture(nil, "ARTWORK")
+    row.status:SetSize(16, 16)
+    row.status:SetPoint("LEFT", READY_X, 0)
+    row.note = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.note:SetPoint("LEFT", GRID_X, 0)
+
+    row.grid = CreateFrame("Frame", nil, row)
+    row.grid:SetAllPoints()
+    row.cells = {}
+    for c, col in ipairs(columns) do row.cells[c] = Cell(row.grid, GRID_X + col.x, col.label) end
+
+    row.summary = CreateFrame("Frame", nil, row)
+    row.summary:SetAllPoints()
+    local track = row.summary:CreateTexture(nil, "ARTWORK")
+    track:SetPoint("LEFT", GRID_X, 4)
+    track:SetSize(BAR_W, 7)
+    track:SetColorTexture(0.17, 0.17, 0.17, 1)
+    row.fill = row.summary:CreateTexture(nil, "ARTWORK", nil, 1)
+    row.fill:SetPoint("LEFT", track)
+    row.fill:SetHeight(7)
+    row.fill:SetColorTexture(0.36, 0.78, 0.36, 1)
+    row.count = row.summary:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.count:SetPoint("TOPLEFT", track, "BOTTOMLEFT", 0, -1)
+    row.missing = row.summary:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.missing:SetPoint("LEFT", GRID_X + BAR_W + 16, 0)
+    row.missing:SetPoint("RIGHT", row, "LEFT", GRID_X + GRID_W + 4, 0)
+    row.missing:SetJustifyH("LEFT")
+    row.missing:SetWordWrap(false)
+
+    row.repair = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.repair:SetPoint("LEFT", GRID_X + GRID_W + 12, 0)
+    rows[i] = row
+  end
+
+  local function DrawSoon()
+    if not page:IsVisible() or drawSoon then return end
+    drawSoon = true
+    C_Timer.After(0.3, function()
+      drawSoon = nil
+      Draw()
+    end)
+  end
+  ns.On("READY_CHECK", function()
+    local channel = ns.GroupChannel()
+    local main, off = MyWeapons()
+    if channel then ns.Send("DU", (MyDurability() or "") .. "," .. (main or "") .. "," .. (off or ""), channel) end
+    if UnitIsGroupLeader("player") and db.buffOpen then ns.Send("BP", "1", channel) end
+    if db.buffWindow and ns.IsLead("player") then Open() end
+  end)
+  ns.On("READY_CHECK_CONFIRM", DrawSoon)
+  ns.On("UNIT_AURA", DrawSoon)
+  ns.On("GROUP_ROSTER_UPDATE", function()
+    if not IsInGroup() then
+      allowed = nil
+      wipe(durability)
+      wipe(weapons)
+    end
+    DrawSoon()
+  end)
+end

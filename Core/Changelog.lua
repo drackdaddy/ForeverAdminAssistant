@@ -1,0 +1,26 @@
+local _, ns = ...
+
+--------------------------------------------------------------------------------
+-- Change log
+-- Every version's changes, newest first, shown by the Change Log button on
+-- the options window (see Options.lua). Addons can't read files from disk in
+-- game, so the history lives here; CHANGELOG.md in the repo has the same
+-- text. Add a new version at the top of both on each release.
+-- Each version: version, date (YYYY-MM-DD) and its added, changed, removed
+-- and fixed lists (any may be left out).
+--------------------------------------------------------------------------------
+ns.CHANGELOG = {
+  { version = "1.0.0", date = "2026-12-07",
+    added = {
+      "Auto-invite by whispered keyword (anyone, guild, or guild and friends), and auto-accept of invites from guild or friends.",
+      "Auto Set: master looter from your priority list, raid assistants by guild rank or name set for you when you lead a raid, and a window to pick main tanks.",
+      "Raid notes in Markdown, filed by raid, with raid, role and class icons and group members' names in class colors. The leader or an assistant shares notes with the group and can edit and re-share any note; a note's author can always push updates. Anyone can send a note to one player. The notes window can be moved, resized, locked, faded and its text resized.",
+      "Marks bar (wide, vertical or compact): TARGET and GROUND rows (world markers on glowing floor rings), Ready, Buffs, Set Roles and Pull buttons (each can be hidden), countdown sounds (start, 5 to 1), and a logo that opens the options tab you choose.",
+      "Inspection window with two tabs, for leaders and assistants (or everyone, if the raid leader allows). Buffs pops up on ready checks: ready answers, food, flask, elixirs, weapon stones or oils, the class buffs your group can give, and durability. Gear: item levels, gear, and missing or wrong-for-class enchants.",
+      "Auto Mark: a key marks the mob under your mouse with the next mark of your order (Skull, Cross, ...), plus marking mode, Alt+click and fixed marks per mob. Adapted from Auto Marker by Felix (MIT).",
+      "Combat logging turns on in raids (and dungeons if you want), with Advanced Combat Logging.",
+      "Minimap icon: click for options, right-click for the notes window.",
+      "Built for Forever's first and last names, so raiders who share a first name are never mixed up.",
+    },
+  },
+}

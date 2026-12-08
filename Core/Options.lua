@@ -1,0 +1,1390 @@
+local addonName, ns = ...
+local db = ns.db
+
+--------------------------------------------------------------------------------
+-- Options window
+-- Laid out like WU - Warrior Utilities' options page in its Standard look:
+-- the game's dialog frame, a header band with the logo, name, version and a
+-- Change Log button, a sidebar on the left that picks the tab, and pages that
+-- read like a short readme (gold headings with a rule, then text and
+-- settings). Tabs: General (what FAA does, slash commands, minimap icon),
+-- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
+-- Markdown), Mark Bar (marks bar, pull timer, Buff Inspection, Gear Inspection),
+-- Auto Mark (mouseover marking keys and settings) and Logging. It is its own window, opened
+-- and closed with /faa or the minimap icon, so it opens in combat too.
+-- Settings that change secure frames wait for combat to end where they are
+-- applied (see MarksBar.lua). The header reads the version from the TOC.
+-- SavedVariables: minimapOff, inviteOn, inviteWords, inviteExact, inviteFrom,
+--   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
+--   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
+--   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
+--   pullSec, pullSound, buffWindow, buffOpen, amMarks, amModifier, amEnemies, amTarget,
+--   amResetCombat, amResetIdle, amModeOff, amRules, logOn, logDungeons
+--------------------------------------------------------------------------------
+local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+-- Window colors as RRGGBB: header and sidebar backgrounds, rule lines, the
+-- selected sidebar row, muted text, the accent (headings, bullets) and the
+-- logo's violet (the ring around the logo).
+local COLORS = { header = "141414", nav = "0a0a0a", border = "5a4a2a", active = "3a3118",
+  muted = "a0a0a0", accent = "ffd100", logo = ns.ACCENT }
+-- Note icons by group (see Markdown.lua), for the help and the editor's
+-- Icons menu.
+local ICON_GROUPS = {
+  { "Raid icons", { "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" } },
+  { "Roles", { "tank", "healer", "dps" } },
+  { "Classes", { "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid" } },
+}
+local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
+
+-- Border and background of the text boxes and lists.
+local BOX = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
+  insets = { left = 3, right = 3, top = 3, bottom = 3 } }
+-- The game's dark dialog frame, for the window and its Help panel.
+local DIALOG = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
+  edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
+  insets = { left = 11, right = 11, top = 11, bottom = 11 } }
+local opt, Select
+
+-- r, g, b (0 to 1) and alpha a (1 when nil) for one of COLORS.
+local function RGB(name, a)
+  local hex = COLORS[name]
+  return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, a or 1
+end
+
+-- Opens the options window (on tab, a key of TABS, when given), or closes it
+-- if open. Used by /faa, the minimap icon and the marks bar's logo.
+function ns.ToggleOptions(tab)
+  if opt:IsShown() then
+    opt:Hide()
+  else
+    opt:Show()
+    if tab then Select(tab) end
+  end
+end
+
+-- Opens the options window on tab (a key of TABS).
+function ns.OpenOptions(tab)
+  opt:Show()
+  Select(tab)
+end
+
+-- Asks before a key is set for an Auto Mark action: the question (made by
+-- the caller, as popups fill in at most two values) and data.bind, which does
+-- the binding.
+StaticPopupDialogs.FAA_REBIND = {
+  text = "%s",
+  button1 = YES,
+  button2 = NO,
+  OnAccept = function(_, data) data.bind() end,
+  OnCancel = function(_, data) data.stop() end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+}
+
+StaticPopupDialogs.FAA_DELETE_NOTE = {
+  text = 'Delete the note "%s"?',
+  button1 = DELETE,
+  button2 = CANCEL,
+  OnAccept = function(_, id)
+    ns.DeleteNote(id)
+    if ns.RefreshEditor then ns.RefreshEditor() end
+  end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+}
+
+function ns.BuildOptions()
+  -- Named so Escape can close it (UISpecialFrames holds frame names).
+  opt = CreateFrame("Frame", "FAAOptionsFrame", UIParent, "BackdropTemplate")
+  opt:SetSize(WIDTH, HEIGHT)
+  opt:SetPoint("CENTER")
+  opt:SetFrameStrata("HIGH")
+  opt:SetToplevel(true)
+  opt:SetClampedToScreen(true)
+  opt:SetBackdrop(DIALOG)
+  opt:EnableMouse(true)
+  opt:SetMovable(true)
+  opt:RegisterForDrag("LeftButton")
+  opt:SetScript("OnDragStart", opt.StartMoving)
+  opt:SetScript("OnDragStop", opt.StopMovingOrSizing)
+  opt:Hide()
+  tinsert(UISpecialFrames, "FAAOptionsFrame")
+  local close = CreateFrame("Button", nil, opt, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", -2, -4)
+  local INSET = 11
+
+  -- Header: a band across the top with the logo in a circle ringed in violet,
+  -- the name and the version (read from the TOC so it is only set in one place).
+  local head = opt:CreateTexture(nil, "BACKGROUND", nil, 1)
+  head:SetPoint("TOPLEFT", INSET, -INSET)
+  head:SetPoint("TOPRIGHT", -INSET, -INSET)
+  head:SetHeight(HEAD_H - INSET)
+  head:SetColorTexture(RGB("header"))
+  local headLine = opt:CreateTexture(nil, "BORDER")
+  headLine:SetPoint("TOPLEFT", head, "BOTTOMLEFT")
+  headLine:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT")
+  headLine:SetHeight(1)
+  headLine:SetColorTexture(RGB("border"))
+  -- Returns a texture size px across on opt, cut to a circle by a mask.
+  local function Circle(size, layer)
+    local tex = opt:CreateTexture(nil, layer)
+    tex:SetSize(size, size)
+    local mask = opt:CreateMaskTexture()
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(tex)
+    tex:AddMaskTexture(mask)
+    return tex
+  end
+  local ring = Circle(30, "ARTWORK")
+  ring:SetPoint("LEFT", head, "LEFT", 12, 0)
+  ring:SetColorTexture(RGB("logo"))
+  local inner = Circle(27, "ARTWORK")
+  inner:SetPoint("CENTER", ring)
+  inner:SetColorTexture(RGB("header"))
+  local logo = opt:CreateTexture(nil, "OVERLAY")
+  logo:SetSize(24, 24)
+  logo:SetPoint("CENTER", ring)
+  logo:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Assets\\icon")
+  local title = opt:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  title:SetPoint("LEFT", ring, "RIGHT", 8, 0)
+  title:SetTextColor(1, 1, 1)
+  title:SetText("FAA")
+  local subtitle = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  subtitle:SetPoint("LEFT", title, "RIGHT", 8, 0)
+  subtitle:SetText("Forever Admin Assistant")
+  subtitle:SetTextColor(RGB("muted"))
+  local version = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  version:SetPoint("LEFT", subtitle, "RIGHT", 10, 0)
+  version:SetText("v" .. C_AddOns.GetAddOnMetadata(addonName, "Version"))
+  version:SetTextColor(RGB("muted"))
+
+  ------------------------------------------------------------------------------
+  -- Tabs: one page per entry, picked by the sidebar (built at the end).
+  ------------------------------------------------------------------------------
+  local TABS = ns.TABS
+  local pages = {}
+  for _, info in ipairs(TABS) do
+    local p = CreateFrame("Frame", nil, opt)
+    p:SetPoint("TOPLEFT", NAV_W + 18, -HEAD_H - 14)
+    p:SetPoint("BOTTOMRIGHT", -18, 16)
+    pages[info[1]] = p
+  end
+
+  ------------------------------------------------------------------------------
+  -- Page builders
+  -- Begin(page) starts a page or a column; each piece is then anchored under
+  -- the last one placed.
+  ------------------------------------------------------------------------------
+  local page, prev
+
+  local function Begin(p) page, prev = p, nil end
+
+  -- Splits p into two side-by-side columns 16 px apart; returns left, right.
+  local function Columns(p)
+    local left = CreateFrame("Frame", nil, p)
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMRIGHT", p, "BOTTOM", -8, 0)
+    local right = CreateFrame("Frame", nil, p)
+    right:SetPoint("TOPRIGHT")
+    right:SetPoint("BOTTOMLEFT", p, "BOTTOM", 8, 0)
+    return left, right
+  end
+
+  -- Anchors region under the previous one (gap pixels down, x pixels in). A
+  -- stretched region also reaches the page's right edge, so text wraps there.
+  local function Place(region, gap, x, stretch)
+    if prev then
+      region:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", x or 0, -gap)
+    else
+      region:SetPoint("TOPLEFT", 4, -4)
+    end
+    if stretch then region:SetPoint("RIGHT", page, "RIGHT", -4, 0) end
+    prev = region
+  end
+
+  -- White text for names the player looks for on screen (keys, settings).
+  local function Key(text) return "|cffffffff" .. text .. "|r" end
+
+  local function Heading(text)
+    local fs = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fs:SetJustifyH("LEFT")
+    fs:SetText(text)
+    fs:SetTextColor(RGB("accent"))
+    Place(fs, 18, 0, true)
+    local rule = page:CreateTexture(nil, "ARTWORK")
+    rule:SetHeight(1)
+    rule:SetColorTexture(RGB("accent", 0.35))
+    Place(rule, 4, 0, true)
+  end
+
+  -- Body text wrapped to the page width; returns the font string.
+  local function Text(text, gap, x)
+    local fs = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fs:SetJustifyH("LEFT")
+    fs:SetSpacing(4)
+    fs:SetText(text)
+    Place(fs, gap or 8, x, true)
+    return fs
+  end
+
+  -- A bulleted list: each line its own paragraph, indented, with an
+  -- accent-colored bullet hanging to its left so wrapped lines line up.
+  local function Bullets(lines)
+    for i, line in ipairs(lines) do
+      local fs = Text(line, i == 1 and 8 or 5, i == 1 and 14 or 0)
+      local dot = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      dot:SetPoint("TOPRIGHT", fs, "TOPLEFT", -5, 0)
+      dot:SetText("|cff" .. COLORS.accent .. "\226\128\162|r")
+    end
+    -- An empty line back at the left edge, for whatever comes next.
+    local back = page:CreateTexture(nil, "ARTWORK")
+    back:SetHeight(1)
+    Place(back, 0, -14, true)
+  end
+
+  -- Smaller grey text for side notes.
+  local function Note(text)
+    Text(text, 6):SetTextColor(RGB("muted"))
+  end
+
+  -- One slash command in the accent color (w px wide, 110 when nil), then its
+  -- description on one line that ends at the page's right edge.
+  local function Command(cmd, desc, w)
+    local c = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    c:SetWidth(w or 110)
+    c:SetJustifyH("LEFT")
+    c:SetText(cmd)
+    c:SetTextColor(RGB("accent"))
+    local d = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    d:SetPoint("LEFT", c, "RIGHT", 8, 0)
+    d:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+    d:SetJustifyH("LEFT")
+    d:SetWordWrap(false)
+    d:SetText(desc)
+    Place(c, 6)
+  end
+
+  -- Setting controls. Each has a label and a Draw method that draws it from
+  -- db. All are redrawn when their page shows and after any of them changes,
+  -- so a control whose disabled() returns true is greyed out as soon as the
+  -- setting it depends on changes.
+  local controls = {}
+  local function RefreshControls()
+    for _, c in ipairs(controls) do
+      local off = c.disabled and c.disabled()
+      c:SetEnabled(not off)
+      c.label:SetFontObject(off and "GameFontDisable" or "GameFontHighlight")
+      c:Draw()
+    end
+  end
+
+  -- For settings that are read when they are used, so a change needs nothing
+  -- else applied.
+  local function Nothing() end
+
+  -- Every control's label starts this far right of the page's left edge.
+  local LABEL_X = 26
+
+  -- Places control under the previous piece with its left edge indent pixels
+  -- from the page's left edge, gives it a label at LABEL_X and adds it to
+  -- controls.
+  local function AddControl(control, label, indent, disabled)
+    control.disabled, control.indent = disabled, indent
+    control.label = control:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    control.label:SetPoint("LEFT", control, "LEFT", LABEL_X - indent, 0)
+    control.label:SetText(label)
+    control:SetScript("OnShow", RefreshControls)
+    Place(control, 6, indent - (prev and prev.indent or 0))
+    controls[#controls + 1] = control
+  end
+
+  -- Checkbox drawn from get(); set(checked) runs after a click.
+  local function Check(label, get, set, disabled)
+    local cb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+    cb:SetSize(26, 26)
+    function cb:Draw() self:SetChecked(get()) end
+    cb:SetScript("OnClick", function(self)
+      set(self:GetChecked())
+      RefreshControls()
+    end)
+    -- The checkbox art has a few transparent pixels around the box, so -4
+    -- lines the box up with the text above.
+    AddControl(cb, label, -4, disabled)
+  end
+
+  -- Checkbox for db[key] (true when checked); apply runs after a click.
+  local function Toggle(label, key, apply, disabled)
+    Check(label, function() return db[key] end, function(on)
+      db[key] = on
+      apply()
+    end, disabled)
+  end
+
+  -- Number setting db[key], from low to high in steps of step: the label, then
+  -- - and + buttons with the value between them. apply runs after a change.
+  local function Stepper(label, key, low, high, step, apply, disabled)
+    local st = CreateFrame("Frame", nil, page)
+    st:SetSize(26, 26)
+    local value = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    value:SetWidth(30)
+    local function StepButton(text, dir)
+      local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+      b:SetSize(24, 22)
+      b:SetText(text)
+      b:SetScript("OnClick", function()
+        db[key] = math.min(high, math.max(low, db[key] + dir * step))
+        apply()
+        RefreshControls()
+      end)
+      return b
+    end
+    local minus, plus = StepButton("-", -1), StepButton("+", 1)
+    function st:Draw() value:SetText(db[key]) end
+    function st:SetEnabled(on)
+      minus:SetEnabled(on)
+      plus:SetEnabled(on)
+      value:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
+    end
+    AddControl(st, label, -4, disabled)
+    minus:SetPoint("LEFT", st.label, "RIGHT", 10, 0)
+    value:SetPoint("LEFT", minus, "RIGHT", 2, 0)
+    plus:SetPoint("LEFT", value, "RIGHT", 2, 0)
+  end
+
+  -- Slider for db[key], from low to high in steps of step, with the value on
+  -- its right and the label above it (as on WU's options page). apply runs
+  -- after every change while dragging.
+  local function Slider(label, key, low, high, step, apply, disabled)
+    local sl = CreateFrame("Frame", nil, page)
+    sl:SetSize(26, 42)
+    local bar = CreateFrame("Frame", nil, page, "MinimalSliderWithSteppersTemplate")
+    bar:SetWidth(220)
+    local Right = MinimalSliderWithSteppersMixin.Label.Right
+    bar:Init(db[key], low, high, (high - low) / step, { [Right] = CreateMinimalSliderFormatter(Right) })
+    bar:RegisterCallback("OnValueChanged", function(_, v)
+      v = math.floor(v / step + 0.5) * step
+      if v ~= db[key] then
+        db[key] = v
+        apply()
+      end
+    end, sl)
+    function sl:Draw() bar:SetValue(db[key]) end
+    function sl:SetEnabled(on) bar:SetEnabled(on) end
+    AddControl(sl, label, -4, disabled)
+    sl.label:ClearAllPoints()
+    sl.label:SetPoint("TOPLEFT", sl, "TOPLEFT", LABEL_X + 4, 0)
+    bar:SetPoint("TOPLEFT", sl.label, "BOTTOMLEFT", -6, -4)
+  end
+
+  -- Dropdown for db[key], one of the ns.LISTS[key] choices (see Core.lua).
+  -- apply runs after a pick.
+  -- x and w: where the dropdown starts (px from the control's left, 214 when
+  -- nil) and its width (170 when nil), for narrow columns.
+  local function Choice(label, key, apply, disabled, x, w)
+    local ch = CreateFrame("Frame", nil, page)
+    ch:SetSize(26, 26)
+    local dd = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+    dd:SetWidth(w or 170)
+    dd:SetupMenu(function(_, root)
+      for _, o in ipairs(ns.LISTS[key]) do
+        root:CreateRadio(o[2], function() return db[key] == o[1] end, function()
+          db[key] = o[1]
+          apply()
+          RefreshControls()
+        end)
+      end
+    end)
+    -- Regenerating the menu updates the shown choice.
+    function ch:Draw() dd:GenerateMenu() end
+    function ch:SetEnabled(on) dd:SetEnabled(on) end
+    AddControl(ch, label, -4, disabled)
+    dd:SetPoint("LEFT", ch, "LEFT", x or 214, 0)
+  end
+
+  -- One-line text box drawn from get(); set(text) runs when it loses focus
+  -- (Enter or a click elsewhere). Escape puts the saved text back.
+  local function Input(label, get, set, disabled)
+    local c = CreateFrame("Frame", nil, page)
+    c:SetSize(26, 26)
+    local eb = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+    eb:SetSize(240, 20)
+    eb:SetAutoFocus(false)
+    eb:SetScript("OnEnterPressed", eb.ClearFocus)
+    eb:SetScript("OnEscapePressed", function(self)
+      self:SetText(get())
+      self:ClearFocus()
+    end)
+    eb:SetScript("OnEditFocusLost", function(self)
+      set(self:GetText())
+      RefreshControls()
+    end)
+    function c:Draw()
+      if not eb:HasFocus() then eb:SetText(get()) end
+    end
+    function c:SetEnabled(on) eb:SetEnabled(on) end
+    AddControl(c, label, -4, disabled)
+    eb:SetPoint("LEFT", c, "LEFT", 220, 0)
+  end
+
+  -- Button placed under the previous piece, lined up with the labels.
+  local function Action(text, onClick, w)
+    local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    b:SetSize(w or 200, 22)
+    b:SetText(text)
+    b:SetScript("OnClick", onClick)
+    b.indent = 0
+    Place(b, 10, prev and prev.indent and -prev.indent or 0)
+    return b
+  end
+
+  -- Multi-line text box with a border and a scroll bar on parent. onChange
+  -- (text) runs on every change the player types. Returns the border frame
+  -- (to place and size) and the edit box.
+  local function MultiEdit(parent, onChange)
+    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    box:SetBackdrop(BOX)
+    box:SetBackdropColor(0, 0, 0, 0.5)
+    box:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+    local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 8, -8)
+    sf:SetPoint("BOTTOMRIGHT", -28, 8)
+    local eb = CreateFrame("EditBox", nil, sf)
+    eb:SetMultiLine(true)
+    eb:SetAutoFocus(false)
+    eb:SetMaxLetters(0)
+    eb:SetFontObject(ChatFontNormal)
+    eb:SetSize(100, 20)
+    sf:SetScrollChild(eb)
+    sf:SetScript("OnSizeChanged", function(_, w) eb:SetWidth(w) end)
+    eb:SetScript("OnEscapePressed", eb.ClearFocus)
+    eb:SetScript("OnCursorChanged", ScrollingEdit_OnCursorChanged)
+    eb:SetScript("OnUpdate", function(self, elapsed) ScrollingEdit_OnUpdate(self, elapsed, sf) end)
+    eb:SetScript("OnTextChanged", function(self, user)
+      ScrollingEdit_OnTextChanged(self, sf)
+      if user then onChange(self:GetText()) end
+    end)
+    -- A click on the empty area under the text puts the cursor in the box.
+    box:EnableMouse(true)
+    box:SetScript("OnMouseDown", function() eb:SetFocus() end)
+    return box, eb
+  end
+
+  ------------------------------------------------------------------------------
+  -- General
+  ------------------------------------------------------------------------------
+  Begin(pages.general)
+  Heading("About")
+  Text("Raid admin tools for WoW: Forever. Pick a tab on the left:")
+  Bullets({
+    Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
+    Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
+    Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
+      .. " raid or a player.",
+    Key("Mark Bar") .. ": marks bar, pull timer, Buff Inspection and Gear Inspection.",
+    Key("Logging") .. ": combat logging turned on in raids.",
+  })
+  Heading("Slash commands")
+  Command("/faa", "Open or close this window")
+  Command("/faa notes", "Open or close the notes window")
+  Command("/faa inspect", "Gear Inspection")
+  Command("/faa buffs", "Buff Inspection")
+  Command("/faa ml", "Set the master looter now")
+  Command("/faa tanks", "Choose main tanks")
+  Command("/faa pull 10", "Pull timer (seconds; 0 cancels)")
+  Heading("Minimap")
+  Check("Show minimap icon", function() return not db.minimapOff end, function(on)
+    db.minimapOff = not on
+    ns.RefreshMinimap()
+  end)
+  Text("Click it for this window, right-click it for the notes window.")
+
+  ------------------------------------------------------------------------------
+  -- Invites
+  ------------------------------------------------------------------------------
+  Begin(pages.invites)
+  Heading("Auto-invite")
+  Text("Players who whisper you a keyword are invited, if they are allowed below and you can invite"
+    .. " (you aren't in a group, or you lead it, or you assist in a raid).")
+  local function InviteOff() return not db.inviteOn end
+  Toggle("Invite players who whisper a keyword", "inviteOn", Nothing)
+  Input("Keywords (comma separated)", function() return table.concat(db.inviteWords, ", ") end, function(text)
+    local words = {}
+    for word in text:gmatch("[^,]+") do
+      word = strtrim(word):lower()
+      if word ~= "" then words[#words + 1] = word end
+    end
+    db.inviteWords = words
+  end, InviteOff)
+  Toggle("Whole whisper must match a keyword", "inviteExact", Nothing, InviteOff)
+  Choice("Who can use them", "inviteFrom", Nothing, InviteOff)
+  Toggle("Make a raid when the party is full (when you lead it)", "inviteRaid", Nothing, InviteOff)
+  Text(Key("Whole whisper must match") .. " off invites anyone whose whisper contains a keyword anywhere."
+    .. " Friends are your character and Battle.net friends.")
+  Heading("Auto-accept")
+  Choice("Accept group invites from", "acceptFrom", Nothing)
+  Text("Invites from anyone else still show the game's usual popup.")
+
+  ------------------------------------------------------------------------------
+  -- Auto Set: master loot (left); raid assistants and main tanks (right).
+  ------------------------------------------------------------------------------
+  -- Box for the list of names db[key], one per line, h px tall.
+  local function NameList(key, h)
+    local box, edit = MultiEdit(page, function(text)
+      local names = {}
+      for name in text:gmatch("[^\r\n]+") do
+        name = strtrim(name)
+        if name ~= "" then names[#names + 1] = name end
+      end
+      db[key] = names
+    end)
+    box:SetHeight(h)
+    Place(box, 8, 0, true)
+    box:SetScript("OnShow", function()
+      if not edit:HasFocus() then edit:SetText(table.concat(db[key], "\n")) end
+    end)
+  end
+
+  local left, right = Columns(pages.loot)
+  Begin(left)
+  Heading("Master loot")
+  Toggle("Auto Enable Master Loot", "mlConvert", Nothing)
+  Toggle("Auto Set Master Looter", "mlAuto", Nothing, function() return not db.mlConvert end)
+  Bullets({
+    Key("Auto Enable Master Loot") .. ": when your party becomes a raid you lead, loot switches to Master"
+      .. " Looter, with you as looter.",
+    Key("Auto Set Master Looter") .. ": gives it to the first person below who is in the raid and online. If"
+      .. " no one is, FAA asks you to pick.",
+  })
+  Note("Priority list, one name per line:")
+  NameList("mlList", 130)
+  Action("Set master looter now", ns.AssignMasterLooter)
+  Heading("Names in these lists")
+  Note("Write First Last. A first name alone matches the first raider with that first name. FAA only sets"
+    .. " roles while you lead a raid.")
+
+  Begin(right)
+  Heading("Raid assistants")
+  Toggle("Auto Set Raid Assistants", "asstOn", ns.ApplyAutoRoles)
+  Note("Everyone in the guild ranks you pick, and everyone on the list below.")
+  -- Guild ranks: a button with a menu of your guild's ranks to tick, and the
+  -- picked ones written beside it.
+  local rankButton
+  local rankText = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  local function DrawRanks()
+    local names = {}
+    for i = 1, IsInGuild() and GuildControlGetNumRanks() or 0 do
+      if db.asstRanks[i] then names[#names + 1] = GuildControlGetRankName(i) end
+    end
+    rankText:SetText(names[1] and table.concat(names, ", ") or "|cff" .. COLORS.muted .. "None picked|r")
+  end
+  rankButton = Action("Guild ranks", function(self)
+    MenuUtil.CreateContextMenu(self, function(_, root)
+      if not IsInGuild() then
+        root:CreateTitle("You aren't in a guild.")
+        return
+      end
+      for i = 1, GuildControlGetNumRanks() do
+        root:CreateCheckbox(GuildControlGetRankName(i), function() return db.asstRanks[i] end, function()
+          db.asstRanks[i] = not db.asstRanks[i] or nil
+          DrawRanks()
+          ns.ApplyAutoRoles()
+        end)
+      end
+    end)
+  end, 120)
+  rankText:SetPoint("LEFT", rankButton, "RIGHT", 10, 0)
+  rankText:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+  rankText:SetJustifyH("LEFT")
+  rankText:SetWordWrap(false)
+  rankButton:SetScript("OnShow", DrawRanks)
+  Note("Names, one per line:")
+  NameList("asstList", 90)
+
+  Heading("Main tanks")
+  Toggle("Prompt to Set Main Tanks", "tankOn", ns.ApplyAutoRoles)
+  Note("Opens a window listing the raid when you lead one with no main tank yet: click Set next to each"
+    .. " main tank (the game only allows it by clicking).")
+  Action("Choose main tanks", ns.OpenMainTanks, 150)
+
+  ------------------------------------------------------------------------------
+  -- Notes: the list of notes on the left (filtered by raid), the editor on the
+  -- right. Every change is saved as you type.
+  ------------------------------------------------------------------------------
+  local P = pages.notes
+  local LIST_W, X = 190, 206 -- list width; where the editor starts
+  local selected, filter -- the note being edited; the raid shown in the list (nil = all)
+  local DrawList, LoadNote, DrawPreview
+
+  local filterDD = CreateFrame("DropdownButton", nil, P, "WowStyle1DropdownTemplate")
+  filterDD:SetWidth(LIST_W)
+  filterDD:SetPoint("TOPLEFT", 0, -2)
+  filterDD:SetupMenu(function(_, root)
+    root:CreateRadio("All raids", function() return filter == nil end, function()
+      filter = nil
+      DrawList()
+    end)
+    for _, raid in ipairs(ns.RaidList()) do
+      root:CreateRadio(raid, function() return filter == raid end, function()
+        filter = raid
+        DrawList()
+      end)
+    end
+  end)
+
+  local listBox = CreateFrame("Frame", nil, P, "BackdropTemplate")
+  listBox:SetBackdrop(BOX)
+  listBox:SetBackdropColor(0, 0, 0, 0.5)
+  listBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+  listBox:SetPoint("TOPLEFT", 0, -34)
+  listBox:SetPoint("BOTTOMLEFT", 0, 34)
+  listBox:SetWidth(LIST_W)
+  local listScroll = CreateFrame("ScrollFrame", nil, listBox, "UIPanelScrollFrameTemplate")
+  listScroll:SetPoint("TOPLEFT", 6, -6)
+  listScroll:SetPoint("BOTTOMRIGHT", -26, 6)
+  local listBody = CreateFrame("Frame", nil, listScroll)
+  listBody:SetSize(LIST_W - 32, 1)
+  listScroll:SetScrollChild(listBody)
+  local listRows = {}
+
+  local newNote = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  newNote:SetSize(LIST_W, 22)
+  newNote:SetPoint("BOTTOMLEFT", 0, 4)
+  newNote:SetText("New note")
+
+  -- Editor: title, raid, Markdown text (or its preview) and the share buttons.
+  -- Top rows: title; raid (and who shared the note); a toolbar with the
+  -- insert menus on the left and Preview and Help on the right.
+  local function Label(text, y)
+    local fs = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fs:SetPoint("TOPLEFT", X, y)
+    fs:SetText(text)
+  end
+  Label("Title", -6)
+  local titleBox = CreateFrame("EditBox", nil, P, "InputBoxTemplate")
+  titleBox:SetHeight(20)
+  titleBox:SetPoint("TOPLEFT", X + 50, -2)
+  titleBox:SetPoint("RIGHT", P, "RIGHT", -4, 0)
+  titleBox:SetAutoFocus(false)
+  titleBox:SetScript("OnEnterPressed", titleBox.ClearFocus)
+  titleBox:SetScript("OnEscapePressed", titleBox.ClearFocus)
+  Label("Raid", -42)
+  local raidBox = CreateFrame("EditBox", nil, P, "InputBoxTemplate")
+  raidBox:SetSize(170, 20)
+  raidBox:SetPoint("TOPLEFT", X + 50, -38)
+  raidBox:SetAutoFocus(false)
+  raidBox:SetScript("OnEnterPressed", raidBox.ClearFocus)
+  raidBox:SetScript("OnEscapePressed", raidBox.ClearFocus)
+  local raidMenu = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  raidMenu:SetSize(70, 22)
+  raidMenu:SetPoint("LEFT", raidBox, "RIGHT", 8, 0)
+  raidMenu:SetText("Raids")
+  local from = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  from:SetPoint("LEFT", raidMenu, "RIGHT", 14, 0)
+  from:SetPoint("RIGHT", P, "RIGHT", -4, 0)
+  from:SetJustifyH("LEFT")
+  from:SetWordWrap(false)
+  from:SetTextColor(RGB("muted"))
+  local TOOLBAR_Y = -72
+  local helpButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  helpButton:SetSize(70, 22)
+  helpButton:SetPoint("TOPRIGHT", P, "TOPRIGHT", 0, TOOLBAR_Y)
+  helpButton:SetText("Help")
+  local previewLabel = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  previewLabel:SetPoint("RIGHT", helpButton, "LEFT", -16, 0)
+  previewLabel:SetText("Preview")
+  local preview = CreateFrame("CheckButton", nil, P, "UICheckButtonTemplate")
+  preview:SetSize(26, 26)
+  preview:SetPoint("RIGHT", previewLabel, "LEFT", -2, 0)
+
+  -- Markdown help: a panel beside the options window, so it can stay open
+  -- while you write. Help opens and closes it; it closes with the Notes tab.
+  -- Each section is a table: what you type (on a faint chip) and what you get.
+  local help = CreateFrame("Frame", nil, P, "BackdropTemplate")
+  help:SetSize(360, HEIGHT)
+  help:SetPoint("TOPLEFT", opt, "TOPRIGHT", -4, 0)
+  help:SetBackdrop(DIALOG)
+  help:EnableMouse(true)
+  help:Hide()
+  local helpClose = CreateFrame("Button", nil, help, "UIPanelCloseButton")
+  helpClose:SetPoint("TOPRIGHT", -2, -4)
+  local helpTitle = help:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  helpTitle:SetPoint("TOPLEFT", 22, -20)
+  helpTitle:SetText("Writing notes")
+  local helpBody = CreateFrame("Frame", nil, help)
+  helpBody:SetPoint("TOPLEFT", 18, -40)
+  helpBody:SetPoint("BOTTOMRIGHT", -18, 16)
+  helpButton:SetScript("OnClick", function() help:SetShown(not help:IsShown()) end)
+  P:HookScript("OnHide", function() help:Hide() end)
+
+  -- One table row: code (what you type) on a chip, then result.
+  -- Each row is its own frame so every row starts at the same left edge.
+  local function Row(code, result)
+    local row = CreateFrame("Frame", nil, page)
+    row:SetHeight(14)
+    Place(row, 5, 0, true)
+    local c = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    c:SetPoint("LEFT", 4, 0)
+    c:SetWidth(84)
+    c:SetJustifyH("LEFT")
+    c:SetText(code)
+    local chip = row:CreateTexture(nil, "BACKGROUND")
+    chip:SetPoint("TOPLEFT", c, "TOPLEFT", -4, 3)
+    chip:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 4, -3)
+    chip:SetColorTexture(1, 1, 1, 0.07)
+    local r = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r:SetPoint("LEFT", c, "RIGHT", 16, 0)
+    r:SetPoint("RIGHT", -4, 0)
+    r:SetJustifyH("LEFT")
+    r:SetWordWrap(false)
+    r:SetText(result)
+  end
+
+  -- A small gold label (and muted note after it), then names' icons with
+  -- their {codes} in a grid four across.
+  local function IconGrid(label, names, note)
+    local l = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    l:SetJustifyH("LEFT")
+    l:SetText(label .. (note and "   |cff" .. COLORS.muted .. note .. "|r" or ""))
+    Place(l, 9, 0, true)
+    for i = 1, #names, 4 do
+      local row = CreateFrame("Frame", nil, page)
+      row:SetHeight(18)
+      Place(row, 3, 0, true)
+      for j = i, math.min(i + 3, #names) do
+        local x = (j - i) * 80 + 4
+        local tex = row:CreateTexture(nil, "ARTWORK")
+        tex:SetSize(16, 16)
+        tex:SetPoint("LEFT", x, 0)
+        tex:SetTexture(EMOJI .. names[j])
+        local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetPoint("LEFT", tex, "RIGHT", 4, 0)
+        fs:SetText("{" .. names[j] .. "}")
+      end
+    end
+  end
+
+  local function Muted(text) return "|cff" .. COLORS.muted .. text .. "|r" end
+  Begin(helpBody)
+  Heading("Text")
+  Row("# Title", "Large heading")
+  Row("## Section", "Heading")
+  Row("### Part", "Small heading")
+  Row("**bold**", "|cffffd100Gold text|r")
+  Row("*italic*", "|cff8fc7ffBlue text|r")
+  Row("`code`", "|cffa6e3a1Green text|r")
+  Heading("Start a line with")
+  Row("- item", "Bullet " .. Muted("(2 spaces in to nest)"))
+  Row("1. item", "Numbered line")
+  Row("> text", "Quote")
+  Row("---", "Divider")
+  Row("```", "Code block start / end")
+  Heading("Icons")
+  IconGrid("Raid marks", ICON_GROUPS[1][2], "{rt1}-{rt8} and {x} work too")
+  IconGrid("Roles", ICON_GROUPS[2][2])
+  IconGrid("Classes", ICON_GROUPS[3][2])
+  Heading("Names")
+  Text("Group members' names turn their class color. Type " .. Key("First Last")
+    .. ", or the first name if it's unique.")
+
+  local editBox, editor = MultiEdit(P, function(text)
+    local n = db.notes[selected]
+    n.text, n.time = text, time()
+    if db.noteShown == selected then ns.DrawNotes() end
+  end)
+  editBox:SetPoint("TOPLEFT", X, TOOLBAR_Y - 32)
+  editBox:SetPoint("BOTTOMRIGHT", 0, 66)
+
+  -- Icons and Raid members menus: each pick is typed into the note at the
+  -- cursor (an icon's {code}, or a group member's full name) and saved.
+  local function Insert(text)
+    if preview:GetChecked() then
+      preview:SetChecked(false)
+      DrawPreview()
+    end
+    editor:Insert(text)
+    editor:SetFocus()
+    local n = db.notes[selected]
+    n.text, n.time = editor:GetText(), time()
+    if db.noteShown == selected then ns.DrawNotes() end
+  end
+  local membersButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  membersButton:SetSize(110, 22)
+  membersButton:SetPoint("TOPLEFT", X + 88, TOOLBAR_Y)
+  membersButton:SetText("Raid members")
+  membersButton:SetScript("OnClick", function(self)
+    MenuUtil.CreateContextMenu(self, function(_, root)
+      local names = {}
+      for _, unit in ipairs(ns.GroupUnits()) do
+        local name = ns.FullName(unit)
+        local _, class = UnitClass(unit)
+        if name and class then names[#names + 1] = { name, C_ClassColor.GetClassColor(class) } end
+      end
+      table.sort(names, function(a, b) return a[1] < b[1] end)
+      root:CreateTitle(IsInGroup() and "Insert a name" or "Not in a group")
+      for _, e in ipairs(names) do
+        root:CreateButton(e[2]:WrapTextInColorCode(e[1]), function() Insert(e[1]) end)
+      end
+    end)
+  end)
+  local iconsButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  iconsButton:SetSize(80, 22)
+  iconsButton:SetPoint("TOPLEFT", X, TOOLBAR_Y)
+  iconsButton:SetText("Icons")
+  iconsButton:SetScript("OnClick", function(self)
+    MenuUtil.CreateContextMenu(self, function(_, root)
+      for _, group in ipairs(ICON_GROUPS) do
+        local sub = root:CreateButton(group[1])
+        for _, name in ipairs(group[2]) do
+          local code = "{" .. name .. "}"
+          sub:CreateButton("|T" .. EMOJI .. name .. ":16|t  " .. code, function() Insert(code) end)
+        end
+      end
+    end)
+  end)
+
+  local previewBox = CreateFrame("Frame", nil, P, "BackdropTemplate")
+  previewBox:SetBackdrop(BOX)
+  previewBox:SetBackdropColor(0, 0, 0, 0.5)
+  previewBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+  previewBox:SetAllPoints(editBox)
+  previewBox:Hide()
+  local previewScroll = CreateFrame("ScrollFrame", nil, previewBox, "UIPanelScrollFrameTemplate")
+  previewScroll:SetPoint("TOPLEFT", 8, -8)
+  previewScroll:SetPoint("BOTTOMRIGHT", -28, 8)
+  local previewBody = CreateFrame("Frame", nil, previewScroll)
+  previewBody:SetSize(1, 1)
+  previewScroll:SetScrollChild(previewBody)
+
+  -- Bottom rows: show, share and delete; send to one player.
+  local function Button(text, w, point, x, y)
+    local b = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+    b:SetSize(w, 22)
+    b:SetPoint(point, P, "BOTTOMLEFT", x, y)
+    b:SetText(text)
+    return b
+  end
+  local showButton = Button("Show in window", 130, "BOTTOMLEFT", X, 36)
+  local shareButton = Button("Share with group", 140, "BOTTOMLEFT", X + 136, 36)
+  local deleteButton = Button("Delete", 80, "BOTTOMLEFT", X + 282, 36)
+  local sendLabel = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  sendLabel:SetPoint("BOTTOMLEFT", X, 10)
+  sendLabel:SetText("Send to")
+  local nameBox = CreateFrame("EditBox", nil, P, "InputBoxTemplate")
+  nameBox:SetSize(150, 20)
+  nameBox:SetPoint("LEFT", sendLabel, "RIGHT", 12, 0)
+  nameBox:SetAutoFocus(false)
+  nameBox:SetScript("OnEnterPressed", nameBox.ClearFocus)
+  nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
+  local sendButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  sendButton:SetSize(70, 22)
+  sendButton:SetPoint("LEFT", nameBox, "RIGHT", 6, 0)
+  sendButton:SetText("Send")
+  local sendHint = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  sendHint:SetPoint("LEFT", sendButton, "RIGHT", 8, 0)
+  sendHint:SetPoint("RIGHT", P, "RIGHT", -4, 0)
+  sendHint:SetJustifyH("LEFT")
+  sendHint:SetText("First Last; empty = target")
+  sendHint:SetTextColor(RGB("muted"))
+  -- Shown in place of the editor while there is no note to edit.
+  local noNote = P:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
+  noNote:SetPoint("CENTER", editBox)
+  noNote:SetText("No notes yet.\nClick New note to write one.")
+  noNote:SetSpacing(6)
+  local needsNote = { titleBox, raidBox, raidMenu, preview, editor, iconsButton, membersButton, showButton,
+    shareButton, deleteButton, nameBox, sendButton }
+
+  DrawList = function()
+    local ids = ns.SortedNotes(filter)
+    for i, id in ipairs(ids) do
+      local r = listRows[i]
+      if not r then
+        r = CreateFrame("Button", nil, listBody)
+        r:SetSize(LIST_W - 32, 20)
+        r:SetPoint("TOPLEFT", 0, -(i - 1) * 20)
+        r.bg = r:CreateTexture(nil, "BACKGROUND")
+        r.bg:SetAllPoints()
+        r.bg:SetColorTexture(RGB("active"))
+        r:SetHighlightTexture(WHITE)
+        r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+        r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.text:SetPoint("LEFT", 4, 0)
+        r.text:SetPoint("RIGHT", -4, 0)
+        r.text:SetJustifyH("LEFT")
+        r.text:SetWordWrap(false)
+        r:SetScript("OnClick", function(self)
+          selected = self.id
+          LoadNote()
+          DrawList()
+        end)
+        listRows[i] = r
+      end
+      local n = db.notes[id]
+      r.id = id
+      r.text:SetText(n.title .. (filter and "" or "  |cff808080" .. n.raid .. "|r"))
+      r.bg:SetShown(id == selected)
+      r:Show()
+    end
+    for i = #ids + 1, #listRows do listRows[i]:Hide() end
+    listBody:SetHeight(math.max(1, #ids * 20))
+    filterDD:GenerateMenu()
+  end
+
+  DrawPreview = function()
+    local n = db.notes[selected]
+    local on = n ~= nil and preview:GetChecked()
+    previewBox:SetShown(on)
+    editBox:SetShown(not on)
+    if on then
+      local w = previewScroll:GetWidth()
+      previewBody:SetWidth(w)
+      previewBody:SetHeight(math.max(1, ns.RenderMarkdown(previewBody, n.text, w - 4)))
+    end
+  end
+
+  -- Fills the editor from the selected note. With none selected, selects the
+  -- first note in the list; with no notes at all, empties and disables the
+  -- editor and says to click New note.
+  LoadNote = function()
+    if not db.notes[selected] then selected = ns.SortedNotes(filter)[1] end
+    local n = db.notes[selected]
+    for _, w in ipairs(needsNote) do w:SetEnabled(n ~= nil) end
+    noNote:SetShown(n == nil)
+    titleBox:SetText(n and n.title or "")
+    raidBox:SetText(n and n.raid or "")
+    editor:SetText(n and n.text or "")
+    from:SetText(n and n.from and ("Shared by " .. n.from) or "")
+    DrawPreview()
+  end
+
+  -- Redraws the tab after a note arrives or is deleted. Leaves the editor
+  -- alone while you are typing in it.
+  function ns.RefreshEditor()
+    if not P:IsShown() then return end
+    if not (titleBox:HasFocus() or raidBox:HasFocus() or editor:HasFocus()) then LoadNote() end
+    DrawList()
+  end
+
+  titleBox:SetScript("OnTextChanged", function(self, user)
+    if not user then return end
+    local text = strtrim(self:GetText())
+    db.notes[selected].title = text ~= "" and text or "Untitled"
+    DrawList()
+    if db.noteShown == selected then ns.DrawNotes() end
+  end)
+  raidBox:SetScript("OnTextChanged", function(self, user)
+    if not user then return end
+    local text = strtrim(self:GetText())
+    db.notes[selected].raid = text ~= "" and text or ns.RAIDS[1]
+    DrawList()
+  end)
+  raidMenu:SetScript("OnClick", function(self)
+    MenuUtil.CreateContextMenu(self, function(_, root)
+      for _, raid in ipairs(ns.RaidList()) do
+        root:CreateButton(raid, function()
+          db.notes[selected].raid = raid
+          raidBox:SetText(raid)
+          DrawList()
+        end)
+      end
+    end)
+  end)
+  preview:SetScript("OnClick", DrawPreview)
+  previewScroll:SetScript("OnSizeChanged", DrawPreview)
+  newNote:SetScript("OnClick", function()
+    selected = ns.NewNote(filter)
+    LoadNote()
+    DrawList()
+    titleBox:SetFocus()
+    titleBox:HighlightText()
+  end)
+  showButton:SetScript("OnClick", function() ns.ShowNote(selected) end)
+  shareButton:SetScript("OnClick", function() ns.SendNote(selected) end)
+  deleteButton:SetScript("OnClick", function()
+    StaticPopup_Show("FAA_DELETE_NOTE", db.notes[selected].title, nil, selected)
+  end)
+  sendButton:SetScript("OnClick", function()
+    local target = strtrim(nameBox:GetText())
+    if target == "" then target = UnitIsPlayer("target") and ns.FullName("target") or nil end
+    if target then
+      ns.SendNote(selected, target)
+    else
+      ns.Print("Type a first and last name, or target a player, to send a note.")
+    end
+  end)
+  P:SetScript("OnShow", function()
+    LoadNote()
+    DrawList()
+  end)
+
+  ------------------------------------------------------------------------------
+  -- Mark Bar
+  ------------------------------------------------------------------------------
+  local left, right = Columns(pages.tools)
+  Begin(left)
+  Heading("Marks bar")
+  local function BarOff() return not db.barOn end
+  Toggle("Enable Mark Bar", "barOn", ns.RefreshMarksBar)
+  Toggle("Only show in group", "barGroupOnly", ns.RefreshMarksBar, BarOff)
+  Toggle("Only show in raid", "barRaidOnly", ns.RefreshMarksBar, BarOff)
+  Toggle("Lock its position", "barLocked", ns.RefreshMarksBar, BarOff)
+  Toggle("Vertical layout", "barVertical", ns.RefreshMarksBar, BarOff)
+  Toggle("Compact (no logo or labels)", "barCompact", ns.RefreshMarksBar, BarOff)
+  Toggle("Buttons at the bottom", "barButtonsBottom", ns.RefreshMarksBar, BarOff)
+  -- Buttons: a menu of the group buttons to tick, and the shown ones beside it.
+  local buttonsText = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  local function DrawButtons()
+    local names = {}
+    for _, b in ipairs(ns.BAR_BUTTONS) do
+      if not db.barHide[b[1]] then names[#names + 1] = b[2] end
+    end
+    buttonsText:SetText(names[1] and table.concat(names, ", ") or "|cff" .. COLORS.muted .. "All hidden|r")
+  end
+  local buttonsButton = Action("Buttons", function(self)
+    MenuUtil.CreateContextMenu(self, function(_, root)
+      root:CreateTitle("Show on the bar")
+      for _, b in ipairs(ns.BAR_BUTTONS) do
+        root:CreateCheckbox(b[2], function() return not db.barHide[b[1]] end, function()
+          db.barHide[b[1]] = not db.barHide[b[1]] or nil
+          DrawButtons()
+          ns.RefreshMarksBar()
+        end)
+      end
+    end)
+  end, 100)
+  buttonsText:SetPoint("LEFT", buttonsButton, "RIGHT", 10, 0)
+  buttonsText:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+  buttonsText:SetJustifyH("LEFT")
+  buttonsText:SetWordWrap(false)
+  buttonsButton:SetScript("OnShow", DrawButtons)
+  Slider("Scale (%)", "barScale", 50, 200, 10, ns.RefreshMarksBar, BarOff)
+  Slider("Opacity (%)", "barAlpha", 20, 100, 5, ns.RefreshMarksBar, BarOff)
+  Choice("FAA logo opens", "barLogo", Nothing, BarOff, 150, 140)
+  Note("Changes made in combat apply when combat ends.")
+
+  Begin(right)
+  Heading("Pull timer")
+  Stepper("Countdown (seconds)", "pullSec", 3, 60, 1, ns.RefreshMarksBar)
+  Toggle("Countdown sounds", "pullSound", Nothing)
+  Note("The raid warning sound when any countdown starts and at 3, 2 and 1, with a tick at 5 and 4. Plays"
+    .. " even with sound effects off.")
+  Heading("Inspection window")
+  Bullets({
+    Key("Buff Inspection") .. ": ready answers, food, flask, elixirs, weapon stones or oils, class buffs and durability.",
+    Key("Gear Inspection") .. ": item level, gear, and missing or wrong-for-class enchants.",
+  })
+  Toggle("Open it on ready checks", "buffWindow", Nothing)
+  Toggle("Open for all Raiders", "buffOpen", Nothing)
+  Note("When you lead and start a ready check: on, it opens for everyone (both tabs); off, only for leaders and"
+    .. " assistants.")
+  -- Buttons opening each tab, side by side.
+  local buffButton = Action("Buff Inspection", ns.OpenBuffCheck, 145)
+  local gearButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+  gearButton:SetSize(145, 22)
+  gearButton:SetPoint("LEFT", buffButton, "RIGHT", 8, 0)
+  gearButton:SetText("Gear Inspection")
+  gearButton:SetScript("OnClick", ns.OpenInspect)
+  Heading("Using the bar")
+  Bullets({
+    Key("Move") .. ": drag the violet tab on its left.",
+    Key("TARGET") .. ": click to mark your target; right-click clears it.",
+    Key("GROUND") .. ": click, then click the ground; right-click clears it.",
+    Key("x") .. ": clears your target's mark, or every ground marker.",
+    Key("Pull") .. ": starts the countdown; right-click cancels it.",
+    Key("FAA logo") .. ": opens this window on the tab picked on the left.",
+  })
+
+  ------------------------------------------------------------------------------
+  -- Auto Mark: keys, the mark order, click marking and fixed marks.
+  ------------------------------------------------------------------------------
+  left, right = Columns(pages.marking)
+  Begin(left)
+  Heading("Keys")
+  -- One row per key: its name, and a box showing the key bound to command.
+  -- Click the box, then press a key (with Alt, Ctrl or Shift if wanted): it
+  -- becomes the binding at once (saved in the game's own key bindings, so it
+  -- also shows under Key Bindings > AddOns > FAA) once you confirm it; the
+  -- question says if the key is already used for something else. Right-click clears it, Esc cancels. Bindings
+  -- can't change in combat.
+  local listening -- the box waiting for a key
+  local function KeyBox(label, command)
+    local row = CreateFrame("Frame", nil, page)
+    row:SetHeight(24)
+    Place(row, 6, 0, true)
+    local text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetPoint("LEFT")
+    text:SetPoint("RIGHT", -128, 0)
+    text:SetJustifyH("LEFT")
+    text:SetText(label)
+    local box = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    box:SetSize(120, 22)
+    box:SetPoint("RIGHT")
+    box:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local function Show()
+      local key = GetBindingKey(command)
+      box:SetText(key and GetBindingText(key) or "|cff808080Not set|r")
+    end
+    local function Stop()
+      listening = nil
+      box:EnableKeyboard(false)
+      Show()
+    end
+    -- Removes every key bound to command.
+    local function Unbind()
+      for _, key in ipairs({ GetBindingKey(command) }) do SetBinding(key) end
+    end
+    box:SetScript("OnShow", Show)
+    box:SetScript("OnClick", function(_, button)
+      if InCombatLockdown() then
+        ns.Print("Key bindings can't be changed in combat.")
+      elseif button == "RightButton" then
+        Unbind()
+        SaveBindings(GetCurrentBindingSet())
+        Stop()
+      else
+        if listening and listening ~= box then listening:GetScript("OnHide")() end
+        listening = box
+        box:SetText("|cffffd100Press a key...|r")
+        box:EnableKeyboard(true)
+      end
+    end)
+    box:SetScript("OnKeyDown", function(_, key)
+      -- Wait past modifier keys alone; Esc cancels.
+      if key:find("SHIFT$") or key:find("CTRL$") or key:find("ALT$") then return end
+      if key == "ESCAPE" or InCombatLockdown() then return Stop() end
+      local combo = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
+        .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
+      local function Bind()
+        if InCombatLockdown() then return Stop() end
+        Unbind()
+        SetBinding(combo, command)
+        SaveBindings(GetCurrentBindingSet())
+        Stop()
+      end
+      box:EnableKeyboard(false)
+      -- The key is only set once you say yes.
+      local old = GetBindingAction(combo)
+      local question = ('Use %s for "%s"?'):format(GetBindingText(combo), label)
+      if old ~= "" and old ~= command then
+        question = question .. "\n\nIt is now used for " .. (GetBindingName(old) or old) .. "."
+      end
+      StaticPopup_Show("FAA_REBIND", question, nil, { bind = Bind, stop = Stop })
+    end)
+    box:SetScript("OnHide", function()
+      if listening == box then Stop() end
+    end)
+  end
+  KeyBox("Mark the mob under the mouse", "CLICK FAAAutoMark:LeftButton")
+  KeyBox("Marking mode on or off", "CLICK FAAAutoMarkMode:LeftButton")
+  KeyBox("Restart the mark order", "CLICK FAAAutoMarkReset:LeftButton")
+  KeyBox("Remove the mark under the mouse", "CLICK FAAAutoMarkClear:LeftButton")
+  Note("Click a box, then press a key. Right-click clears it, Esc cancels.")
+  Bullets({
+    Key("Mark") .. ": each press gives the mob the next mark of the order below.",
+    Key("Marking mode") .. ": every left click on a mob marks it, until you press the key again.",
+  })
+  Note("One press or click sets one mark (the game's rule). In a raid, only the leader and assistants can mark.")
+  Heading("Mark order")
+  Note("Skull first, Star last. Untick the marks you don't use:")
+  -- One checkbox per mark, with its icon, in order: three to a row.
+  for r = 0, 2 do
+    local row = CreateFrame("Frame", nil, page)
+    row:SetHeight(26)
+    Place(row, r == 0 and 6 or 2, 0, true)
+    for c = 1, r < 2 and 3 or 2 do
+      local m = ns.MARK_ORDER[r * 3 + c]
+      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+      cb:SetSize(24, 24)
+      cb:SetPoint("LEFT", (c - 1) * 100 - 4, 0)
+      cb:SetScript("OnShow", function(self) self:SetChecked(db.amMarks[m]) end)
+      cb:SetScript("OnClick", function(self)
+        db.amMarks[m] = self:GetChecked()
+        ns.ApplyAutoMark()
+      end)
+      local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
+      label:SetText("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m .. ":14|t "
+        .. ns.MARK_NAMES[m]:gsub("^%l", string.upper))
+    end
+  end
+
+  Begin(right)
+  Heading("Options")
+  Toggle("Only mark enemies", "amEnemies", ns.ApplyAutoMark)
+  Toggle("Mark my target when nothing is under the mouse", "amTarget", ns.ApplyAutoMark)
+  Toggle("Restart the order when combat ends", "amResetCombat", ns.ApplyAutoMark)
+  Toggle("Restart after 15 seconds without marking", "amResetIdle", Nothing)
+  Toggle("Marking mode ends when combat starts", "amModeOff", ns.ApplyAutoMark)
+  Choice("Modifier + left click marks", "amModifier", ns.ApplyAutoMark, nil, 190, 100)
+  Note("Mobs that already have a mark are skipped (checked out of combat).")
+  Heading("Fixed marks")
+  Note("One per line, like " .. Key("Ragnaros = skull") .. ". That mob always gets that mark. Names are"
+    .. " read out of combat, so mark these before the pull.")
+  local rulesBox, rulesEdit = MultiEdit(page, function(text)
+    db.amRules = text
+    ns.ApplyAutoMark()
+  end)
+  rulesBox:SetHeight(110)
+  Place(rulesBox, 8, 0, true)
+  rulesBox:SetScript("OnShow", function()
+    if not rulesEdit:HasFocus() then rulesEdit:SetText(db.amRules) end
+  end)
+  Heading("Credits")
+  Text("Auto Mark is adapted from " .. Key("Auto Marker by Felix") .. " (Mouseover Raid Marks for Tanks) by"
+    .. " Felix Helleckes, used under the MIT License. Thank you, Felix!")
+
+  ------------------------------------------------------------------------------
+  -- Logging
+  ------------------------------------------------------------------------------
+  Begin(pages.logging)
+  Heading("Combat logging")
+  Toggle("Log combat in raids", "logOn", ns.RefreshLogging)
+  Toggle("Log combat in dungeons", "logDungeons", ns.RefreshLogging, function() return not db.logOn end)
+  Heading("How it works")
+  Bullets({
+    Key("Starts and stops") .. ": logging turns on when you enter a raid (or a dungeon, if ticked) and off"
+      .. " when you leave.",
+    Key("Where the log goes") .. ": Logs\\WoWCombatLog.txt in your game folder, ready to upload to a log site.",
+    Key("Advanced Combat Logging") .. ": log sites need it, so FAA turns it on for you if it's off (Options >"
+      .. " System > Network).",
+    Key("Your own logging") .. ": if you started logging yourself with /combatlog, FAA leaves it alone.",
+  })
+
+  ------------------------------------------------------------------------------
+  -- Change log: the Change Log button at the top right shows every version's
+  -- changes (ns.CHANGELOG, see Changelog.lua) in a scrolling page in place of
+  -- the tabs. Clicking a sidebar row goes back.
+  ------------------------------------------------------------------------------
+  local log = CreateFrame("Frame", nil, opt)
+  log:SetPoint("TOPLEFT", NAV_W + 18, -HEAD_H - 14)
+  log:SetPoint("BOTTOMRIGHT", -18, 16)
+  log:Hide()
+  pages.changelog = log
+  local logButton = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
+  logButton:SetSize(100, 22)
+  logButton:SetText("Change Log")
+  logButton:SetPoint("RIGHT", head, "RIGHT", -40, 0)
+  local SECTIONS = { { "added", "New" }, { "changed", "Changed" }, { "removed", "Removed" }, { "fixed", "Fixed" } }
+  local scroll = CreateFrame("ScrollFrame", nil, log, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT")
+  scroll:SetPoint("BOTTOMRIGHT", -26, 0)
+  local body = CreateFrame("Frame", nil, scroll)
+  scroll:SetScrollChild(body)
+  local text = body:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  text:SetPoint("TOPLEFT", 4, -4)
+  text:SetJustifyH("LEFT")
+  text:SetSpacing(4)
+  local function DrawLog()
+    local accent = "|cff" .. COLORS.accent
+    local bullet, lines = accent .. "\226\128\162|r  ", {}
+    for _, v in ipairs(ns.CHANGELOG) do
+      lines[#lines + 1] = accent .. "Version " .. v.version .. "|r  |cff9d9d9d" .. v.date .. "|r"
+      for _, sec in ipairs(SECTIONS) do
+        if v[sec[1]] then
+          lines[#lines + 1] = "|cffffffff" .. sec[2] .. "|r"
+          for _, item in ipairs(v[sec[1]]) do lines[#lines + 1] = bullet .. item end
+        end
+      end
+      lines[#lines + 1] = " "
+    end
+    local w = scroll:GetWidth()
+    body:SetWidth(w)
+    text:SetWidth(w - 8)
+    text:SetText(table.concat(lines, "\n"))
+    body:SetHeight(text:GetStringHeight() + 8)
+  end
+  log:SetScript("OnShow", DrawLog)
+  scroll:SetScript("OnSizeChanged", DrawLog)
+
+  ------------------------------------------------------------------------------
+  -- Sidebar: a row per tab. The selected row has the selected background and
+  -- an accent bar on its left.
+  ------------------------------------------------------------------------------
+  local nav = opt:CreateTexture(nil, "BACKGROUND", nil, 1)
+  nav:SetPoint("TOPLEFT", INSET, -HEAD_H)
+  nav:SetPoint("BOTTOMLEFT", INSET, INSET)
+  nav:SetWidth(NAV_W - INSET)
+  nav:SetColorTexture(RGB("nav"))
+  local navLine = opt:CreateTexture(nil, "BORDER")
+  navLine:SetPoint("TOPLEFT", nav, "TOPRIGHT")
+  navLine:SetPoint("BOTTOMLEFT", nav, "BOTTOMRIGHT")
+  navLine:SetWidth(1)
+  navLine:SetColorTexture(RGB("border"))
+
+  local rows = {}
+  -- Shows page key (a tab or the change log) and marks its sidebar row.
+  Select = function(key)
+    for k, p in pairs(pages) do p:SetShown(k == key) end
+    for _, r in ipairs(rows) do
+      local on = r.key == key
+      r.bg:SetShown(on)
+      r.bar:SetShown(on)
+      if on then r.label:SetTextColor(1, 1, 1) else r.label:SetTextColor(RGB("muted")) end
+    end
+  end
+  logButton:SetScript("OnClick", function() Select("changelog") end)
+
+  for i, info in ipairs(TABS) do
+    local r = CreateFrame("Button", nil, opt)
+    r:SetSize(NAV_W - INSET, 28)
+    r:SetPoint("TOPLEFT", INSET, -HEAD_H - 8 - (i - 1) * 28)
+    r.key = info[1]
+    r.bg = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+    r.bg:SetAllPoints()
+    r.bg:SetColorTexture(RGB("active"))
+    r.bar = r:CreateTexture(nil, "ARTWORK")
+    r.bar:SetPoint("TOPLEFT")
+    r.bar:SetPoint("BOTTOMLEFT")
+    r.bar:SetWidth(3)
+    r.bar:SetColorTexture(RGB("accent"))
+    r:SetHighlightTexture(WHITE)
+    r:GetHighlightTexture():SetVertexColor(RGB("active", 0.6))
+    r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r.label:SetPoint("LEFT", 16, 0)
+    r.label:SetText(info[2])
+    -- The game's fonts have no bold weight: 2 points larger with a thin outline.
+    local file, size = r.label:GetFont()
+    r.label:SetFont(file, size + 2, "OUTLINE")
+    r:SetScript("OnClick", function() Select(info[1]) end)
+    rows[i] = r
+  end
+
+  Select("general")
+end
+
+--------------------------------------------------------------------------------
+-- Slash commands: /faa
+--   /faa            open or close options
+--   /faa notes      open or close the notes window
+--   /faa inspect    Gear Inspection
+--   /faa buffs      Buff Inspection
+--   /faa ml         set the master looter now
+--   /faa tanks      choose main tanks
+--   /faa pull [n]   pull timer of n seconds (the Mark Bar setting when left
+--                   out; 0 cancels)
+-- SLASH_FAA1 and SlashCmdList.FAA are globals the game requires.
+--------------------------------------------------------------------------------
+SLASH_FAA1 = "/faa"
+SlashCmdList.FAA = function(msg)
+  msg = strtrim(msg:lower())
+  local cmd, arg = msg:match("^(%S*)%s*(.-)$")
+  if cmd == "" then
+    ns.ToggleOptions()
+  elseif cmd == "notes" then
+    ns.ToggleNotes()
+  elseif cmd == "inspect" then
+    ns.OpenInspect()
+  elseif cmd == "buffs" then
+    ns.OpenBuffCheck()
+  elseif cmd == "ml" then
+    ns.AssignMasterLooter()
+  elseif cmd == "tanks" then
+    ns.OpenMainTanks()
+  elseif cmd == "pull" then
+    C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
+  else
+    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa pull [seconds]")
+  end
+end

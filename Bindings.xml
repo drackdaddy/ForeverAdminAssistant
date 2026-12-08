@@ -1,0 +1,6 @@
+<Bindings>
+  <Binding name="CLICK FAAAutoMark:LeftButton" header="FAA" category="ADDONS"/>
+  <Binding name="CLICK FAAAutoMarkMode:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK FAAAutoMarkReset:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK FAAAutoMarkClear:LeftButton" category="ADDONS"/>
+</Bindings>

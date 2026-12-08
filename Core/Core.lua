@@ -1,0 +1,329 @@
+--[[
+  FAA - Forever Admin Assistant (WoW Forever)
+  Raid admin tools: keyword auto-invite and auto-accept (Invites), master
+  looter by priority list (MasterLoot), raid assistants set automatically and
+  a main tank prompt (AutoRoles), automatic combat logging (Logging),
+  shared Markdown raid notes with a notes window (Markdown, Notes), a marks
+  bar with pull timer and ready check (MarksBar), mouseover auto marking
+  (AutoMark), Buff Inspection (BuffCheck)
+  and Gear Inspection with enchants (Inspect) as tabs of one window
+  (Inspection), a minimap icon (Minimap) and the options window (Options).
+
+  Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
+  never reads secret values (whispers whose text or sender is secret are
+  skipped), never changes secure frames in combat (the marks bar waits for
+  combat to end) and pauses addon messages while the game locks chat
+  messaging (boss encounters).
+
+  Forever has no realms: every character has a first name and a surname, and
+  only the pair is unique. UnitName returns them as two values, and the game
+  joins them with its surname separator (a space) wherever it shows or takes
+  a full name (whispers, invites, addon message senders). FAA always works
+  with full names (ns.FullName) and finds group members by full name
+  (ns.UnitByName).
+
+  Code and state shared between files live on the addon namespace (ns); code
+  used by one file stays local to it.
+]]
+local addonName, ns = ...
+
+--------------------------------------------------------------------------------
+-- Saved settings
+-- SavedVariables (account): FAADB.
+-- Defaults are applied once on ADDON_LOADED. Keys from older versions are
+-- dropped and invalid choices are reset. ns.db is the table the game saves
+-- (FAADB points to it), so every file can keep its own reference to ns.db.
+--------------------------------------------------------------------------------
+local defaults = {
+  minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
+  -- Invites
+  inviteOn = false, inviteWords = { "inv", "invite" }, inviteExact = true, -- keywords, stored lower case
+  inviteFrom = "guild", inviteRaid = true, -- who may use them; convert to raid when the party is full
+  acceptFrom = "off", -- auto-accept group invites from
+  -- Master loot
+  mlConvert = false, -- switch loot to Master Looter when the party becomes a raid
+  mlAuto = false, mlList = {}, -- then pick the master looter from mlList (names in priority order)
+  -- Raid assistants (by guild rank number and/or name) and main tanks
+  asstOn = false, asstRanks = {}, asstList = {},
+  tankOn = false, -- open the main tank window when a raid you lead has none
+  -- Notes: notes[id] = { title, raid, text, from (sender, nil for your own), time }
+  notes = {}, noteSeq = 0, noteShown = "", noteAutoOpen = true,
+  noteAlpha = 0.85, noteLocked = false, noteFontSize = 12, -- noteFontSize: notes text size
+  noteWin = { point = "CENTER", x = 320, y = 60, w = 340, h = 320 },
+  -- Marks bar
+  barOn = true, barGroupOnly = true, barRaidOnly = false, barLocked = false, barScale = 100,
+  barLogo = "tools", -- the options tab the bar's FAA logo opens
+  barVertical = false, -- stacked layout instead of the wide one
+  barCompact = false, -- no logo or row labels
+  barButtonsBottom = false, -- group buttons under the marks instead of over them
+  barAlpha = 100, -- the bar's opacity, percent
+  -- Auto mark
+  amMarks = { true, true, true, true, true, true, true, true }, -- [raid target number] = used
+  amModifier = "ALT", -- modifier + left click marks ("OFF": none)
+  amEnemies = true, amTarget = true, -- only enemies; your target when nothing is under the mouse
+  amResetCombat = true, amResetIdle = true, amModeOff = true,
+  amRules = "", -- fixed marks, one "Mob Name = skull" per line
+  barHide = {}, -- group buttons hidden from the bar: [key] = true (see ns.BAR_BUTTONS)
+  barPos = { point = "CENTER", x = 0, y = -220 },
+  pullSec = 10, pullSound = true, -- countdown length; play a sound when any countdown starts
+  -- Buff Inspection: pop up on ready checks; when leading, raiders see it too
+  buffWindow = true, buffOpen = false, buffCompact = false, -- buffCompact: compact view
+  -- Combat logging
+  logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
+}
+
+-- Choice lists: saved value and display name. Used by validation and dropdowns.
+-- The options window's tabs (key, name), in sidebar order.
+ns.TABS = {
+  { "general", "General" }, { "invites", "Invites" }, { "loot", "Auto Set" }, { "notes", "Notes" },
+  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "logging", "Logging" },
+}
+
+ns.LISTS = {
+  barLogo = ns.TABS,
+  inviteFrom = { { "anyone", "Anyone" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
+  acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
+  amModifier = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "OFF", "Off" } },
+}
+
+local db = {}
+ns.db = db
+
+-- Copies known keys from saved (the loaded FAADB) into db, fills defaults,
+-- fixes invalid choices and makes FAADB point at db. Table defaults are
+-- copied so the defaults table is never handed out.
+local function LoadDB(saved)
+  for k, v in pairs(saved or {}) do
+    if defaults[k] ~= nil then db[k] = v end
+  end
+  for k, v in pairs(defaults) do
+    if db[k] == nil then db[k] = type(v) == "table" and CopyTable(v) or v end
+  end
+  for key, list in pairs(ns.LISTS) do
+    local valid
+    for _, o in ipairs(list) do valid = valid or o[1] == db[key] end
+    if not valid then db[key] = defaults[key] end
+  end
+  FAADB = db
+end
+
+--------------------------------------------------------------------------------
+-- Shared helpers
+--------------------------------------------------------------------------------
+ns.ACCENT = "8f7bff" -- the logo's violet, for chat output
+
+-- Prints msg to chat with the addon's tag.
+function ns.Print(msg)
+  print("|cff" .. ns.ACCENT .. "FAA|r: " .. msg)
+end
+
+local SEPARATOR = Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
+
+-- unit's full name, "First Last", or nil when there is none or the game keeps
+-- it secret (in combat).
+function ns.FullName(unit)
+  local first, last = UnitName(unit)
+  if not first or issecretvalue(first) or issecretvalue(last) then return nil end
+  return (last and last ~= "") and first .. SEPARATOR .. last or first
+end
+
+-- A name in lower case with single spaces, for comparing names typed by the
+-- player with names the game reports.
+function ns.Key(name)
+  return Ambiguate(strtrim(name), "none"):gsub("%s+", " "):lower()
+end
+
+-- Whether full name name matches list entry want: the same full name, or
+-- want is a first name alone and name starts with it.
+function ns.NameMatches(want, name)
+  local key, k = ns.Key(want), ns.Key(name)
+  return k == key or (not key:find(" ") and k:match("^%S+") == key)
+end
+
+-- Whether full name name matches any entry of list.
+function ns.Listed(list, name)
+  for _, want in ipairs(list) do
+    if ns.NameMatches(want, name) then return true end
+  end
+  return false
+end
+
+-- Unit of the group member whose full name is name, or nil.
+function ns.UnitByName(name)
+  local key = ns.Key(name)
+  for _, unit in ipairs(ns.GroupUnits()) do
+    local full = ns.FullName(unit)
+    if full and ns.Key(full) == key then return unit end
+  end
+end
+
+-- True when unit leads the group or is a raid assistant.
+function ns.IsLead(unit)
+  return UnitIsGroupLeader(unit) or (IsInRaid() and UnitIsGroupAssistant(unit))
+end
+
+-- The group's addon message channel, or nil when not in a group.
+function ns.GroupChannel()
+  return IsInRaid() and "RAID" or IsInGroup() and "PARTY" or nil
+end
+
+-- Units of every group member, the player included.
+function ns.GroupUnits()
+  local units = {}
+  if IsInRaid() then
+    for i = 1, GetNumGroupMembers() do units[i] = "raid" .. i end
+  else
+    units[1] = "player"
+    for i = 1, GetNumSubgroupMembers() do units[#units + 1] = "party" .. i end
+  end
+  return units
+end
+
+-- New movable window in the game's dialog style, size w x h with a title.
+-- With a name, Escape closes it (UISpecialFrames holds frame names). Returns
+-- the frame, hidden.
+function ns.Window(name, w, h, title)
+  local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+  f:SetSize(w, h)
+  f:SetPoint("CENTER")
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
+    insets = { left = 11, right = 11, top = 11, bottom = 11 } })
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:Hide()
+  if name then tinsert(UISpecialFrames, name) end
+  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.title:SetPoint("TOPLEFT", 20, -18)
+  f.title:SetPoint("RIGHT", -36, 0)
+  f.title:SetJustifyH("LEFT")
+  f.title:SetText(title)
+  f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  f.close:SetPoint("TOPRIGHT", -4, -4)
+  return f
+end
+
+--------------------------------------------------------------------------------
+-- Addon messages
+-- Messages of any length between FAA users, split into parts that fit the
+-- game's 255-byte limit. Each part is "id<TAB>part<TAB>total<TAB>data"; the
+-- whole message is "kind<TAB>payload". Parts are sent one every quarter
+-- second, wait while the game locks chat messaging (boss encounters) and are
+-- tried again when the game throttles them, so a long note never floods the
+-- realm. Files add receivers with ns.comm[kind] = function(sender, payload,
+-- channel, fullSender); sender is the full name ("First Last"), fullSender the
+-- name exactly as the game sent it (to reply to).
+-- Events: CHAT_MSG_ADDON
+--------------------------------------------------------------------------------
+local PREFIX, PART = "FAA", 230 -- PART: data bytes per part, leaving room for the header
+C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+ns.comm = {}
+
+local queue, ticker, sendId = {}, nil, 0
+-- Enum.SendAddonMessageResult values worth retrying: AddonMessageThrottle (3),
+-- ChannelThrottle (8) and the encounter lockdown (11). Anything else is dropped.
+local RETRY = { [3] = true, [8] = true, [11] = true }
+
+-- Sends the first queued part; stops the ticker when the queue is empty.
+local function Pump()
+  local m = queue[1]
+  if m and not C_ChatInfo.InChatMessagingLockdown() then
+    local result = C_ChatInfo.SendAddonMessage(PREFIX, m[1], m[2], m[3])
+    if not RETRY[result] then table.remove(queue, 1) end
+  end
+  if not queue[1] then
+    ticker:Cancel()
+    ticker = nil
+  end
+end
+
+-- Sends kind and payload (strings) on channel ("RAID", "PARTY" or "WHISPER"
+-- with target).
+function ns.Send(kind, payload, channel, target)
+  local msg = kind .. "\t" .. payload
+  sendId = sendId % 999 + 1
+  local parts, i = {}, 1
+  while i <= #msg do
+    local j = math.min(#msg, i + PART - 1)
+    -- Don't cut inside a UTF-8 character: back up while the next byte continues one.
+    while j < #msg and j > i and msg:byte(j + 1) >= 0x80 and msg:byte(j + 1) < 0xC0 do j = j - 1 end
+    parts[#parts + 1] = msg:sub(i, j)
+    i = j + 1
+  end
+  for n, data in ipairs(parts) do
+    queue[#queue + 1] = { sendId .. "\t" .. n .. "\t" .. #parts .. "\t" .. data, channel, target }
+  end
+  ticker = ticker or C_Timer.NewTicker(0.25, Pump)
+end
+
+local partial = {} -- [sender .. id] = { total, received count, parts }
+
+local function OnAddonMessage(prefix, msg, channel, fullSender)
+  if prefix ~= PREFIX or issecretvalue(msg) or issecretvalue(fullSender) then return end
+  local sender = Ambiguate(fullSender, "none")
+  if ns.Key(sender) == ns.Key(ns.me) then return end
+  local id, n, total, data = msg:match("^(%d+)\t(%d+)\t(%d+)\t(.*)$")
+  if not id then return end
+  n, total = tonumber(n), tonumber(total)
+  local key = fullSender .. id
+  local p = partial[key]
+  if not p or p.total ~= total then
+    p = { total = total, count = 0, parts = {} }
+    partial[key] = p
+  end
+  if not p.parts[n] then
+    p.parts[n] = data
+    p.count = p.count + 1
+  end
+  if p.count < total then return end
+  partial[key] = nil
+  local kind, payload = table.concat(p.parts):match("^(%a+)\t(.*)$")
+  if kind and ns.comm[kind] then ns.comm[kind](sender, payload, channel, fullSender) end
+end
+
+--------------------------------------------------------------------------------
+-- Event dispatch
+-- One event frame for the addon. Each feature file adds its handlers with
+-- ns.On when it loads; they are registered on PLAYER_LOGIN.
+-- Events: ADDON_LOADED (settings), PLAYER_LOGIN (build frames, register events)
+--------------------------------------------------------------------------------
+local handlers = {}
+
+-- Adds fn as a handler for event.
+function ns.On(event, fn)
+  handlers[event] = handlers[event] or {}
+  table.insert(handlers[event], fn)
+end
+
+ns.On("CHAT_MSG_ADDON", OnAddonMessage)
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:SetScript("OnEvent", function(self, event, ...)
+  if event == "ADDON_LOADED" and ... == addonName then
+    self:UnregisterEvent(event)
+    LoadDB(FAADB)
+  elseif event == "PLAYER_LOGIN" then
+    self:UnregisterEvent(event)
+    ns.me = ns.FullName("player")
+    ns.BuildMasterLoot()
+    ns.BuildAutoRoles()
+    ns.BuildNotes()
+    ns.BuildMarksBar()
+    ns.BuildAutoMark()
+    ns.BuildBuffCheck()
+    ns.BuildInspect()
+    ns.BuildOptions()
+    ns.BuildMinimap()
+    for name in pairs(handlers) do self:RegisterEvent(name) end
+  elseif handlers[event] then
+    for _, fn in ipairs(handlers[event]) do fn(...) end
+  end
+end)

@@ -1,0 +1,64 @@
+name: Release
+
+# On every push to main: if the TOC's version has no release yet, zip the
+# addon (in a folder named FAA), publish a GitHub release with that version's
+# CHANGELOG.md notes, and post them to Discord when the DISCORD_WEBHOOK_URL
+# secret is set.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^## Version: *//p' FAA.toc | tr -d '\r')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released, nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the zip and notes
+        if: steps.version.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git archive --format=zip --prefix="FAA/" \
+            -o "FAA-v$VERSION.zip" HEAD -- . ':!.github'
+          awk -v v="$VERSION" 'index($0, "## " v " ") == 1 {f=1; next} /^## / {f=0} f' CHANGELOG.md | sed '/./,$!d' > changes.md
+          {
+            echo "**Install:** delete your old \`FAA\` folder first, unzip into \`Interface\\AddOns\`, then restart the game."
+            echo
+            cat changes.md
+          } > release.md
+
+      - name: Publish the release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "FAA-v$VERSION.zip" \
+            --target "$GITHUB_SHA" --title "v$VERSION" --notes-file release.md
+
+      - name: Post to Discord
+        if: steps.version.outputs.skip != 'true' && env.DISCORD_WEBHOOK_URL != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
+          body=$(head -c 1700 changes.md)
+          jq -n --arg c "**FAA - Forever Admin Assistant v$VERSION is out!**"$'\n\n'"$body"$'\n\n'"**Download:** $url" '{content: $c}' |
+            curl -fsS -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK_URL"

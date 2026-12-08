@@ -1,0 +1,314 @@
+local _, ns = ...
+local db = ns.db
+
+--------------------------------------------------------------------------------
+-- Notes
+-- Raid notes written in Markdown (see Markdown.lua), each filed under a raid.
+-- Notes are written on the options page's Notes tab and shared from there:
+--   to the group: the group leader or a raid assistant sends a note to every
+--     FAA user in the group, who gets it at once (and, with "Open when the
+--     leader shares a note", sees it in the notes window).
+--   to one player: any player, in the group or not, can be sent a note; they
+--     are asked whether to keep it.
+-- Updates: a note's id starts with its author's full name, and sharing it
+-- again replaces everyone's copy (same id). Anyone can edit their copy of a
+-- note. The group leader and raid assistants can share their changes to any
+-- note with the group, and everyone's copy takes them, the author's too
+-- (it stays theirs). Its author can always push an update, leader or not: to
+-- the group (taken by everyone who already has the note) or to a player who
+-- already kept it (taken without asking again). A new note from someone who
+-- isn't a leader is ignored, and a note you wrote is only replaced by a
+-- leader's or assistant's shared changes.
+-- The notes window shows one note at a time. It can be moved, resized and
+-- locked, its background made more or less see-through, its text size picked, and its menu (top
+-- right) lists your notes by raid to switch between them.
+-- Names of group members are shown in their class color (see Markdown.lua);
+-- the window is redrawn when the group changes so new members get theirs.
+-- Events: GROUP_ROSTER_UPDATE (addon messages N and W, see Core.lua)
+-- SavedVariables: notes, noteSeq, noteShown, noteAutoOpen, noteAlpha,
+--   noteLocked, noteWin, noteFontSize
+--------------------------------------------------------------------------------
+-- Raids offered when filing a note: WoW Forever's raids. A note can also use
+-- any other name (type it in the Raid box), so raids added later need no
+-- update to be used.
+ns.RAIDS = { "General", "Barrow Deeps", "Hyjal Summit", "Onyxia's Lair" }
+
+local win, scroll, body, grip
+local redrawSoon -- a redraw is waiting (group changes come in bursts)
+
+-- Ids of the notes filed under raid (every note when raid is nil), sorted by
+-- raid, then title.
+function ns.SortedNotes(raid)
+  local ids = {}
+  for id, n in pairs(db.notes) do
+    if not raid or n.raid == raid then ids[#ids + 1] = id end
+  end
+  table.sort(ids, function(a, b)
+    local x, y = db.notes[a], db.notes[b]
+    if x.raid ~= y.raid then return x.raid < y.raid end
+    return x.title:lower() < y.title:lower()
+  end)
+  return ids
+end
+
+-- The preset raids, then any other raid a note is filed under.
+function ns.RaidList()
+  local list, seen, extra = {}, {}, {}
+  for _, raid in ipairs(ns.RAIDS) do
+    list[#list + 1] = raid
+    seen[raid] = true
+  end
+  for _, n in pairs(db.notes) do
+    if not seen[n.raid] then
+      seen[n.raid] = true
+      extra[#extra + 1] = n.raid
+    end
+  end
+  table.sort(extra)
+  for _, raid in ipairs(extra) do list[#list + 1] = raid end
+  return list
+end
+
+-- Creates an empty note filed under raid; returns its id.
+function ns.NewNote(raid)
+  db.noteSeq = db.noteSeq + 1
+  local id = ns.me .. ":" .. db.noteSeq
+  db.notes[id] = { title = "New note", raid = raid or ns.RAIDS[1], text = "", time = time() }
+  return id
+end
+
+-- Redraws the notes window (after the shown note changed).
+function ns.DrawNotes()
+  if not win:IsShown() then return end
+  local n = db.notes[db.noteShown]
+  win.title:SetText(n and n.title or "Notes")
+  local w = scroll:GetWidth()
+  body:SetWidth(w)
+  local text = n and n.text or "No note shown. Pick one from the menu at the top right."
+  body:SetHeight(math.max(1, ns.RenderMarkdown(body, text, w - 4)))
+end
+
+-- Shows note id in the notes window.
+function ns.ShowNote(id)
+  db.noteShown = id
+  win:Show()
+  ns.DrawNotes()
+end
+
+function ns.ToggleNotes()
+  win:SetShown(not win:IsShown())
+end
+
+function ns.DeleteNote(id)
+  db.notes[id] = nil
+  if db.noteShown == id then db.noteShown = "" end
+  ns.DrawNotes()
+end
+
+--------------------------------------------------------------------------------
+-- Sharing
+--------------------------------------------------------------------------------
+-- True when the player named name (a full name) wrote note id.
+local function IsAuthor(id, name)
+  local author = id:match("^(.+):%d+$")
+  return author ~= nil and ns.Key(author) == ns.Key(name)
+end
+
+-- A note field on one line, without the tabs that separate fields.
+local function Field(s)
+  return (s:gsub("[\t\r\n]", " "))
+end
+
+-- Sends note id to target (a full name, "First Last"), or to the group when
+-- target is nil.
+function ns.SendNote(id, target)
+  local n = db.notes[id]
+  local payload = id .. "\t" .. Field(n.raid) .. "\t" .. Field(n.title) .. "\t" .. n.text
+  if target then
+    ns.Send("W", payload, "WHISPER", target)
+    ns.Print(('Sending "%s" to %s. They need FAA to get it.'):format(n.title, target))
+    return
+  end
+  local channel = ns.GroupChannel()
+  local lead = channel and ns.IsLead("player")
+  if not lead and not (channel and IsAuthor(id, ns.me)) then
+    ns.Print("Only the group leader, a raid assistant or the note's author can share notes with the group.")
+    return
+  end
+  ns.Send("N", payload, channel)
+  if lead then
+    ns.Print(('Sharing "%s" with the group.'):format(n.title))
+  else
+    ns.Print(('Sending your update of "%s" to everyone in the group who already has it.'):format(n.title))
+  end
+end
+
+-- Saves a received note (payload from ns.SendNote) from sender; returns its
+-- id and title, or nothing when it would replace one of your own notes and
+-- byLead (sender is the group leader or an assistant) isn't set.
+local function Store(payload, sender, byLead)
+  local id, raid, title, text = payload:match("^(.-)\t(.-)\t(.-)\t(.*)$")
+  local old = id and db.notes[id]
+  local mine = old and not old.from
+  if not id or (mine and not byLead) then return end
+  -- A note you wrote stays yours (no "Shared by"), with their changes in it.
+  db.notes[id] = { title = title, raid = raid, text = text, from = not mine and sender or nil, time = time() }
+  if ns.RefreshEditor then ns.RefreshEditor() end
+  if db.noteShown == id then ns.DrawNotes() end
+  return id, title
+end
+
+ns.comm.N = function(sender, payload, channel)
+  local unit = ns.UnitByName(sender)
+  local noteId = payload:match("^(.-)\t")
+  if channel == "WHISPER" or not unit or not noteId then return end
+  local update = db.notes[noteId] ~= nil
+  local byLead = ns.IsLead(unit)
+  if not (byLead or (update and IsAuthor(noteId, sender))) then return end
+  local id, title = Store(payload, sender, byLead)
+  if not id then return end
+  if update then
+    ns.Print(('%s updated the note "%s".'):format(sender, title))
+  else
+    ns.Print(('%s shared the note "%s".'):format(sender, title))
+    if db.noteAutoOpen then ns.ShowNote(id) end
+  end
+end
+
+StaticPopupDialogs.FAA_NOTE_OFFER = {
+  text = '%s sent you the note "%s". Keep it?',
+  button1 = ACCEPT,
+  button2 = DECLINE,
+  OnAccept = function(_, data)
+    local id = Store(data.payload, data.from)
+    if id then ns.ShowNote(id) end
+  end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+}
+
+ns.comm.W = function(sender, payload, channel)
+  local noteId, title = payload:match("^(.-)\t.-\t(.-)\t")
+  if channel ~= "WHISPER" or not title then return end
+  -- The author's update of a note you already kept is taken without asking.
+  if db.notes[noteId] and IsAuthor(noteId, sender) then
+    if Store(payload, sender) then ns.Print(('%s updated the note "%s".'):format(sender, title)) end
+  else
+    StaticPopup_Show("FAA_NOTE_OFFER", sender, title, { payload = payload, from = sender })
+  end
+end
+
+--------------------------------------------------------------------------------
+-- Notes window
+--------------------------------------------------------------------------------
+-- Applies the opacity and lock settings.
+local function Look()
+  win:SetBackdropColor(1, 1, 1, db.noteAlpha)
+  win:SetBackdropBorderColor(1, 1, 1, db.noteAlpha)
+  grip:SetShown(not db.noteLocked)
+end
+
+local function SavePlace()
+  local point, _, _, x, y = win:GetPoint()
+  db.noteWin = { point = point, x = x, y = y, w = win:GetWidth(), h = win:GetHeight() }
+end
+
+-- The window's menu: notes by raid, opacity, text size, lock and the editor.
+local function Menu(_, root)
+  root:CreateTitle("Notes")
+  local any
+  for _, raid in ipairs(ns.RaidList()) do
+    local ids = ns.SortedNotes(raid)
+    if ids[1] then
+      any = true
+      local sub = root:CreateButton(raid)
+      for _, id in ipairs(ids) do
+        sub:CreateRadio(db.notes[id].title, function() return db.noteShown == id end, function() ns.ShowNote(id) end)
+      end
+    end
+  end
+  if not any then root:CreateTitle("No notes yet") end
+  root:CreateDivider()
+  local opacity = root:CreateButton("Opacity")
+  for pct = 100, 10, -10 do
+    opacity:CreateRadio(pct .. "%", function() return math.floor(db.noteAlpha * 100 + 0.5) == pct end, function()
+      db.noteAlpha = pct / 100
+      Look()
+    end)
+  end
+  local size = root:CreateButton("Text size")
+  for px = 10, 24, 2 do
+    size:CreateRadio(tostring(px), function() return db.noteFontSize == px end, function()
+      db.noteFontSize = px
+      ns.DrawNotes()
+      if ns.RefreshEditor then ns.RefreshEditor() end
+    end)
+  end
+  root:CreateCheckbox("Lock window", function() return db.noteLocked end, function()
+    db.noteLocked = not db.noteLocked
+    Look()
+  end)
+  root:CreateCheckbox("Open when the leader shares a note", function() return db.noteAutoOpen end, function()
+    db.noteAutoOpen = not db.noteAutoOpen
+  end)
+  root:CreateButton("Edit notes...", function() ns.OpenOptions("notes") end)
+end
+
+function ns.BuildNotes()
+  -- Unnamed, so Escape doesn't close it in the middle of a fight.
+  win = ns.Window(nil, db.noteWin.w, db.noteWin.h, "Notes")
+  win:ClearAllPoints()
+  win:SetPoint(db.noteWin.point, UIParent, db.noteWin.point, db.noteWin.x, db.noteWin.y)
+  win:SetFrameStrata("MEDIUM")
+  win:SetScript("OnDragStart", function(self)
+    if not db.noteLocked then self:StartMoving() end
+  end)
+  win:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    SavePlace()
+  end)
+  win:SetResizable(true)
+  win:SetResizeBounds(220, 140, 1200, 1200)
+  win:SetScript("OnShow", function()
+    Look()
+    ns.DrawNotes()
+  end)
+  win:SetScript("OnSizeChanged", ns.DrawNotes)
+
+  local menu = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  menu:SetSize(56, 20)
+  menu:SetPoint("TOPRIGHT", -32, -12)
+  menu:SetText("Menu")
+  menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
+  win.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
+
+  scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 18, -40)
+  scroll:SetPoint("BOTTOMRIGHT", -34, 18)
+  body = CreateFrame("Frame", nil, scroll)
+  body:SetSize(1, 1)
+  scroll:SetScrollChild(body)
+
+  -- Drag the corner to resize (hidden while locked).
+  grip = CreateFrame("Button", nil, win)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -8, 8)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  grip:SetScript("OnMouseDown", function() win:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnMouseUp", function()
+    win:StopMovingOrSizing()
+    SavePlace()
+  end)
+
+  ns.On("GROUP_ROSTER_UPDATE", function()
+    if redrawSoon or not win:IsShown() then return end
+    redrawSoon = true
+    C_Timer.After(0.5, function()
+      redrawSoon = nil
+      ns.DrawNotes()
+    end)
+  end)
+end
