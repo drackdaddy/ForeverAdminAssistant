@@ -325,8 +325,10 @@ function ns.BuildOptions()
   end
 
   -- Number setting db[key], from low to high in steps of step: the label, then
-  -- - and + buttons with the value between them. apply runs after a change.
-  local function Stepper(label, key, low, high, step, apply, disabled)
+  -- - and + buttons with the value between them, starting x px from the
+  -- control's left (as Choice's x, so they line up with dropdowns). apply runs
+  -- after a change.
+  local function Stepper(label, key, low, high, step, apply, disabled, x)
     local st = CreateFrame("Frame", nil, page)
     st:SetSize(26, 26)
     local value = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -350,34 +352,9 @@ function ns.BuildOptions()
       value:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
     end
     AddControl(st, label, -4, disabled)
-    minus:SetPoint("LEFT", st.label, "RIGHT", 10, 0)
+    minus:SetPoint("LEFT", st, "LEFT", x, 0)
     value:SetPoint("LEFT", minus, "RIGHT", 2, 0)
     plus:SetPoint("LEFT", value, "RIGHT", 2, 0)
-  end
-
-  -- Slider for db[key], from low to high in steps of step, with the value on
-  -- its right and the label above it (as on WU's options page). apply runs
-  -- after every change while dragging.
-  local function Slider(label, key, low, high, step, apply, disabled)
-    local sl = CreateFrame("Frame", nil, page)
-    sl:SetSize(26, 42)
-    local bar = CreateFrame("Frame", nil, page, "MinimalSliderWithSteppersTemplate")
-    bar:SetWidth(220)
-    local Right = MinimalSliderWithSteppersMixin.Label.Right
-    bar:Init(db[key], low, high, (high - low) / step, { [Right] = CreateMinimalSliderFormatter(Right) })
-    bar:RegisterCallback("OnValueChanged", function(_, v)
-      v = math.floor(v / step + 0.5) * step
-      if v ~= db[key] then
-        db[key] = v
-        apply()
-      end
-    end, sl)
-    function sl:Draw() bar:SetValue(db[key]) end
-    function sl:SetEnabled(on) bar:SetEnabled(on) end
-    AddControl(sl, label, -4, disabled)
-    sl.label:ClearAllPoints()
-    sl.label:SetPoint("TOPLEFT", sl, "TOPLEFT", LABEL_X + 4, 0)
-    bar:SetPoint("TOPLEFT", sl.label, "BOTTOMLEFT", -6, -4)
   end
 
   -- Dropdown for db[key], one of the ns.LISTS[key] choices (see Core.lua).
@@ -1053,6 +1030,8 @@ function ns.BuildOptions()
   Toggle("Enable Mark Bar", "barOn", ns.RefreshMarksBar)
   Toggle("Only show in group", "barGroupOnly", ns.RefreshMarksBar, BarOff)
   Toggle("Only show in raid", "barRaidOnly", ns.RefreshMarksBar, BarOff)
+  Note("In a group or raid, only the leader and assistants see the bar.")
+  Heading("Layout")
   Toggle("Lock its position", "barLocked", ns.RefreshMarksBar, BarOff)
   Toggle("Vertical layout", "barVertical", ns.RefreshMarksBar, BarOff)
   Toggle("Compact (no logo or labels)", "barCompact", ns.RefreshMarksBar, BarOff)
@@ -1083,30 +1062,22 @@ function ns.BuildOptions()
   buttonsText:SetJustifyH("LEFT")
   buttonsText:SetWordWrap(false)
   buttonsButton:SetScript("OnShow", DrawButtons)
-  Slider("Scale (%)", "barScale", 50, 200, 10, ns.RefreshMarksBar, BarOff)
-  Slider("Opacity (%)", "barAlpha", 20, 100, 5, ns.RefreshMarksBar, BarOff)
+  Stepper("Scale (%)", "barScale", 50, 200, 10, ns.RefreshMarksBar, BarOff, 150)
+  Stepper("Opacity (%)", "barAlpha", 20, 100, 5, ns.RefreshMarksBar, BarOff, 150)
   Choice("FAA logo opens", "barLogo", Nothing, BarOff, 150, 140)
-  Note("In a group or raid, only the leader and assistants see the bar. Changes made in combat apply when"
-    .. " combat ends.")
+  Note("Changes made in combat apply when combat ends.")
 
   Begin(right)
   Heading("Pull timer")
-  Stepper("Countdown (seconds)", "pullSec", 3, 60, 1, ns.RefreshMarksBar)
+  Stepper("Countdown (seconds)", "pullSec", 3, 60, 1, ns.RefreshMarksBar, nil, 190)
   Toggle("Countdown sounds", "pullSound", Nothing)
-  Note("The raid warning sound when any countdown starts and at 3, 2 and 1, with a tick at 5 and 4. Plays"
-    .. " even with sound effects off.")
+  Note("At the start, a tick at 5 and 4, then 3, 2 and 1. Plays even with sound effects off.")
   Heading("Inspection window")
-  Bullets({
-    Key("Buff Inspection") .. ": ready answers, food, flask, elixirs, weapon stones or oils, class buffs and durability.",
-    Key("Gear Inspection") .. ": item level, gear, and missing or wrong-for-class enchants.",
-  })
   Toggle("Open it on ready checks", "buffWindow", Nothing)
   Toggle("Open for all Raiders", "buffOpen", Nothing)
-  Note("When you lead and start a ready check: on, it opens for everyone (both tabs); off, only for leaders and"
-    .. " assistants.")
-  Slider("Close after a ready check (seconds)", "buffClose", 0, 60, 5, Nothing)
-  Note("Once everyone answers (or time runs out), the window fades out and closes after this long. 0 keeps it"
-    .. " open.")
+  Note("When you lead a ready check, everyone sees both tabs, not just leaders and assistants.")
+  Stepper("Close after (seconds)", "buffClose", 0, 60, 5, Nothing, nil, 190)
+  Note("It fades out this long after a ready check ends. 0 keeps it open.")
   -- Buttons opening each tab, side by side.
   local buffButton = Action("Buff Inspection", ns.OpenBuffCheck, 145)
   local gearButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
@@ -1117,11 +1088,11 @@ function ns.BuildOptions()
   Heading("Using the bar")
   Bullets({
     Key("Move") .. ": drag the violet tab on its left.",
-    Key("TARGET") .. ": click to mark your target; right-click clears it.",
-    Key("GROUND") .. ": click, then click the ground; right-click clears it.",
-    Key("x") .. ": clears your target's mark, or every ground marker.",
-    Key("Pull") .. ": starts the countdown; right-click cancels it.",
-    Key("FAA logo") .. ": opens this window on the tab picked on the left.",
+    Key("TARGET") .. ": click marks your target; right-click clears.",
+    Key("GROUND") .. ": click, then the ground; right-click clears.",
+    Key("x") .. ": clears your target's mark, or all ground marks.",
+    Key("Pull") .. ": click starts, right-click cancels.",
+    Key("FAA logo") .. ": opens the tab picked on the left.",
   })
 
   ------------------------------------------------------------------------------
