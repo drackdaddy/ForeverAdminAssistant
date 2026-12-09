@@ -48,10 +48,11 @@ local defaults = {
   tankOn = false, -- open the main tank window when a raid you lead has none
   -- Notes: notes[id] = { title, raid, text, from (sender, nil for your own), time }
   notes = {}, noteSeq = 0, noteShown = "", noteAutoOpen = true,
+  noteSamples = false, -- the sample notes were added (see Notes.lua)
   noteAlpha = 0.85, noteLocked = false, noteFontSize = 12, -- noteFontSize: notes text size
   noteWin = { point = "CENTER", x = 320, y = 60, w = 340, h = 320 },
   -- Marks bar
-  barOn = true, barGroupOnly = true, barRaidOnly = false, barLocked = false, barScale = 100,
+  barOn = true, barGroupOnly = true, barRaidOnly = true, barLocked = false, barScale = 100,
   barLogo = "tools", -- the options tab the bar's FAA logo opens
   barVertical = false, -- stacked layout instead of the wide one
   barCompact = false, -- no logo or row labels
@@ -68,6 +69,7 @@ local defaults = {
   pullSec = 10, pullSound = true, -- countdown length; play a sound when any countdown starts
   -- Buff Inspection: pop up on ready checks; when leading, raiders see it too
   buffWindow = true, buffOpen = false, buffCompact = false, -- buffCompact: compact view
+  buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }

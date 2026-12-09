@@ -7,7 +7,8 @@ local db = ns.db
 -- the game's dialog frame, a header band with the logo, name, version and a
 -- Change Log button, a sidebar on the left that picks the tab, and pages that
 -- read like a short readme (gold headings with a rule, then text and
--- settings). Tabs: General (what FAA does, slash commands, minimap icon),
+-- settings). Tabs: General (what FAA does, slash commands, minimap icon,
+-- the Discord link),
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
 -- Markdown), Mark Bar (marks bar, pull timer, Buff Inspection, Gear Inspection),
 -- Auto Mark (mouseover marking keys and settings) and Logging. It is its own window, opened
@@ -18,7 +19,7 @@ local db = ns.db
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
---   pullSec, pullSound, buffWindow, buffOpen, amMarks, amModifier, amEnemies, amTarget,
+--   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies, amTarget,
 --   amResetCombat, amResetIdle, amModeOff, amRules, logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -324,8 +325,10 @@ function ns.BuildOptions()
   end
 
   -- Number setting db[key], from low to high in steps of step: the label, then
-  -- - and + buttons with the value between them. apply runs after a change.
-  local function Stepper(label, key, low, high, step, apply, disabled)
+  -- - and + buttons with the value between them, starting x px from the
+  -- control's left (as Choice's x, so they line up with dropdowns). apply runs
+  -- after a change.
+  local function Stepper(label, key, low, high, step, apply, disabled, x)
     local st = CreateFrame("Frame", nil, page)
     st:SetSize(26, 26)
     local value = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -349,34 +352,9 @@ function ns.BuildOptions()
       value:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
     end
     AddControl(st, label, -4, disabled)
-    minus:SetPoint("LEFT", st.label, "RIGHT", 10, 0)
+    minus:SetPoint("LEFT", st, "LEFT", x, 0)
     value:SetPoint("LEFT", minus, "RIGHT", 2, 0)
     plus:SetPoint("LEFT", value, "RIGHT", 2, 0)
-  end
-
-  -- Slider for db[key], from low to high in steps of step, with the value on
-  -- its right and the label above it (as on WU's options page). apply runs
-  -- after every change while dragging.
-  local function Slider(label, key, low, high, step, apply, disabled)
-    local sl = CreateFrame("Frame", nil, page)
-    sl:SetSize(26, 42)
-    local bar = CreateFrame("Frame", nil, page, "MinimalSliderWithSteppersTemplate")
-    bar:SetWidth(220)
-    local Right = MinimalSliderWithSteppersMixin.Label.Right
-    bar:Init(db[key], low, high, (high - low) / step, { [Right] = CreateMinimalSliderFormatter(Right) })
-    bar:RegisterCallback("OnValueChanged", function(_, v)
-      v = math.floor(v / step + 0.5) * step
-      if v ~= db[key] then
-        db[key] = v
-        apply()
-      end
-    end, sl)
-    function sl:Draw() bar:SetValue(db[key]) end
-    function sl:SetEnabled(on) bar:SetEnabled(on) end
-    AddControl(sl, label, -4, disabled)
-    sl.label:ClearAllPoints()
-    sl.label:SetPoint("TOPLEFT", sl, "TOPLEFT", LABEL_X + 4, 0)
-    bar:SetPoint("TOPLEFT", sl.label, "BOTTOMLEFT", -6, -4)
   end
 
   -- Dropdown for db[key], one of the ns.LISTS[key] choices (see Core.lua).
@@ -500,6 +478,29 @@ function ns.BuildOptions()
     ns.RefreshMinimap()
   end)
   Text("Click it for this window, right-click it for the notes window.")
+  Heading("Bugs, features and questions")
+  Text("Join the FAA Discord:")
+  -- Addons can't open links, so the link sits in a box to copy from. Typing
+  -- puts it back, and clicking selects it all for Ctrl+C. The template's art
+  -- reaches 6 px left of the box, hence the offsets.
+  local DISCORD = "https://discord.gg/Xja4mR87Bk"
+  local link = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+  link:SetSize(240, 20)
+  link:SetAutoFocus(false)
+  link:SetText(DISCORD)
+  link:SetCursorPosition(0)
+  link:SetScript("OnTextChanged", function(self, user)
+    if user then
+      self:SetText(DISCORD)
+      self:HighlightText()
+    end
+  end)
+  link:SetScript("OnEditFocusGained", link.HighlightText)
+  link:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
+  link:SetScript("OnEnterPressed", link.ClearFocus)
+  link:SetScript("OnEscapePressed", link.ClearFocus)
+  Place(link, 6, 6)
+  Text("Click the link, then press Ctrl+C to copy.", 6, -6)
 
   ------------------------------------------------------------------------------
   -- Invites
@@ -1029,6 +1030,8 @@ function ns.BuildOptions()
   Toggle("Enable Mark Bar", "barOn", ns.RefreshMarksBar)
   Toggle("Only show in group", "barGroupOnly", ns.RefreshMarksBar, BarOff)
   Toggle("Only show in raid", "barRaidOnly", ns.RefreshMarksBar, BarOff)
+  Note("In a group or raid, only the leader and assistants see the bar.")
+  Heading("Layout")
   Toggle("Lock its position", "barLocked", ns.RefreshMarksBar, BarOff)
   Toggle("Vertical layout", "barVertical", ns.RefreshMarksBar, BarOff)
   Toggle("Compact (no logo or labels)", "barCompact", ns.RefreshMarksBar, BarOff)
@@ -1059,26 +1062,22 @@ function ns.BuildOptions()
   buttonsText:SetJustifyH("LEFT")
   buttonsText:SetWordWrap(false)
   buttonsButton:SetScript("OnShow", DrawButtons)
-  Slider("Scale (%)", "barScale", 50, 200, 10, ns.RefreshMarksBar, BarOff)
-  Slider("Opacity (%)", "barAlpha", 20, 100, 5, ns.RefreshMarksBar, BarOff)
+  Stepper("Scale (%)", "barScale", 50, 200, 10, ns.RefreshMarksBar, BarOff, 150)
+  Stepper("Opacity (%)", "barAlpha", 20, 100, 5, ns.RefreshMarksBar, BarOff, 150)
   Choice("FAA logo opens", "barLogo", Nothing, BarOff, 150, 140)
   Note("Changes made in combat apply when combat ends.")
 
   Begin(right)
   Heading("Pull timer")
-  Stepper("Countdown (seconds)", "pullSec", 3, 60, 1, ns.RefreshMarksBar)
+  Stepper("Countdown (seconds)", "pullSec", 3, 60, 1, ns.RefreshMarksBar, nil, 190)
   Toggle("Countdown sounds", "pullSound", Nothing)
-  Note("The raid warning sound when any countdown starts and at 3, 2 and 1, with a tick at 5 and 4. Plays"
-    .. " even with sound effects off.")
+  Note("At the start, a tick at 5 and 4, then 3, 2 and 1. Plays even with sound effects off.")
   Heading("Inspection window")
-  Bullets({
-    Key("Buff Inspection") .. ": ready answers, food, flask, elixirs, weapon stones or oils, class buffs and durability.",
-    Key("Gear Inspection") .. ": item level, gear, and missing or wrong-for-class enchants.",
-  })
   Toggle("Open it on ready checks", "buffWindow", Nothing)
   Toggle("Open for all Raiders", "buffOpen", Nothing)
-  Note("When you lead and start a ready check: on, it opens for everyone (both tabs); off, only for leaders and"
-    .. " assistants.")
+  Note("When you lead a ready check, everyone sees both tabs, not just leaders and assistants.")
+  Stepper("Close after (seconds)", "buffClose", 0, 60, 5, Nothing, nil, 190)
+  Note("It fades out this long after a ready check ends. 0 keeps it open.")
   -- Buttons opening each tab, side by side.
   local buffButton = Action("Buff Inspection", ns.OpenBuffCheck, 145)
   local gearButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
@@ -1089,11 +1088,11 @@ function ns.BuildOptions()
   Heading("Using the bar")
   Bullets({
     Key("Move") .. ": drag the violet tab on its left.",
-    Key("TARGET") .. ": click to mark your target; right-click clears it.",
-    Key("GROUND") .. ": click, then click the ground; right-click clears it.",
-    Key("x") .. ": clears your target's mark, or every ground marker.",
-    Key("Pull") .. ": starts the countdown; right-click cancels it.",
-    Key("FAA logo") .. ": opens this window on the tab picked on the left.",
+    Key("TARGET") .. ": click marks your target; right-click clears.",
+    Key("GROUND") .. ": click, then the ground; right-click clears.",
+    Key("x") .. ": clears your target's mark, or all ground marks.",
+    Key("Pull") .. ": click starts, right-click cancels.",
+    Key("FAA logo") .. ": opens the tab picked on the left.",
   })
 
   ------------------------------------------------------------------------------
@@ -1187,6 +1186,11 @@ function ns.BuildOptions()
   })
   Note("One press or click sets one mark (the game's rule). In a raid, only the leader and assistants can mark.")
   Heading("Mark order")
+  -- Raid target number m's icon and name, like "Skull".
+  local function MarkText(m)
+    return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m .. ":14|t "
+      .. ns.MARK_NAMES[m]:gsub("^%l", string.upper)
+  end
   Note("Skull first, Star last. Untick the marks you don't use:")
   -- One checkbox per mark, with its icon, in order: three to a row.
   for r = 0, 2 do
@@ -1205,8 +1209,7 @@ function ns.BuildOptions()
       end)
       local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
-      label:SetText("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m .. ":14|t "
-        .. ns.MARK_NAMES[m]:gsub("^%l", string.upper))
+      label:SetText(MarkText(m))
     end
   end
 
@@ -1219,18 +1222,148 @@ function ns.BuildOptions()
   Toggle("Marking mode ends when combat starts", "amModeOff", ns.ApplyAutoMark)
   Choice("Modifier + left click marks", "amModifier", ns.ApplyAutoMark, nil, 190, 100)
   Note("Mobs that already have a mark are skipped (checked out of combat).")
-  Heading("Fixed marks")
-  Note("One per line, like " .. Key("Ragnaros = skull") .. ". That mob always gets that mark. Names are"
-    .. " read out of combat, so mark these before the pull.")
-  local rulesBox, rulesEdit = MultiEdit(page, function(text)
-    db.amRules = text
-    ns.ApplyAutoMark()
-  end)
-  rulesBox:SetHeight(110)
-  Place(rulesBox, 8, 0, true)
-  rulesBox:SetScript("OnShow", function()
-    if not rulesEdit:HasFocus() then rulesEdit:SetText(db.amRules) end
-  end)
+  -- Fixed marks. In a block so its locals don't add to this long function's (Lua allows 200).
+  do
+    Heading("Fixed marks")
+    Note("A mob on this list always gets its mark. Names are read out of combat, so mark these before the pull.")
+    -- The button opens the Fixed marks window (below); the count beside it.
+    local fixedPanel
+    local fixedButton = Action("Edit fixed marks", function() fixedPanel:SetShown(not fixedPanel:IsShown()) end, 160)
+    local countText = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    countText:SetPoint("LEFT", fixedButton, "RIGHT", 10, 0)
+    local function DrawCount()
+      local n = #ns.FixedMarks()
+      countText:SetText(n == 0 and Muted("None yet") or n == 1 and "1 target" or n .. " targets")
+    end
+    fixedButton:SetScript("OnShow", DrawCount)
+
+    -- Fixed marks window: a panel beside the options window (like the Notes
+    -- tab's Help) with a row per target: its name and a dropdown for its mark.
+    -- Every edit is saved to amRules as "Name = mark" lines, the format
+    -- AutoMark.lua reads; rows with no name are left out. Add target adds a
+    -- row; the x on a row removes it. It closes with the Auto Mark tab.
+    local fixed = {} -- the rows being edited: { name, raid target number }
+    local rows, ROW_H = {}, 28
+    fixedPanel = CreateFrame("Frame", nil, pages.marking, "BackdropTemplate")
+    fixedPanel:SetSize(360, HEIGHT)
+    fixedPanel:SetPoint("TOPLEFT", opt, "TOPRIGHT", -4, 0)
+    fixedPanel:SetBackdrop(DIALOG)
+    fixedPanel:EnableMouse(true)
+    fixedPanel:Hide()
+    pages.marking:HookScript("OnHide", function() fixedPanel:Hide() end)
+    CreateFrame("Button", nil, fixedPanel, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -2, -4)
+    local fixedTitle = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    fixedTitle:SetPoint("TOPLEFT", 22, -20)
+    fixedTitle:SetText("Fixed marks")
+    for _, col in ipairs({ { "Target name", 24 }, { "Mark", 190 } }) do
+      local fs = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      fs:SetPoint("TOPLEFT", col[2], -52)
+      fs:SetText(col[1])
+    end
+    local headRule = fixedPanel:CreateTexture(nil, "ARTWORK")
+    headRule:SetHeight(1)
+    headRule:SetPoint("TOPLEFT", 20, -68)
+    headRule:SetPoint("TOPRIGHT", -20, -68)
+    headRule:SetColorTexture(RGB("accent", 0.35))
+
+    local fixedNote = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fixedNote:SetPoint("BOTTOMLEFT", 22, 20)
+    fixedNote:SetPoint("BOTTOMRIGHT", -22, 20)
+    fixedNote:SetJustifyH("LEFT")
+    fixedNote:SetSpacing(4)
+    fixedNote:SetTextColor(RGB("muted"))
+    fixedNote:SetText("Type the name as the game shows it (any letter case). Names are read out of combat, so"
+      .. " mark these before the pull.")
+    local add = CreateFrame("Button", nil, fixedPanel, "UIPanelButtonTemplate")
+    add:SetSize(120, 22)
+    add:SetPoint("BOTTOMLEFT", fixedNote, "TOPLEFT", 0, 10)
+    add:SetText("Add target")
+
+    local scroll = CreateFrame("ScrollFrame", nil, fixedPanel, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 18, -74)
+    scroll:SetPoint("RIGHT", -40, 0)
+    scroll:SetPoint("BOTTOM", add, "TOP", 0, 10)
+    local list = CreateFrame("Frame", nil, scroll)
+    list:SetSize(300, 1)
+    scroll:SetScrollChild(list)
+    local empty = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    empty:SetPoint("TOPLEFT", 24, -84)
+    empty:SetText(Muted("No fixed marks yet. Click Add target."))
+
+    local function SaveFixed()
+      local lines = {}
+      for _, f in ipairs(fixed) do
+        local name = strtrim(f[1])
+        if name ~= "" then lines[#lines + 1] = name .. " = " .. ns.MARK_NAMES[f[2]] end
+      end
+      db.amRules = table.concat(lines, "\n")
+      DrawCount()
+    end
+
+    local DrawFixed
+    -- Row i of the list: a name box, a mark dropdown and an x that removes it.
+    local function FixedRow(i)
+      local row = CreateFrame("Frame", nil, list)
+      row:SetSize(300, ROW_H)
+      row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+      row.name = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+      row.name:SetSize(160, 20)
+      row.name:SetPoint("LEFT", 6, 0)
+      row.name:SetAutoFocus(false)
+      row.name:SetScript("OnEnterPressed", row.name.ClearFocus)
+      row.name:SetScript("OnEscapePressed", row.name.ClearFocus)
+      row.name:SetScript("OnTextChanged", function(self, user)
+        if user then
+          fixed[i][1] = self:GetText()
+          SaveFixed()
+        end
+      end)
+      row.mark = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
+      row.mark:SetWidth(100)
+      row.mark:SetPoint("LEFT", 172, 0)
+      row.mark:SetupMenu(function(_, root)
+        for _, m in ipairs(ns.MARK_ORDER) do
+          root:CreateRadio(MarkText(m), function() return fixed[i] and fixed[i][2] == m end, function()
+            fixed[i][2] = m
+            SaveFixed()
+          end)
+        end
+      end)
+      local remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
+      remove:SetSize(24, 24)
+      remove:SetPoint("LEFT", row.mark, "RIGHT", 2, 0)
+      remove:SetScript("OnClick", function()
+        table.remove(fixed, i)
+        SaveFixed()
+        DrawFixed()
+      end)
+      return row
+    end
+
+    DrawFixed = function()
+      for i, f in ipairs(fixed) do
+        rows[i] = rows[i] or FixedRow(i)
+        rows[i]:Show()
+        if not rows[i].name:HasFocus() then rows[i].name:SetText(f[1]) end
+        rows[i].mark:GenerateMenu()
+      end
+      for i = #fixed + 1, #rows do rows[i]:Hide() end
+      list:SetHeight(math.max(1, #fixed * ROW_H))
+      empty:SetShown(fixed[1] == nil)
+    end
+
+    add:SetScript("OnClick", function()
+      fixed[#fixed + 1] = { "", 8 }
+      DrawFixed()
+      scroll:UpdateScrollChildRect()
+      scroll:SetVerticalScroll(scroll:GetVerticalScrollRange())
+      rows[#fixed].name:SetFocus()
+    end)
+    fixedPanel:SetScript("OnShow", function()
+      fixed = ns.FixedMarks()
+      DrawFixed()
+    end)
+  end
   Heading("Credits")
   Text("Auto Mark is adapted from " .. Key("Auto Marker by Felix") .. " (Mouseover Raid Marks for Tanks) by"
     .. " Felix Helleckes, used under the MIT License. Thank you, Felix!")

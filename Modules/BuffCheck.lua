@@ -42,9 +42,14 @@ local db = ns.db
 -- Who sees it (and Gear Inspection, which follows the same rule): the group
 -- leader and raid assistants always. Everyone else only when the group
 -- leader has "Open for all Raiders" on: the leader's FAA says so to the
--- group when a ready check starts (addon message BP, see Core.lua). "Show it on ready checks" turns the pop-up off for yourself.
--- Events: READY_CHECK, READY_CHECK_CONFIRM, UNIT_AURA, GROUP_ROSTER_UPDATE
--- SavedVariables: buffWindow, buffOpen, buffCompact
+-- group when a ready check starts (addon message BP, see Core.lua). "Open it
+-- on ready checks" turns the pop-up off for yourself.
+-- Closing: once a ready check ends (everyone answered, or time ran out), the
+-- window fades out and closes after buffClose seconds (0: stays open), if
+-- Buff Inspection is still the tab showing. A new ready check cancels that.
+-- Events: READY_CHECK, READY_CHECK_CONFIRM, READY_CHECK_FINISHED, UNIT_AURA,
+--   GROUP_ROSTER_UPDATE
+-- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose
 --------------------------------------------------------------------------------
 -- Flask buffs: any name with "Flask" in it, and these (named after their
 -- effect). Elixir buffs: any name with "Elixir" in it, and these.
@@ -109,6 +114,7 @@ local durability = {} -- [name key] = percent, as each FAA user reported it
 local weapons = {}
 local allowed -- the group leader has opened the window to raiders
 local drawSoon
+local checks = 0 -- ready checks started, so a closing timer knows if a newer one began
 
 do -- lay out the columns once
   local x = 0
@@ -631,6 +637,7 @@ function ns.BuildBuffCheck()
     end)
   end
   ns.On("READY_CHECK", function()
+    checks = checks + 1
     local channel = ns.GroupChannel()
     local main, off = MyWeapons()
     if channel then ns.Send("DU", (MyDurability() or "") .. "," .. (main or "") .. "," .. (off or ""), channel) end
@@ -638,6 +645,13 @@ function ns.BuildBuffCheck()
     if db.buffWindow and ns.IsLead("player") then Open() end
   end)
   ns.On("READY_CHECK_CONFIRM", DrawSoon)
+  ns.On("READY_CHECK_FINISHED", function()
+    if db.buffClose == 0 then return end
+    local check = checks
+    C_Timer.After(db.buffClose, function()
+      if check == checks and page:IsVisible() then ns.FadeInspection() end
+    end)
+  end)
   ns.On("UNIT_AURA", DrawSoon)
   ns.On("GROUP_ROSTER_UPDATE", function()
     if not IsInGroup() then

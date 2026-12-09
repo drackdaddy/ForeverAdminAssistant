@@ -15,9 +15,9 @@ local db = ns.db
 --   Marking mode key: while on, every left click on a mob marks it the same
 --     way (a banner says so). It can end when combat starts.
 --   Modifier + left click (Alt by default): marks a mob at any time.
---   Fixed marks: lines "Mob Name = skull" give that mob that mark every
---     time. They are looked up out of combat (mouseover or target), so set
---     marks before the pull.
+--   Fixed marks: a mob listed in the Fixed marks window (saved as lines
+--     "Mob Name = skull") gets that mark every time. They are looked up out
+--     of combat (mouseover or target), so set marks before the pull.
 --   Reset key: start the order over; also when combat ends and after 15
 --     seconds without marking, if chosen. Clear key: removes the mark of the
 --     mob under the mouse (or your target).
@@ -122,14 +122,23 @@ local function MarkButton(name, action)
   return b
 end
 
--- Fixed marks from amRules: [lower-case mob name] = raid target number.
-local function Rules()
-  local rules, byName = {}, {}
+-- The fixed marks in amRules, in order: a list of { mob name, raid target
+-- number }. Also used by the Fixed marks window (Options.lua).
+function ns.FixedMarks()
+  local list, byName = {}, {}
   for i, name in ipairs(ns.MARK_NAMES) do byName[name] = i end
   for line in db.amRules:gmatch("[^\r\n]+") do
     local mob, mark = line:match("^%s*(.-)%s*=%s*(%a+)%s*$")
-    if mob and mob ~= "" and byName[mark:lower()] then rules[mob:lower()] = byName[mark:lower()] end
+    local m = mob and mob ~= "" and byName[mark:lower()]
+    if m then list[#list + 1] = { mob, m } end
   end
+  return list
+end
+
+-- Fixed marks by name: [lower-case mob name] = raid target number.
+local function Rules()
+  local rules = {}
+  for _, f in ipairs(ns.FixedMarks()) do rules[f[1]:lower()] = f[2] end
   return rules
 end
 

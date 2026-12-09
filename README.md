@@ -1,23 +1,113 @@
 # FAA - Forever Admin Assistant
 
-Raid admin tools for **World of Warcraft: Forever**. Free, no libraries, MIT-licensed. Open the options with `/faa` or the minimap icon.
+Raid admin tools for **World of Warcraft: Forever**. Free, MIT-licensed and needs no libraries.
+
+Open the options with `/faa` or the minimap icon (right-click the icon for the notes window).
 
 FAA takes ideas from Method Raid Tools but shares none of its code.
 
-## Features
+## Features at a glance
 
-- **Auto-invite:** players who whisper one of your keywords (for example `inv` or `invite`) are invited. You choose who can use them: anyone, guild members, or guild members and friends. You also choose whether the whole whisper must match, and whether a full party becomes a raid.
-- **Auto-accept:** group invites from guild members, or from guild members and friends, are accepted for you.
-- **Auto Set:** while you lead a raid, FAA can set roles for you. **Auto Enable Master Loot** switches loot to Master Looter when your party becomes a raid; **Auto Set Master Looter** then hands it to the first person on your priority list who is there (or asks you to pick), and a raid warning tells everyone who it is. **Auto Set Raid Assistants** promotes everyone in the guild ranks you pick and everyone on your list. **Prompt to Set Main Tanks** opens a window listing the raid (tanks first) when you lead one with no main tank yet: click **Set** next to each main tank (the game only allows it by clicking). **Choose main tanks** (or `/faa tanks`) opens it any time. FAA only adds roles, never removes them.
-- **Raid notes:** notes are written in Markdown and filed by raid. The leader or a raid assistant can share a note with the whole group, and can edit any note (even one someone else wrote) and share the changes: everyone's copy updates, the author's included. Anyone can send a note to a single player, in the group or not, who is asked whether to keep it. Sharing an edited note again updates everyone's copy, and the note's author can always push updates, even when they aren't leading.
-- **Notes window:** you can move, resize and lock it, make its background see-through and change the text size. Its menu lists your notes by raid so you can switch between them.
-- **Marks bar:** one panel with a row of group buttons on top and two labelled rows under it. Any of the group buttons can be hidden (**Buttons** on the Mark Bar tab). A **Vertical layout** option stacks it instead: logo, the group buttons, then TARGET and GROUND as two columns. **Compact** drops the logo and the row labels (stacked buttons show just their icons). **Buttons at the bottom** puts the group buttons under the marks. The TARGET row has the raid icons for marking your target. The GROUND row has the world markers, drawn as each symbol standing on a glowing ring in its color, so target marks and ground marks are easy to tell apart. A row of buttons along the top: Ready, Buffs (opens Buff Inspection), Set Roles (asks everyone to choose their role) and Pull (right-click cancels). Countdown sounds play when anyone starts a countdown, a tick at 5 and 4 seconds left, and the start sound again at 3, 2 and 1 (can be turned off). Clicking the FAA logo on the bar opens the options tab you choose.
-- **Buff Inspection** and **Gear Inspection** share one window as two tabs, with Buff Inspection first.
-- **Buff Inspection:** a grid pops up when a ready check starts, with a row per player and columns for their ready answer, food, flask, elixirs (hover to list them), weapon stones or oils (from FAA users; both hands when dual wielding), the long-lasting class buffs (Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and the five Blessings; buffs that do nothing for a player's class, like Intellect for a Warrior, are ignored) and durability. Durability comes from each player's FAA, so players without it show a dash. A **Compact view** checkbox switches between the **expanded** grid, with columns grouped under each class's icon, and a **compact** view that shows a buff count and only the missing buffs. Leaders and assistants always see it. The raid leader decides whether raiders see it too, and anyone can turn the pop-up off for themselves. Only buffs your group can give are counted: no Intellect without a mage, and only as many blessings as there are paladins.
-- **Gear Inspection:** shows everyone's gear, with each item's level on its icon. Who can open it follows the Buff Inspection setting.
-- **Enchants (in Gear Inspection):** each enchantable piece is outlined green (enchanted), red (not enchanted) or orange (enchanted with something that likely doesn't suit the class (caster stats on warriors and rogues, physical stats on mages, priests and warlocks, Strength or caster stats on hunters)). Armor kits count as enchants. An Enchants column counts how many are done.
-- **Auto Mark:** set your keys on the Auto Mark tab (click a box, press a key) or in the game's Key Bindings under AddOns > FAA. The Mark key marks the mob under your mouse (or your target) with the next mark of your order: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star (untick any you don't use). Marking mode makes every left click on a mob mark it, and Alt + left click marks at any time. Fixed marks (`Ragnaros = skull`, one per line) always give a mob the same mark. One key press or click sets one mark, the game's rule. Adapted from Auto Marker by Felix (MIT, see LICENSE).
-- **Combat logging:** logging turns on in raids (and in dungeons if you choose) and turns off when you leave. It also turns on the game's Advanced Combat Logging, which log sites need, if it's off.
+- [Invites](#invites): auto-invite by whispered keyword, auto-accept from guild or friends
+- [Auto Set](#auto-set): master looter, raid assistants and main tanks set for you
+- [Raid notes](#raid-notes): shared Markdown notes, filed by raid
+- [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
+- [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
+- [Auto Mark](#auto-mark): mark mobs with a key press or a click
+- [Combat logging](#combat-logging): turns on and off by itself
+
+## Invites
+
+- **Auto-invite:** anyone who whispers one of your keywords (for example `inv` or `invite`) gets an invite.
+  - Choose who can use it: anyone, guild members, or guild members and friends.
+  - Choose whether the whole whisper must match the keyword.
+  - Choose whether a full party turns into a raid.
+- **Auto-accept:** group invites from guild members (or guild members and friends) are accepted for you.
+
+## Auto Set
+
+While you lead a raid, FAA can hand out roles for you. It only adds roles, never removes them.
+
+- **Auto Enable Master Loot:** switches loot to Master Looter when your party becomes a raid.
+- **Auto Set Master Looter:** gives master loot to the first person on your priority list who is in the raid (or asks you to pick). A raid warning tells everyone who it is.
+- **Auto Set Raid Assistants:** promotes everyone in the guild ranks you pick, plus everyone on your list.
+- **Prompt to Set Main Tanks:** when you lead a raid with no main tank, a window lists the raid (tanks first). Click **Set** next to each main tank; the game only allows this by clicking. Open the window any time with **Choose main tanks** or `/faa tanks`.
+
+## Raid notes
+
+Notes are written in [Markdown](#markdown-in-notes) and filed by raid.
+
+- **Share with the group:** the leader or a raid assistant can share a note with everyone. Sharing it again after an edit updates everyone's copy.
+- **Edit any note:** leaders and assistants can edit and re-share any note, even one someone else wrote. The note's author can always push updates, even when not leading.
+- **Send to one player:** anyone can send a note to a single player, in the group or not. They're asked whether to keep it.
+- **Sample notes:** four examples are filed under the raid **Sample**: how notes work, boss assignments, a trash kill order and raid rules. Copy from them, edit them or delete them; deleted samples don't come back.
+- **Notes window:** move, resize and lock it, make its background see-through and change the text size. Its menu lists your notes by raid so you can switch between them.
+
+## Marks bar
+
+One panel with a row of group buttons and two rows of marks.
+
+**Who sees it**
+
+- In a group or raid, only the **leader and assistants** see the bar.
+- **Only show in raid** is on by default. **Only show in group** is also available; when both are on, raid wins.
+
+**What's on it**
+
+- **TARGET row:** the eight raid icons. Left-click marks your target, right-click removes its mark. The **x** tile clears your target's mark.
+- **GROUND row:** the eight world markers, each drawn on a glowing ring in its color so they're easy to tell from target marks. Left-click, then click the ground to place one; right-click removes it. The **x** tile removes them all.
+- **Group buttons:** Ready (ready check), Buffs (opens Buff Inspection), Set Roles (asks everyone to choose a role) and Pull (left-click starts the countdown, right-click cancels it).
+- **FAA logo:** opens the options tab you choose.
+
+**Countdown sounds** play when anyone starts a countdown, with a tick at 5 and 4 seconds and the start sound again at 3, 2 and 1. You can turn them off.
+
+**Layout options** (Mark Bar tab):
+
+| Option | What it does |
+| --- | --- |
+| Vertical layout | Stacks the bar: logo, group buttons, then TARGET and GROUND as two columns |
+| Compact | Drops the logo and row labels; stacked buttons show just their icons |
+| Buttons at the bottom | Puts the group buttons under the marks |
+| Buttons | Hides any of the group buttons |
+
+## Buff and Gear Inspection
+
+Both share one window as two tabs. Leaders and assistants can always open it. The raid leader decides whether raiders can too.
+
+**Buff Inspection** pops up when a ready check starts (anyone can turn the pop-up off for themselves). Once everyone answers (or time runs out), it fades out and closes after 15 seconds; change the time, or set 0 to keep it open, under **Inspection window** on the Mark Bar tab. Each player gets a row showing:
+
+- their ready answer
+- food, flask and elixirs (hover to list them)
+- weapon stones or oils (from FAA users; both hands when dual wielding)
+- class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and the five Blessings
+- durability (from FAA users; others show a dash)
+
+Only buffs that matter are counted. Buffs that do nothing for a class (like Intellect on a Warrior) are ignored, and only buffs your group can give count: no Intellect without a mage, and only as many Blessings as you have Paladins.
+
+**Compact view** switches from the full grid (columns grouped under each class's icon) to a buff count plus only the missing buffs.
+
+**Gear Inspection** shows everyone's gear with each item's level on its icon. Enchantable pieces are outlined:
+
+- **green:** enchanted
+- **red:** not enchanted
+- **orange:** enchanted with something that likely doesn't suit the class, such as caster stats on Warriors and Rogues, physical stats on Mages, Priests and Warlocks, or Strength or caster stats on Hunters
+
+Armor kits count as enchants. An Enchants column counts how many are done.
+
+## Auto Mark
+
+Set your keys on the Auto Mark tab (click a box, press a key) or in the game's Key Bindings under **AddOns > FAA**.
+
+- **Mark key:** marks the mob under your mouse (or your target) with the next mark in your order: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star. Untick any you don't use.
+- **Marking mode:** every left click on a mob marks it.
+- **Alt + left click:** marks at any time.
+- **Fixed marks:** always give a mob the same mark. Click **Edit fixed marks** to open a window beside the options with a row per target: its name and a dropdown for its mark. **Add target** adds a row and the **x** removes one.
+
+The game allows one mark per key press or click.
+
+## Combat logging
+
+Logging turns on in raids (and in dungeons, if you choose) and off when you leave. It also turns on the game's Advanced Combat Logging, which log sites need.
 
 ## Slash commands
 
@@ -29,38 +119,48 @@ FAA takes ideas from Method Raid Tools but shares none of its code.
 | `/faa buffs` | Buff Inspection |
 | `/faa ml` | Set the master looter now |
 | `/faa tanks` | Choose main tanks |
-| `/faa pull 10` | Pull timer (seconds; 0 cancels) |
+| `/faa pull 10` | Pull timer in seconds (0 cancels) |
 
 ## Markdown in notes
 
-Each line of a note stays its own line. In the note editor, the **Icons** and **Raid members** buttons insert an icon code or a group member's name at the cursor. The supported syntax:
+Each line of a note stays its own line. In the note editor, the **Icons** and **Raid members** buttons insert an icon code or a group member's name at the cursor.
 
-- `#`, `##`, `###` for headings
-- `- item` for bullets, and `1. item` for numbered lines
-- `> quote` for quotes, and `---` for a divider
-- ```` ``` ```` for code blocks
-- `**bold**`, `*italic*` and `` `code` `` inline
-- Raid icons: `{star}`, `{circle}`, `{diamond}`, `{triangle}`, `{moon}`, `{square}`, `{cross}`, `{skull}` (`{rt1}`–`{rt8}` and `{x}` also work)
-- Role icons: `{tank}`, `{healer}`, `{dps}`
-- Class icons: `{warrior}`, `{paladin}`, `{hunter}`, `{rogue}`, `{priest}`, `{shaman}`, `{mage}`, `{warlock}`, `{druid}`
+| Type this | To get |
+| --- | --- |
+| `#`, `##`, `###` | Headings |
+| `- item` / `1. item` | Bullets / numbered lines |
+| `> quote` | A quote |
+| `---` | A divider |
+| ```` ``` ```` | A code block |
+| `**bold**`, `*italic*`, `` `code` `` | Inline styles |
+| `{star}` `{circle}` `{diamond}` `{triangle}` `{moon}` `{square}` `{cross}` `{skull}` | Raid icons (`{rt1}`–`{rt8}` and `{x}` also work) |
+| `{tank}` `{healer}` `{dps}` | Role icons |
+| `{warrior}` `{paladin}` `{hunter}` `{rogue}` `{priest}` `{shaman}` `{mage}` `{warlock}` `{druid}` | Class icons |
 
-Names of people in your group are shown in their class color wherever they appear in a note: the full name (`First Last`), or the first name alone when no one else in the group shares it. Colors update as people join. Icons are FAA's own pictures in `Assets/Emoji`, drawn at the height of the line. The game's fonts have no bold or italic, so FAA shows bold text in gold, italic in light blue and code in light green.
+Good to know:
+
+- Group members' names show in their class color: the full name (`First Last`), or the first name alone when no one else in the group shares it. Colors update as people join.
+- The game's fonts have no bold or italic, so bold shows in gold, italic in light blue and code in light green.
+- Icons are FAA's own pictures in `Assets/Emoji`, drawn at the height of the line.
 
 ## Names in WoW: Forever
 
-Forever has no realms. Every character has a first name and a surname, and only the pair is unique. FAA always works with full names (`First Last`), so two raiders who share a first name are never mixed up. This applies to:
+Forever has no realms. Every character has a first name and a surname, and only the pair is unique. FAA always uses full names (`First Last`), so two raiders who share a first name are never mixed up. This covers note sharing and leader checks, the Auto Set lists, invites and Gear Inspection.
 
-- note sharing and the leader checks
-- the Auto Set lists (master looter, assistants)
-- invites
-- Gear Inspection
+## How FAA follows the game's rules
 
-## Notes on the game's rules
-
-- Notes and other addon messages are sent in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait until the lock lifts.
+- Notes and other addon messages go out in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait.
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
-- The marks bar holds secure world marker buttons. Moving it, resizing it, or showing and hiding it is held until combat ends.
+- The marks bar uses secure buttons, so moving, resizing, showing or hiding it waits until combat ends.
+
+## Bugs, features and questions
+
+Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also on the General tab in game).
 
 ## Credits
 
-Auto Mark is adapted from Auto Marker by Felix - Mouseover Raid Marks for Tanks, by Felix Helleckes, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, Felix!
+Auto Mark is adapted from *Auto Marker by Felix - Mouseover Raid Marks for Tanks* by Felix Helleckes, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, Felix!
+
+## Disclaimer
+
+FAA was made with the assistance and use of Claude AI by Anthropic, which helped write its code and documentation.

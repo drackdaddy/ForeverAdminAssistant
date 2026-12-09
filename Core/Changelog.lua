@@ -10,6 +10,20 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.1", date = "2026-12-08",
+    added = {
+      "Buff Inspection now fades out and closes 15 seconds after a ready check ends. Change the time (or set 0 to keep it open) under Inspection window on the Mark Bar tab.",
+      "Four sample notes under the raid \"Sample\" (how notes work, boss assignments, trash kill order, raid rules) to copy from or edit. Delete any you don't need.",
+      "A Discord link on the General tab (/faa) for bugs, feature requests and questions.",
+    },
+    changed = {
+      "Options: the Mark Bar tab is tidied up and fits the window. Scale, opacity and the inspection close time use compact - / + buttons instead of sliders, and the settings are grouped under Marks bar, Layout, Pull timer and Inspection window.",
+      "Auto Mark: fixed marks now have their own window. Click Edit fixed marks to list each target's name with a dropdown for its mark, add targets and remove them. Your existing fixed marks carry over.",
+      "The marks bar now only shows in a group or raid for the leader and assistants, the players who can use it.",
+      "\"Only show in raid\" is now on by default for the marks bar. If you already use FAA, your current setting is kept.",
+      "The README is reorganized into short sections so it's easier to read.",
+    },
+  },
   { version = "1.0.0", date = "2026-12-07",
     added = {
       "Auto-invite by whispered keyword (anyone, guild, or guild and friends), and auto-accept of invites from guild or friends.",

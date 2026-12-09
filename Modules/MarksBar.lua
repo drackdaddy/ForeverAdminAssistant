@@ -22,15 +22,17 @@ local db = ns.db
 -- secure world marker buttons; removing every target
 -- mark at once would take several marks per click, so the bar can't offer it.
 -- Secure buttons mean the bar is only moved, resized, shown
--- or hidden out of combat: changes made in combat wait for it to end. "Only
--- show in group" (or "Only show in raid", which wins when both are on) lets
--- the game show and hide the bar as you join and leave groups or raids, in
--- combat too. Drag the violet tab on its left (move arrows) to move
--- it; locking hides the tab.
+-- or hidden out of combat: changes made in combat wait for it to end. In a
+-- group or raid only the leader and assistants see the bar. "Only show in
+-- raid" (on by default; wins over "Only show in group" when both are on)
+-- lets the game show and hide the bar as you join and leave groups or raids,
+-- in combat too. Drag the violet tab on its left (move arrows) to move it;
+-- locking hides the tab.
 -- Countdown sounds (pullSound): the raid warning sound when any countdown
 -- starts, a tick at 5 and 4 seconds left, then the raid warning sound again
 -- at 3, 2 and 1; a cancelled countdown stops them.
--- Events: PLAYER_REGEN_ENABLED, START_PLAYER_COUNTDOWN, CANCEL_PLAYER_COUNTDOWN
+-- Events: PLAYER_REGEN_ENABLED, GROUP_ROSTER_UPDATE, START_PLAYER_COUNTDOWN,
+--   CANCEL_PLAYER_COUNTDOWN
 -- Vertical (barVertical): the same pieces stacked: logo, group buttons, then
 -- TARGET and GROUND as two columns.
 -- Compact (barCompact), wide or vertical: no logo and no row labels, just the
@@ -64,6 +66,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local LINE = { 0.35, 0.29, 0.16 } -- panel edge and dividers
 local bar, grip, pull, pullEntry, rule, logo, logoLine, buttonsLine
 local waiting -- a change waits for combat to end
+local visibility -- the visibility state driver now set (see SetVisibility)
 
 -- Adds a tooltip with title and line (optional) to button b.
 local function Tip(b, title, line)
@@ -276,6 +279,28 @@ local function TargetMark(b, left, right, marker)
   if marker then b:SetAttribute("marker", marker) end
 end
 
+-- Sets the bar's visibility state driver (out of combat only). In a group the
+-- bar is hidden unless you lead or assist: raid marks, ready checks and role
+-- polls are theirs to run. Macro conditionals can't test for leader or
+-- assistant, so that part is checked here on roster changes; the driver then
+-- follows the group and raid options, in combat too.
+local function SetVisibility()
+  local state
+  if not db.barOn or (IsInGroup() and not ns.IsLead("player")) then
+    state = "hide"
+  elseif db.barRaidOnly then
+    state = "[group:raid] show; hide"
+  elseif db.barGroupOnly then
+    state = "[group] show; hide"
+  else
+    state = "show"
+  end
+  if state ~= visibility then
+    visibility = state
+    RegisterStateDriver(bar, "visibility", state)
+  end
+end
+
 -- Applies every bar setting, or waits for combat to end. Also used by the
 -- Mark Bar tab after a change.
 function ns.RefreshMarksBar()
@@ -294,16 +319,7 @@ function ns.RefreshMarksBar()
   bar:SetScale(db.barScale / 100)
   bar:SetAlpha(db.barAlpha / 100)
   grip:SetShown(not db.barLocked)
-  UnregisterStateDriver(bar, "visibility")
-  if not db.barOn then
-    bar:Hide()
-  elseif db.barRaidOnly then
-    RegisterStateDriver(bar, "visibility", "[group:raid] show; hide")
-  elseif db.barGroupOnly then
-    RegisterStateDriver(bar, "visibility", "[group] show; hide")
-  else
-    bar:Show()
-  end
+  SetVisibility()
 end
 
 function ns.BuildMarksBar()
@@ -459,6 +475,10 @@ function ns.BuildMarksBar()
 
   ns.On("PLAYER_REGEN_ENABLED", function()
     if waiting then ns.RefreshMarksBar() end
+  end)
+  -- Joining or leaving, or gaining or losing lead or assist.
+  ns.On("GROUP_ROSTER_UPDATE", function()
+    if InCombatLockdown() then waiting = true else SetVisibility() end
   end)
   -- Countdown sounds. "Master" so they play even with sound effects off.
   local ticks = {}
