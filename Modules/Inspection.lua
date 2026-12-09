@@ -7,10 +7,12 @@ local _, ns = ...
 -- enchants (see Inspect.lua). The tabs sit in the title row; the open one is gold and
 -- underlined. A tab click goes through that feature's own opener, so its
 -- rule on who may see it still applies. Escape closes the window.
+-- Fade out: Buff Inspection can fade the window out and close it after a
+-- ready check; showing it again stops the fade.
 -- Events: none
 -- SavedVariables: none
 --------------------------------------------------------------------------------
-local win, selected, lastTab
+local win, selected, lastTab, fade
 local pages, tabs = {}, {}
 
 -- Colors each tab: gold and underlined when open, grey otherwise.
@@ -27,7 +29,22 @@ function ns.ShowInspection(key)
   selected = key
   for k, page in pairs(pages) do page:SetShown(k == key) end
   DrawTabs()
+  if fade then fade:Stop() end
   win:Show()
+end
+
+-- Fades the window out over a second, then closes it.
+function ns.FadeInspection()
+  if not win:IsShown() then return end
+  if not fade then
+    fade = win:CreateAnimationGroup()
+    local alpha = fade:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(1)
+    alpha:SetToAlpha(0)
+    alpha:SetDuration(1)
+    fade:SetScript("OnFinished", function() win:Hide() end)
+  end
+  fade:Play()
 end
 
 -- Adds a page for key, w x h px (the window grows to fit the largest), with a

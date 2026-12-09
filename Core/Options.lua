@@ -19,7 +19,7 @@ local db = ns.db
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
---   pullSec, pullSound, buffWindow, buffOpen, amMarks, amModifier, amEnemies, amTarget,
+--   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies, amTarget,
 --   amResetCombat, amResetIdle, amModeOff, amRules, logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -1104,6 +1104,9 @@ function ns.BuildOptions()
   Toggle("Open for all Raiders", "buffOpen", Nothing)
   Note("When you lead and start a ready check: on, it opens for everyone (both tabs); off, only for leaders and"
     .. " assistants.")
+  Slider("Close after a ready check (seconds)", "buffClose", 0, 60, 5, Nothing)
+  Note("Once everyone answers (or time runs out), the window fades out and closes after this long. 0 keeps it"
+    .. " open.")
   -- Buttons opening each tab, side by side.
   local buffButton = Action("Buff Inspection", ns.OpenBuffCheck, 145)
   local gearButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")

@@ -12,6 +12,7 @@ local _, ns = ...
 ns.CHANGELOG = {
   { version = "1.0.1", date = "2026-12-08",
     added = {
+      "Buff Inspection now fades out and closes 15 seconds after a ready check ends. Change the time (or set 0 to keep it open) under Inspection window on the Mark Bar tab.",
       "Four sample notes under the raid \"Sample\" (how notes work, boss assignments, trash kill order, raid rules) to copy from or edit. Delete any you don't need.",
       "A Discord link on the General tab (/faa) for bugs, feature requests and questions.",
     },

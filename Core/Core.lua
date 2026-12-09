@@ -69,6 +69,7 @@ local defaults = {
   pullSec = 10, pullSound = true, -- countdown length; play a sound when any countdown starts
   -- Buff Inspection: pop up on ready checks; when leading, raiders see it too
   buffWindow = true, buffOpen = false, buffCompact = false, -- buffCompact: compact view
+  buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }

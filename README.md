@@ -74,7 +74,7 @@ One panel with a row of group buttons and two rows of marks.
 
 Both share one window as two tabs. Leaders and assistants can always open it. The raid leader decides whether raiders can too.
 
-**Buff Inspection** pops up when a ready check starts (anyone can turn the pop-up off for themselves). Each player gets a row showing:
+**Buff Inspection** pops up when a ready check starts (anyone can turn the pop-up off for themselves). Once everyone answers (or time runs out), it fades out and closes after 15 seconds; change the time, or set 0 to keep it open, under **Inspection window** on the Mark Bar tab. Each player gets a row showing:
 
 - their ready answer
 - food, flask and elixirs (hover to list them)
