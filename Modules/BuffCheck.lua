@@ -25,9 +25,10 @@ local db = ns.db
 --     player one (no more than the blessings that do that player good).
 --   Compact: a bar of how many of those buffs each member has and, in words,
 --     only the missing ones, each in the giving class's color.
--- Buffs that do nothing for a member's class are ignored for them (blank,
--- never "missing", not counted): Intellect, Wisdom and Spirit for Warriors
--- and Rogues, Might for Mages, Priests and Warlocks.
+-- Buffs that do nothing for a member's class are ignored for them (never
+-- "missing", not counted; the icon still shows when they have one):
+-- Intellect, Wisdom and Spirit for Warriors and Rogues, Might for Mages,
+-- Priests and Warlocks.
 -- Members out of range say so; buffs the game keeps secret (in combat) count
 -- as unknown, never as missing. It updates while open, and Refresh reads
 -- everything again. /faa buffs opens it.
@@ -322,15 +323,13 @@ local function Draw()
 
       -- Expanded: one cell per column.
       row.grid:SetShown(not compact and inRange)
-      -- Buffs that do nothing for this member's class are left blank, and so
-      -- are missing ones no one in the group can give (or, for blessings, when
-      -- they already have as many as the paladins can give).
+      -- Buffs that do nothing for this member's class show only when they have
+      -- them, never as missing. So do buffs no one in the group can give and,
+      -- for blessings, ones past as many as the paladins can give.
       for c, col in ipairs(columns) do
         local g = col.group
         local enough = g.perGiver and (blessed[g] or 0) >= (blessings[g] or 0)
-        if col.skip[e.class] then
-          Fill(row.cells[c], e.unit, nil, false)
-        elseif not Possible(col) or enough then
+        if col.skip[e.class] or not Possible(col) or enough then
           Fill(row.cells[c], e.unit, found[c], false)
         elseif col.kind == "weapon" then
           local need, done, aura = 0, 0, nil

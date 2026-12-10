@@ -9,6 +9,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ### Fixed
 - Buff Inspection: durability (Repair) and weapon stones or oils now update when you open the window or click Refresh, not only on ready checks. Players who joined after the last ready check, or whose numbers you missed after a /reload, now show up. Everyone needs FAA 1.0.2 to answer.
+- Buff Inspection: a buff that doesn't count for your class (Spirit or Intellect on a Warrior or Rogue, Might on a caster) now shows its icon when you have it, instead of a blank cell. It still isn't counted or listed as missing.
 
 ## 1.0.1 (2026-12-08)
 
