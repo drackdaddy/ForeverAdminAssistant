@@ -2,7 +2,7 @@
 ## Title: FAA - Forever Admin Assistant
 ## Notes: Raid admin tools for WoW: Forever: keyword auto-invite and auto-accept, master looter by priority list, shared Markdown raid notes with a movable notes window, a marks bar with pull timer and ready check, Gear Inspection, a ready-check buff window, automatic combat logging and a minimap icon.
 ## Author: Drackus
-## Version: 1.0.1
+## Version: 1.0.2
 ## IconTexture: Interface\AddOns\FAA\Assets\icon
 ## SavedVariables: FAADB
 

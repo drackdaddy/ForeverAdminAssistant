@@ -2,6 +2,20 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 1.0.2 (2026-12-09)
+
+### Added
+- Gear Inspection: players with FAA 1.0.2 now send their own gear, so it shows within a second or two from any distance, with no inspecting. Players without FAA are still inspected.
+- Gear Inspection: an FAA column shows each player's FAA version: green when current, orange when older than yours, "-" when none was seen.
+- Hover Buff Inspection's Repair header to see where durability comes from. Only players running FAA can report it.
+
+### Changed
+- Gear Inspection: reopening the tab shows gear at once. It only re-checks players not seen in the last 5 minutes (Refresh checks everyone). A player who doesn't answer an inspect is tried once more.
+
+### Fixed
+- Buff Inspection: durability and weapon stones or oils now update when you open the window or click Refresh, not only on ready checks.
+- Buff Inspection: buffs that don't count for a class (Spirit or Intellect on a Warrior or Rogue, Might on a caster) now show their icon when the player has them. They still aren't counted or listed as missing.
+
 ## 1.0.1 (2026-12-08)
 
 ### Added

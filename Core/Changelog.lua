@@ -10,6 +10,20 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.2", date = "2026-12-09",
+    added = {
+      "Gear Inspection: players with FAA 1.0.2 now send their own gear, so it shows within a second or two from any distance, with no inspecting. Players without FAA are still inspected.",
+      "Gear Inspection: an FAA column shows each player's FAA version: green when current, orange when older than yours, \"-\" when none was seen.",
+      "Hover Buff Inspection's Repair header to see where durability comes from. Only players running FAA can report it.",
+    },
+    changed = {
+      "Gear Inspection: reopening the tab shows gear at once. It only re-checks players not seen in the last 5 minutes (Refresh checks everyone). A player who doesn't answer an inspect is tried once more.",
+    },
+    fixed = {
+      "Buff Inspection: durability and weapon stones or oils now update when you open the window or click Refresh, not only on ready checks.",
+      "Buff Inspection: buffs that don't count for a class (Spirit or Intellect on a Warrior or Rogue, Might on a caster) now show their icon when the player has them. They still aren't counted or listed as missing.",
+    },
+  },
   { version = "1.0.1", date = "2026-12-08",
     added = {
       "Buff Inspection now fades out and closes 15 seconds after a ready check ends. Change the time (or set 0 to keep it open) under Inspection window on the Mark Bar tab.",
