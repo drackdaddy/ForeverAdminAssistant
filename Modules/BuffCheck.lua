@@ -34,8 +34,10 @@ local db = ns.db
 -- Buffs are recognized by their English names (GROUPS, FLASKS, ELIXIRS below).
 -- Durability and weapon enhancements (sharpening and weight stones, oils):
 -- the game only tells an addon its own player's, so each FAA user sends
--- theirs (one short addon message, DU) when a ready check starts. Members
--- without FAA show "-" for durability and a blank Weapon cell.
+-- theirs (one short addon message, DU) when a ready check starts, and when
+-- someone opens the window by hand or clicks Refresh (they ask with DR; each
+-- FAA user answers at most once every 10 seconds). Members without FAA show
+-- "-" for durability and a blank Weapon cell.
 -- Weapon counts only hands holding a weapon (a shield or off-hand item can't
 -- take a stone or oil), so dual wielders need both done; one done of two shows
 -- the icon with a red "1/2". No weapon at all: the cell stays blank.
@@ -115,6 +117,8 @@ local weapons = {}
 local allowed -- the group leader has opened the window to raiders
 local drawSoon
 local checks = 0 -- ready checks started, so a closing timer knows if a newer one began
+local asked, answered = -60, -60 -- GetTime() you last sent DR, and DU in answer to one
+local ASK_GAP = 10 -- seconds between DR requests, and between answers to them
 
 do -- lay out the columns once
   local x = 0
@@ -164,6 +168,23 @@ local function MyWeapons()
   local main = not HoldsWeapon(16) and -1 or hasMain and math.floor(mainMs / 1000) or 0
   local off = not HoldsWeapon(17) and -1 or hasOff and math.floor(offMs / 1000) or 0
   return main, off
+end
+
+-- Sends your durability and weapon enhancements to the group (DU).
+local function SendMine()
+  local channel = ns.GroupChannel()
+  if not channel then return end
+  local main, off = MyWeapons()
+  ns.Send("DU", (MyDurability() or "") .. "," .. (main or "") .. "," .. (off or ""), channel)
+end
+
+-- Asks the group's FAA users for their durability and weapons now (DR), at
+-- most once every ASK_GAP seconds.
+local function AskGroup()
+  local channel = ns.GroupChannel()
+  if not channel or GetTime() - asked < ASK_GAP then return end
+  asked = GetTime()
+  ns.Send("DR", "", channel)
 end
 
 -- Saves the weapon enhancements of the player with name key key, given as
@@ -396,7 +417,9 @@ end
 -- Opens the window by hand (/faa buffs, the Mark Bar tab, the marks bar)
 -- when you may see it.
 function ns.OpenBuffCheck()
-  if ns.MayInspect() then Open() end
+  if not ns.MayInspect() then return end
+  Open()
+  AskGroup()
 end
 
 -- The group leader opened the window to raiders for this ready check.
@@ -417,6 +440,14 @@ ns.comm.DU = function(sender, payload)
   durability[key] = tonumber(pct)
   SaveWeapons(key, tonumber(main), tonumber(off))
   if page:IsVisible() then Draw() end
+end
+
+-- A group member asked for everyone's durability and weapons. Answers go to
+-- the whole group, so one answer every ASK_GAP seconds serves every asker.
+ns.comm.DR = function(sender)
+  if not ns.UnitByName(sender) or GetTime() - answered < ASK_GAP then return end
+  answered = GetTime()
+  SendMine()
 end
 
 -- New grid cell on parent at x px from its left, with a tooltip for its buff
@@ -494,7 +525,18 @@ function ns.BuildBuffCheck()
   end
   Label("Name", NAME_X, FLAT_Y)
   Label("Ready", READY_X - 6, FLAT_Y)
-  Label("Repair", GRID_X + GRID_W + 12, FLAT_Y)
+  -- Repair header; hover it for where the numbers come from.
+  local repairHead = Label("Repair", GRID_X + GRID_W + 12, FLAT_Y)
+  local repairTip = CreateFrame("Frame", nil, page)
+  repairTip:SetAllPoints(repairHead)
+  repairTip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Durability", 1, 1, 1)
+    GameTooltip:AddLine("Only shown for players with FAA: the game doesn't let addons read anyone else's. "
+      .. "\"-\" means no answer from that player's FAA.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  repairTip:SetScript("OnLeave", GameTooltip_Hide)
 
   -- Expanded header: class icon (or "Consumables") over each group with a
   -- colored underline, the column icons under it.
@@ -558,13 +600,16 @@ function ns.BuildBuffCheck()
   local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", LEFT, TOP)
   scroll:SetPoint("BOTTOMRIGHT", -36, 48)
-  -- Refresh: reads everyone's buffs again (durability and weapons come in on
-  -- each ready check).
+  -- Refresh: reads everyone's buffs again and asks FAA users for their
+  -- durability and weapons.
   local refresh = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
   refresh:SetSize(90, 22)
   refresh:SetPoint("BOTTOMRIGHT", -20, 18)
   refresh:SetText("Refresh")
-  refresh:SetScript("OnClick", function() Draw() end)
+  refresh:SetScript("OnClick", function()
+    Draw()
+    AskGroup()
+  end)
   body = CreateFrame("Frame", nil, scroll)
   body:SetSize(ROW_W, 1)
   scroll:SetScrollChild(body)
@@ -638,10 +683,8 @@ function ns.BuildBuffCheck()
   end
   ns.On("READY_CHECK", function()
     checks = checks + 1
-    local channel = ns.GroupChannel()
-    local main, off = MyWeapons()
-    if channel then ns.Send("DU", (MyDurability() or "") .. "," .. (main or "") .. "," .. (off or ""), channel) end
-    if UnitIsGroupLeader("player") and db.buffOpen then ns.Send("BP", "1", channel) end
+    SendMine()
+    if UnitIsGroupLeader("player") and db.buffOpen then ns.Send("BP", "1", ns.GroupChannel()) end
     if db.buffWindow and ns.IsLead("player") then Open() end
   end)
   ns.On("READY_CHECK_CONFIRM", DrawSoon)

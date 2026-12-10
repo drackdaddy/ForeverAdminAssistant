@@ -10,6 +10,14 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.2", date = "2026-12-09",
+    added = {
+      "Hover the Repair header for where durability comes from. It only shows for players running FAA, because the game doesn't let addons read anyone else's.",
+    },
+    fixed = {
+      "Buff Inspection: durability (Repair) and weapon stones or oils now update when you open the window or click Refresh, not only on ready checks. Players who joined after the last ready check, or whose numbers you missed after a /reload, now show up. Everyone needs FAA 1.0.2 to answer.",
+    },
+  },
   { version = "1.0.1", date = "2026-12-08",
     added = {
       "Buff Inspection now fades out and closes 15 seconds after a ready check ends. Change the time (or set 0 to keep it open) under Inspection window on the Mark Bar tab.",
