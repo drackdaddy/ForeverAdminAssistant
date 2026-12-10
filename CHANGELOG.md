@@ -7,6 +7,9 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 ### Added
 - Hover the Repair header for where durability comes from. It only shows for players running FAA, because the game doesn't let addons read anyone else's.
 
+### Changed
+- Gear Inspection: reopening the tab shows everyone's gear right away. It only inspects players it hasn't checked in the last 5 minutes (Refresh still checks everyone). A player who doesn't answer is tried once more instead of being left blank, and a missed answer now holds things up for 2 seconds instead of 3.
+
 ### Fixed
 - Buff Inspection: durability (Repair) and weapon stones or oils now update when you open the window or click Refresh, not only on ready checks. Players who joined after the last ready check, or whose numbers you missed after a /reload, now show up. Everyone needs FAA 1.0.2 to answer.
 - Buff Inspection: a buff that doesn't count for your class (Spirit or Intellect on a Warrior or Rogue, Might on a caster) now shows its icon when you have it, instead of a blank cell. It still isn't counted or listed as missing.

@@ -19,8 +19,12 @@ local _, ns = ...
 --   procs) on mages, priests and warlocks; Strength or caster stats on
 --   hunters. Paladins, druids and shamans can use both, so are never flagged.
 -- Members are inspected one at a time while the tab is open, out of combat
--- only, and never while the game's own Inspect window is open. Members out
--- of inspect range are skipped; Refresh tries again.
+-- only, and never while the game's own Inspect window is open. Opening the
+-- tab only inspects members not inspected in the last FRESH seconds, so
+-- reopening it shows the gear at once; Refresh inspects everyone again.
+-- A member who doesn't answer (the server can drop inspect requests) is
+-- tried once more at the end. Members out of inspect range are skipped;
+-- Refresh tries again.
 -- Who can open it follows Buff Inspection's rule (ns.MayInspect, see
 -- BuffCheck.lua).
 -- Events: INSPECT_READY, PLAYER_REGEN_ENABLED, GROUP_ROSTER_UPDATE,
@@ -61,7 +65,9 @@ end
 local ROW_W = slotX[#SLOTS] + ICON + 8
 local page, scroll, body, status -- page: the Gear Inspection tab
 local rows = {}
-local gear = {} -- [GUID] = { [slot] = item link }
+local gear = {} -- [GUID] = { [slot] = item link, at = GetTime() it was read }
+local FRESH = 300 -- seconds an inspection stays current when the tab opens
+local retried = {} -- [GUID] = true once tried again this round
 local texts = {} -- [item link] = its enchant's text, once read
 local queue, current, timeout = {}, nil, nil
 local drawSoon
@@ -112,6 +118,7 @@ end
 local function Read(unit)
   local items = {}
   for _, slot in ipairs(SLOTS) do items[slot] = GetInventoryItemLink(unit, slot) end
+  items.at = GetTime()
   gear[UnitGUID(unit)] = items
 end
 
@@ -198,7 +205,14 @@ local function Next()
       if UnitIsConnected(unit) and UnitIsVisible(unit) and CanInspect(unit) then
         current = { unit = unit, guid = UnitGUID(unit) }
         NotifyInspect(unit)
-        timeout = C_Timer.NewTimer(3, Next) -- no answer: go on
+        -- No answer: try them once more at the end of the queue, and go on.
+        timeout = C_Timer.NewTimer(2, function()
+          if not retried[current.guid] then
+            retried[current.guid] = true
+            queue[#queue + 1] = current.unit
+          end
+          Next()
+        end)
         break
       end
     end
@@ -206,11 +220,18 @@ local function Next()
   Draw()
 end
 
--- Queues every group member for inspecting (your own gear is read at once).
-local function Refresh()
+-- Queues group members for inspecting: everyone when all is true, else only
+-- those not inspected in the last FRESH seconds. Your own gear is read at once.
+local function Refresh(all)
   wipe(queue)
+  wipe(retried)
   for _, unit in ipairs(ns.GroupUnits()) do
-    if UnitIsUnit(unit, "player") then Read(unit) else queue[#queue + 1] = unit end
+    local items = gear[UnitGUID(unit)]
+    if UnitIsUnit(unit, "player") then
+      Read(unit)
+    elseif all or not items or GetTime() - items.at > FRESH then
+      queue[#queue + 1] = unit
+    end
   end
   if not current then Next() end
 end
@@ -219,7 +240,7 @@ end
 function ns.OpenInspect()
   if not ns.MayInspect() then return end
   ns.ShowInspection("gear")
-  Refresh()
+  Refresh(false)
 end
 
 function ns.BuildInspect()
@@ -315,7 +336,7 @@ function ns.BuildInspect()
   refresh:SetSize(90, 22)
   refresh:SetPoint("BOTTOMRIGHT", -20, 18)
   refresh:SetText("Refresh")
-  refresh:SetScript("OnClick", Refresh)
+  refresh:SetScript("OnClick", function() Refresh(true) end)
 
   ns.On("INSPECT_READY", function(guid)
     if not current or guid ~= current.guid then return end
