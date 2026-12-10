@@ -3,8 +3,8 @@ local _, ns = ...
 --------------------------------------------------------------------------------
 -- Gear Inspection
 -- The second tab of the inspection window (see Inspection.lua), listing
--- everyone in the group with how many of their enchantable pieces are
--- enchanted and their gear in three groups (armor; rings and trinkets;
+-- everyone in the group with their FAA version, how many of their
+-- enchantable pieces are enchanted and their gear in three groups (armor; rings and trinkets;
 -- weapons). Each item shows its icon and its item level; hover it for its
 -- tooltip and, for enchantable pieces, the enchant verdict.
 -- Enchants: an enchantable piece is outlined green when enchanted (armor kits
@@ -18,13 +18,22 @@ local _, ns = ...
 --   rogues; physical ones (Strength, Agility, attack power, melee weapon
 --   procs) on mages, priests and warlocks; Strength or caster stats on
 --   hunters. Paladins, druids and shamans can use both, so are never flagged.
--- Members are inspected one at a time while the tab is open, out of combat
--- only, and never while the game's own Inspect window is open. Opening the
--- tab only inspects members not inspected in the last FRESH seconds, so
--- reopening it shows the gear at once; Refresh inspects everyone again.
+-- Gear sharing: opening the tab or Refresh asks the group's FAA users for
+-- their gear (GR, see ns.Ask in Core.lua); each answers with GE: their FAA
+-- version, then the item string of each worn slot. Their gear shows within
+-- a second or two, at any distance, with no inspect.
+-- Everyone else is inspected one at a time while the tab is open, out of
+-- combat only, and never while the game's own Inspect window is open.
+-- Inspecting starts SHARE_WAIT seconds after asking, so shared gear comes in
+-- first, and skips anyone whose gear came in the last ASK_GAP seconds.
+-- Opening the tab only inspects members not seen in the last FRESH seconds,
+-- so reopening it shows the gear at once; Refresh inspects everyone again.
 -- A member who doesn't answer (the server can drop inspect requests) is
 -- tried once more at the end. Members out of inspect range are skipped;
 -- Refresh tries again.
+-- FAA column: each member's FAA version (from GE, or from Buff Inspection's
+-- DU), green when the same as yours or newer, orange when older, "-" when
+-- none was seen (no FAA, or it hasn't sent anything yet).
 -- Who can open it follows Buff Inspection's rule (ns.MayInspect, see
 -- BuffCheck.lua).
 -- Events: INSPECT_READY, PLAYER_REGEN_ENABLED, GROUP_ROSTER_UPDATE,
@@ -49,7 +58,7 @@ local WRONG = {
   HUNTER = { "strength", "spell", "healing", "spirit" },
 }
 local ROW_H, ICON, SLOT_GAP, GROUP_GAP, MAX_ROWS = 38, 28, 5, 14, 40
-local NAME_X, ENCH_X, GEAR_X = 8, 168, 244 -- column starts, px from a row's left
+local NAME_X, VER_X, ENCH_X, GEAR_X = 8, 160, 220, 296 -- column starts, px from a row's left
 local slotX = {} -- x of each slot (by index in SLOTS) from a row's left
 do
   local x, j = GEAR_X, 0
@@ -66,7 +75,8 @@ local ROW_W = slotX[#SLOTS] + ICON + 8
 local page, scroll, body, status -- page: the Gear Inspection tab
 local rows = {}
 local gear = {} -- [GUID] = { [slot] = item link, at = GetTime() it was read }
-local FRESH = 300 -- seconds an inspection stays current when the tab opens
+local FRESH = 300 -- seconds gear stays current when the tab opens
+local SHARE_WAIT = 1.5 -- seconds from asking for shared gear to the first inspect
 local retried = {} -- [GUID] = true once tried again this round
 local texts = {} -- [item link] = its enchant's text, once read
 local queue, current, timeout = {}, nil, nil
@@ -112,6 +122,32 @@ local function Wrong(class, text)
     if lower:find(word, 1, true) then return true end
   end
   return false
+end
+
+-- Whether version a ("1.0.2") is older than version b.
+local function Older(a, b)
+  local x, y = { strsplit(".", a) }, { strsplit(".", b) }
+  for i = 1, math.max(#x, #y) do
+    local p, q = tonumber(x[i]) or 0, tonumber(y[i]) or 0
+    if p ~= q then return p < q end
+  end
+  return false
+end
+
+-- Your gear as GE's payload: your FAA version, then "slot=item string" for
+-- each worn slot, ";" between. The item string drops the fields that only
+-- tell copies apart (unique ID, link level, spec) and trailing empty ones.
+local function MyGear()
+  local parts = { ns.version }
+  for _, slot in ipairs(SLOTS) do
+    local s = (GetInventoryItemLink("player", slot) or ""):match("item:([%-%d:]+)")
+    if s then
+      local f = { strsplit(":", s) }
+      for i = 8, 10 do if f[i] then f[i] = "" end end
+      parts[#parts + 1] = slot .. "=" .. table.concat(f, ":"):gsub(":+$", "")
+    end
+  end
+  return table.concat(parts, ";")
 end
 
 -- Saves unit's gear.
@@ -163,6 +199,15 @@ local function Draw()
     if e then
       local color = e.class and C_ClassColor.GetClassColor(e.class)
       row.name:SetText(color and color:WrapTextInColorCode(e.name) or e.name)
+      local v = ns.versions[ns.Key(e.name)]
+      if not v then
+        row.ver:SetText("-")
+        row.ver:SetTextColor(0.6, 0.6, 0.6)
+      else
+        local old = v == "old" or Older(v, ns.version)
+        row.ver:SetText(v == "old" and "< 1.0.2" or v)
+        row.ver:SetTextColor(old and 1 or 0.44, old and 0.6 or 0.83, old and 0 or 0.44)
+      end
       local items = gear[e.guid]
       if items then done = done + 1 end
       local need, have = 0, 0
@@ -192,7 +237,7 @@ local function Draw()
   elseif current or queue[1] then
     status:SetText(("Inspecting... %d of %d"):format(done, #list))
   else
-    status:SetText(("%d of %d inspected. Out of range members are skipped: Refresh tries again."):format(done, #list))
+    status:SetText(("%d of %d seen. Out of range members without FAA are skipped: Refresh tries again."):format(done, #list))
   end
 end
 
@@ -202,7 +247,9 @@ local function Next()
   if page:IsVisible() and not InCombatLockdown() and not (InspectFrame and InspectFrame:IsShown()) then
     while queue[1] do
       local unit = table.remove(queue, 1)
-      if UnitIsConnected(unit) and UnitIsVisible(unit) and CanInspect(unit) then
+      local items = gear[UnitGUID(unit)]
+      local recent = items and GetTime() - items.at < ns.ASK_GAP -- shared or read just now
+      if not recent and UnitIsConnected(unit) and UnitIsVisible(unit) and CanInspect(unit) then
         current = { unit = unit, guid = UnitGUID(unit) }
         NotifyInspect(unit)
         -- No answer: try them once more at the end of the queue, and go on.
@@ -220,8 +267,9 @@ local function Next()
   Draw()
 end
 
--- Queues group members for inspecting: everyone when all is true, else only
--- those not inspected in the last FRESH seconds. Your own gear is read at once.
+-- Asks FAA users for their gear and queues group members for inspecting:
+-- everyone when all is true, else only those not seen in the last FRESH
+-- seconds. Your own gear is read at once.
 local function Refresh(all)
   wipe(queue)
   wipe(retried)
@@ -233,8 +281,20 @@ local function Refresh(all)
       queue[#queue + 1] = unit
     end
   end
-  if not current then Next() end
+  if ns.Ask("GR") then
+    C_Timer.After(SHARE_WAIT, function()
+      if not current then Next() end
+    end)
+  elseif not current then
+    Next()
+  end
 end
+
+-- A group member asked for everyone's gear.
+ns.OnAsk("GR", function()
+  local channel = ns.GroupChannel()
+  if channel then ns.Send("GE", MyGear(), channel) end
+end)
 
 -- Opens the tab when you may see it.
 function ns.OpenInspect()
@@ -265,6 +325,7 @@ function ns.BuildInspect()
     end
   end
   Header("Name", NAME_X)
+  Header("FAA", VER_X)
   Header("Enchants", ENCH_X - 8)
   local j = 1
   for _, g in ipairs(GROUPS) do
@@ -290,9 +351,11 @@ function ns.BuildInspect()
     end
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.name:SetPoint("LEFT", NAME_X, 0)
-    row.name:SetWidth(ENCH_X - NAME_X - 12)
+    row.name:SetWidth(VER_X - NAME_X - 8)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
+    row.ver = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.ver:SetPoint("LEFT", VER_X, 0)
     row.ench = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     row.ench:SetPoint("LEFT", ENCH_X, 0)
     row.slots = {}
@@ -359,4 +422,15 @@ function ns.BuildInspect()
   end
   ns.On("GROUP_ROSTER_UPDATE", DrawSoon)
   ns.On("GET_ITEM_INFO_RECEIVED", DrawSoon)
+
+  -- A group member's shared gear (see MyGear).
+  ns.comm.GE = function(sender, payload)
+    local unit = ns.UnitByName(sender)
+    if not unit then return end
+    ns.SawVersion(sender, payload:match("^([^;]*)"))
+    local items = { at = GetTime() }
+    for slot, s in payload:gmatch("(%d+)=([^;]+)") do items[tonumber(slot)] = "item:" .. s end
+    gear[UnitGUID(unit)] = items
+    DrawSoon()
+  end
 end

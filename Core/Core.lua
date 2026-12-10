@@ -221,6 +221,13 @@ end
 -- realm. Files add receivers with ns.comm[kind] = function(sender, payload,
 -- channel, fullSender); sender is the full name ("First Last"), fullSender the
 -- name exactly as the game sent it (to reply to).
+-- Requests (ns.Ask, ns.OnAsk): one FAA user asks the group for something and
+-- every FAA user answers to the whole group. Each player asks, and answers,
+-- a kind at most once every ASK_GAP seconds, so one answer serves everyone
+-- who asked and mashing a button never floods the realm.
+-- Versions: messages that carry the sender's FAA version (DU, GE) record it
+-- with ns.SawVersion; ns.versions[name key] holds the version, or "old" for
+-- FAA older than 1.0.2 (which doesn't send it).
 -- Events: CHAT_MSG_ADDON
 --------------------------------------------------------------------------------
 local PREFIX, PART = "FAA", 230 -- PART: data bytes per part, leaving room for the header
@@ -262,6 +269,37 @@ function ns.Send(kind, payload, channel, target)
     queue[#queue + 1] = { sendId .. "\t" .. n .. "\t" .. #parts .. "\t" .. data, channel, target }
   end
   ticker = ticker or C_Timer.NewTicker(0.25, Pump)
+end
+
+ns.ASK_GAP = 10
+local lastAsk, lastAnswer = {}, {} -- [kind] = GetTime() you last asked, answered
+
+-- Sends request kind to the group unless you sent it in the last ASK_GAP
+-- seconds. Returns whether it was sent.
+function ns.Ask(kind)
+  local channel = ns.GroupChannel()
+  if not channel or GetTime() - (lastAsk[kind] or -ns.ASK_GAP) < ns.ASK_GAP then return false end
+  lastAsk[kind] = GetTime()
+  ns.Send(kind, "", channel)
+  return true
+end
+
+-- Answers request kind from group members with answer(), at most once every
+-- ASK_GAP seconds.
+function ns.OnAsk(kind, answer)
+  ns.comm[kind] = function(sender)
+    if not ns.UnitByName(sender) or GetTime() - (lastAnswer[kind] or -ns.ASK_GAP) < ns.ASK_GAP then return end
+    lastAnswer[kind] = GetTime()
+    answer()
+  end
+end
+
+ns.version = C_AddOns.GetAddOnMetadata(addonName, "Version")
+ns.versions = {}
+
+-- Records the FAA version sender reported (nil: FAA older than 1.0.2).
+function ns.SawVersion(sender, version)
+  ns.versions[ns.Key(sender)] = version and version ~= "" and version or "old"
 end
 
 local partial = {} -- [sender .. id] = { total, received count, parts }
@@ -315,6 +353,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent(event)
     ns.me = ns.FullName("player")
+    ns.SawVersion(ns.me, ns.version)
     ns.BuildMasterLoot()
     ns.BuildAutoRoles()
     ns.BuildNotes()

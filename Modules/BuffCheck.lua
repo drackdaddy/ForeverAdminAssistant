@@ -36,9 +36,9 @@ local db = ns.db
 -- Durability and weapon enhancements (sharpening and weight stones, oils):
 -- the game only tells an addon its own player's, so each FAA user sends
 -- theirs (one short addon message, DU) when a ready check starts, and when
--- someone opens the window by hand or clicks Refresh (they ask with DR; each
--- FAA user answers at most once every 10 seconds). Members without FAA show
--- "-" for durability and a blank Weapon cell.
+-- someone opens the window by hand or clicks Refresh (they ask with DR, see
+-- ns.Ask in Core.lua). DU also carries the sender's FAA version. Members
+-- without FAA show "-" for durability and a blank Weapon cell.
 -- Weapon counts only hands holding a weapon (a shield or off-hand item can't
 -- take a stone or oil), so dual wielders need both done; one done of two shows
 -- the icon with a red "1/2". No weapon at all: the cell stays blank.
@@ -118,8 +118,6 @@ local weapons = {}
 local allowed -- the group leader has opened the window to raiders
 local drawSoon
 local checks = 0 -- ready checks started, so a closing timer knows if a newer one began
-local asked, answered = -60, -60 -- GetTime() you last sent DR, and DU in answer to one
-local ASK_GAP = 10 -- seconds between DR requests, and between answers to them
 
 do -- lay out the columns once
   local x = 0
@@ -171,21 +169,13 @@ local function MyWeapons()
   return main, off
 end
 
--- Sends your durability and weapon enhancements to the group (DU).
+-- Sends your durability, weapon enhancements and FAA version to the group
+-- (DU).
 local function SendMine()
   local channel = ns.GroupChannel()
   if not channel then return end
   local main, off = MyWeapons()
-  ns.Send("DU", (MyDurability() or "") .. "," .. (main or "") .. "," .. (off or ""), channel)
-end
-
--- Asks the group's FAA users for their durability and weapons now (DR), at
--- most once every ASK_GAP seconds.
-local function AskGroup()
-  local channel = ns.GroupChannel()
-  if not channel or GetTime() - asked < ASK_GAP then return end
-  asked = GetTime()
-  ns.Send("DR", "", channel)
+  ns.Send("DU", (MyDurability() or "") .. "," .. (main or "") .. "," .. (off or "") .. "," .. ns.version, channel)
 end
 
 -- Saves the weapon enhancements of the player with name key key, given as
@@ -418,7 +408,7 @@ end
 function ns.OpenBuffCheck()
   if not ns.MayInspect() then return end
   Open()
-  AskGroup()
+  ns.Ask("DR")
 end
 
 -- The group leader opened the window to raiders for this ready check.
@@ -429,25 +419,22 @@ ns.comm.BP = function(sender, payload)
   if db.buffWindow and not ns.IsLead("player") then Open() end
 end
 
--- A group member's durability and weapon enhancements: "percent,main,off"
--- (percent empty when nothing they wear has durability; main and off the
--- seconds left on each hand's enhancement, 0 for none, -1 for no weapon).
+-- A group member's durability, weapon enhancements and FAA version:
+-- "percent,main,off,version" (percent empty when nothing they wear has
+-- durability; main and off the seconds left on each hand's enhancement, 0 for
+-- none, -1 for no weapon; no version from FAA older than 1.0.2).
 ns.comm.DU = function(sender, payload)
   if not ns.UnitByName(sender) then return end
-  local pct, main, off = strsplit(",", payload)
+  local pct, main, off, version = strsplit(",", payload)
+  ns.SawVersion(sender, version)
   local key = ns.Key(sender)
   durability[key] = tonumber(pct)
   SaveWeapons(key, tonumber(main), tonumber(off))
   if page:IsVisible() then Draw() end
 end
 
--- A group member asked for everyone's durability and weapons. Answers go to
--- the whole group, so one answer every ASK_GAP seconds serves every asker.
-ns.comm.DR = function(sender)
-  if not ns.UnitByName(sender) or GetTime() - answered < ASK_GAP then return end
-  answered = GetTime()
-  SendMine()
-end
+-- A group member asked for everyone's durability and weapons.
+ns.OnAsk("DR", SendMine)
 
 -- New grid cell on parent at x px from its left, with a tooltip for its buff
 -- (or, for Flask and Elixirs, a list headed title of every one they have).
@@ -607,7 +594,7 @@ function ns.BuildBuffCheck()
   refresh:SetText("Refresh")
   refresh:SetScript("OnClick", function()
     Draw()
-    AskGroup()
+    ns.Ask("DR")
   end)
   body = CreateFrame("Frame", nil, scroll)
   body:SetSize(ROW_W, 1)

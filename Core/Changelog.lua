@@ -12,14 +12,16 @@ local _, ns = ...
 ns.CHANGELOG = {
   { version = "1.0.2", date = "2026-12-09",
     added = {
-      "Hover the Repair header for where durability comes from. It only shows for players running FAA, because the game doesn't let addons read anyone else's.",
+      "Gear Inspection: players with FAA 1.0.2 now send their own gear, so it shows within a second or two from any distance, with no inspecting. Players without FAA are still inspected.",
+      "Gear Inspection: an FAA column shows each player's FAA version: green when current, orange when older than yours, \"-\" when none was seen.",
+      "Hover Buff Inspection's Repair header to see where durability comes from. Only players running FAA can report it.",
     },
     changed = {
-      "Gear Inspection: reopening the tab shows everyone's gear right away. It only inspects players it hasn't checked in the last 5 minutes (Refresh still checks everyone). A player who doesn't answer is tried once more instead of being left blank, and a missed answer now holds things up for 2 seconds instead of 3.",
+      "Gear Inspection: reopening the tab shows gear at once. It only re-checks players not seen in the last 5 minutes (Refresh checks everyone). A player who doesn't answer an inspect is tried once more.",
     },
     fixed = {
-      "Buff Inspection: durability (Repair) and weapon stones or oils now update when you open the window or click Refresh, not only on ready checks. Players who joined after the last ready check, or whose numbers you missed after a /reload, now show up. Everyone needs FAA 1.0.2 to answer.",
-      "Buff Inspection: a buff that doesn't count for your class (Spirit or Intellect on a Warrior or Rogue, Might on a caster) now shows its icon when you have it, instead of a blank cell. It still isn't counted or listed as missing.",
+      "Buff Inspection: durability and weapon stones or oils now update when you open the window or click Refresh, not only on ready checks.",
+      "Buff Inspection: buffs that don't count for a class (Spirit or Intellect on a Warrior or Rogue, Might on a caster) now show their icon when the player has them. They still aren't counted or listed as missing.",
     },
   },
   { version = "1.0.1", date = "2026-12-08",
