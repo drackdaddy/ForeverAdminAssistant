@@ -403,7 +403,7 @@ function ns.MayInspect()
   ns.Print("The inspection window is only open to leaders and assistants in this group.")
 end
 
--- Opens the window by hand (/faa buffs, the Mark Bar tab, the marks bar)
+-- Opens the window by hand (/faa buffs, the Inspection tab, the marks bar)
 -- when you may see it.
 function ns.OpenBuffCheck()
   if not ns.MayInspect() then return end

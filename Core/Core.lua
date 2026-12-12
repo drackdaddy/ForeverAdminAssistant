@@ -7,7 +7,8 @@
   bar with pull timer and ready check (MarksBar), mouseover auto marking
   (AutoMark), Buff Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
-  (Inspection), a minimap icon (Minimap) and the options window (Options).
+  (Inspection), a raid cooldown tracker (Cooldowns), a minimap icon (Minimap)
+  and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -70,6 +71,10 @@ local defaults = {
   -- Buff Inspection: pop up on ready checks; when leading, raiders see it too
   buffWindow = true, buffOpen = false, buffCompact = false, -- buffCompact: compact view
   buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
+  -- Raid cooldowns: tracker window, its spot, and the spells tracked ([key] = true, see Cooldowns.lua)
+  cdOn = false, cdGroupOnly = true, cdLocked = false,
+  cdPos = { point = "CENTER", x = -360, y = 80 },
+  cdTrack = { rebirth = true, reincarnation = true, soulstone = true },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
@@ -78,7 +83,7 @@ local defaults = {
 -- The options window's tabs (key, name), in sidebar order.
 ns.TABS = {
   { "general", "General" }, { "invites", "Invites" }, { "loot", "Auto Set" }, { "notes", "Notes" },
-  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "logging", "Logging" },
+  { "tools", "Mark Bar" }, { "inspection", "Inspection" }, { "marking", "Auto Mark" }, { "cooldowns", "Cooldowns" }, { "logging", "Logging" },
 }
 
 ns.LISTS = {
@@ -225,7 +230,7 @@ end
 -- every FAA user answers to the whole group. Each player asks, and answers,
 -- a kind at most once every ASK_GAP seconds, so one answer serves everyone
 -- who asked and mashing a button never floods the realm.
--- Versions: messages that carry the sender's FAA version (DU, GE) record it
+-- Versions: messages that carry the sender's FAA version (DU, GE, CD) record it
 -- with ns.SawVersion; ns.versions[name key] holds the version, or "old" for
 -- FAA older than 1.0.2 (which doesn't send it).
 -- Events: CHAT_MSG_ADDON
@@ -361,6 +366,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
     ns.BuildAutoMark()
     ns.BuildBuffCheck()
     ns.BuildInspect()
+    ns.BuildCooldowns()
     ns.BuildOptions()
     ns.BuildMinimap()
     for name in pairs(handlers) do self:RegisterEvent(name) end

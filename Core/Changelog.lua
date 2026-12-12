@@ -10,6 +10,18 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.3", date = "2026-12-12",
+    added = {
+      "Raid cooldown tracker (new Cooldowns tab, off by default; /faa cd turns it on or off). A small window shows who has each tracked cooldown and when it's ready: Rebirth, Reincarnation and Soulstone by default, plus Innervate, Tranquility, Mana Tide, Divine Intervention, Lay on Hands, Blessing of Protection, Fear Ward, Power Infusion, Evocation, Shield Wall, Last Stand and Challenging Shout and Roar.",
+      "Players running FAA 1.0.3 send their exact cooldowns, missing reagents (seed, Ankh, soulstone, Symbol of Divinity) and who has their soulstone. For everyone else, a cast the game shows starts the usual cooldown, marked with ~.",
+      "Dead or offline players don't count as ready (a shaman's Reincarnation still does).",
+      "Click a spell in the window to post who has it ready to raid or party chat. Right-click for the menu: pick spells, lock, options or hide.",
+      "The window can be dragged in combat, or locked in place.",
+    },
+    changed = {
+      "Options: Buff Inspection and Gear Inspection settings moved from the Mark Bar tab to their own Inspection tab, with buttons to open each.",
+    },
+  },
   { version = "1.0.2", date = "2026-12-09",
     added = {
       "Gear Inspection: players with FAA 1.0.2 now send their own gear, so it shows within a second or two from any distance, with no inspecting. Players without FAA are still inspected.",
