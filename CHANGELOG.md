@@ -2,6 +2,18 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 1.0.4 (2026-12-12)
+
+### Changed
+- Mark Bar: "Show in a party" and "Show in a raid" (were "Only show in group" and "Only show in raid") now work on their own. With both on, the bar shows in parties and raids; before, raid won. With both off, it always shows, even solo.
+- Buff and Gear Inspection: anyone can now open them by hand (Inspection tab buttons, /faa buffs, the marks bar), not just leaders and assistants. The raid leader's "Open for all Raiders" is now "Pop up for all Raiders" and only decides who gets the pop-up on ready checks.
+
+### Removed
+- Auto Mark: the four key bindings (Mark, Marking mode, Restart the order, Remove the mark) and the "Mark my target" and "Marking mode ends when combat starts" options. Mark mobs with Alt + left click (or the modifier you pick on the Auto Mark tab). A key you bound to one of them does nothing until you bind it to something else.
+
+### Fixed
+- Fixed an error blaming FAA ("FAA called GetGuildLinkStatus()") when the guild settings window opened. FAA's questions (keep a shared note, delete a note) now use FAA's own small dialog instead of the game's shared popups, which Blizzard's guild window also uses.
+
 ## 1.0.3 (2026-12-12)
 
 ### Added

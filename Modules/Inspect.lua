@@ -34,8 +34,7 @@ local _, ns = ...
 -- FAA column: each member's FAA version (from GE, or from Buff Inspection's
 -- DU), green when the same as yours or newer, orange when older, "-" when
 -- none was seen (no FAA, or it hasn't sent anything yet).
--- Who can open it follows Buff Inspection's rule (ns.MayInspect, see
--- BuffCheck.lua).
+-- Anyone can open it.
 -- Events: INSPECT_READY, PLAYER_REGEN_ENABLED, GROUP_ROSTER_UPDATE,
 --   GET_ITEM_INFO_RECEIVED
 -- SavedVariables: none
@@ -296,9 +295,8 @@ ns.OnAsk("GR", function()
   if channel then ns.Send("GE", MyGear(), channel) end
 end)
 
--- Opens the tab when you may see it.
+-- Opens the tab.
 function ns.OpenInspect()
-  if not ns.MayInspect() then return end
   ns.ShowInspection("gear")
   Refresh(false)
 end

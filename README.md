@@ -13,7 +13,7 @@ FAA takes ideas from Method Raid Tools but shares none of its code.
 - [Raid notes](#raid-notes): shared Markdown notes, filed by raid
 - [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
-- [Auto Mark](#auto-mark): mark mobs with a key press or a click
+- [Auto Mark](#auto-mark): mark mobs with Alt + click
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
 - [Combat logging](#combat-logging): turns on and off by itself
 
@@ -51,7 +51,7 @@ One panel with a row of group buttons and two rows of marks.
 **Who sees it**
 
 - In a group or raid, only the **leader and assistants** see the bar.
-- **Only show in raid** is on by default. **Only show in group** is also available; when both are on, raid wins.
+- **Show in a raid** is on by default. Turn on **Show in a party** too to see the bar in 5-player groups. With both off, the bar always shows, even solo.
 
 **What's on it**
 
@@ -73,7 +73,7 @@ One panel with a row of group buttons and two rows of marks.
 
 ## Buff and Gear Inspection
 
-Both share one window as two tabs, and their settings are on the **Inspection** tab of the options. Leaders and assistants can always open it. The raid leader decides whether raiders can too.
+Both share one window as two tabs, and their settings are on the **Inspection** tab of the options. Anyone can open it at any time. On ready checks it pops up for leaders and assistants, and for everyone when the raid leader ticks **Pop up for all Raiders**.
 
 **Buff Inspection** pops up when a ready check starts (anyone can turn the pop-up off for themselves). Once everyone answers (or time runs out), it fades out and closes after 15 seconds; change the time, or set 0 to keep it open, on the **Inspection** tab. Each player gets a row showing:
 
@@ -97,14 +97,12 @@ Armor kits count as enchants. An Enchants column counts how many are done.
 
 ## Auto Mark
 
-Set your keys on the Auto Mark tab (click a box, press a key) or in the game's Key Bindings under **AddOns > FAA**.
+Hold **Alt** and left-click a mob to mark it. Change the modifier (Alt, Ctrl or Shift), or turn it off, on the **Auto Mark** tab.
 
-- **Mark key:** marks the mob under your mouse (or your target) with the next mark in your order: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star. Untick any you don't use.
-- **Marking mode:** every left click on a mob marks it.
-- **Alt + left click:** marks at any time.
+- **Mark order:** each click gives the next mark in your order: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star. Untick any you don't use. Mobs that already have a mark are skipped (checked out of combat).
 - **Fixed marks:** always give a mob the same mark. Click **Edit fixed marks** to open a window beside the options with a row per target: its name and a dropdown for its mark. **Add target** adds a row and the **x** removes one.
 
-The game allows one mark per key press or click.
+The game allows one mark per click.
 
 ## Raid cooldowns
 

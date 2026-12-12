@@ -5,8 +5,8 @@ local _, ns = ...
 -- One window with a tab for each inspection: Buff Inspection (first, and the
 -- one ready checks open; see BuffCheck.lua) and Gear Inspection, with
 -- enchants (see Inspect.lua). The tabs sit in the title row; the open one is gold and
--- underlined. A tab click goes through that feature's own opener, so its
--- rule on who may see it still applies. Escape closes the window.
+-- underlined. A tab click goes through that feature's own opener. Escape
+-- closes the window.
 -- Fade out: Buff Inspection can fade the window out and close it after a
 -- ready check; showing it again stops the fade.
 -- Events: none

@@ -11,7 +11,7 @@ local db = ns.db
 -- the Discord link),
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
 -- Markdown), Mark Bar (marks bar, pull timer), Inspection (Buff and Gear Inspection),
--- Auto Mark (mouseover marking keys and settings), Cooldowns (the raid cooldown
+-- Auto Mark (modifier-click marking and its settings), Cooldowns (the raid cooldown
 -- tracker and what it tracks) and Logging. It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
@@ -20,8 +20,8 @@ local db = ns.db
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
---   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies, amTarget,
---   amResetCombat, amResetIdle, amModeOff, amRules, cdOn, cdGroupOnly, cdLocked, cdTrack,
+--   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies,
+--   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdTrack,
 --   logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -71,33 +71,6 @@ function ns.OpenOptions(tab)
   opt:Show()
   Select(tab)
 end
-
--- Asks before a key is set for an Auto Mark action: the question (made by
--- the caller, as popups fill in at most two values) and data.bind, which does
--- the binding.
-StaticPopupDialogs.FAA_REBIND = {
-  text = "%s",
-  button1 = YES,
-  button2 = NO,
-  OnAccept = function(_, data) data.bind() end,
-  OnCancel = function(_, data) data.stop() end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
-StaticPopupDialogs.FAA_DELETE_NOTE = {
-  text = 'Delete the note "%s"?',
-  button1 = DELETE,
-  button2 = CANCEL,
-  OnAccept = function(_, id)
-    ns.DeleteNote(id)
-    if ns.RefreshEditor then ns.RefreshEditor() end
-  end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
 
 function ns.BuildOptions()
   -- Named so Escape can close it (UISpecialFrames holds frame names).
@@ -1010,7 +983,11 @@ function ns.BuildOptions()
   showButton:SetScript("OnClick", function() ns.ShowNote(selected) end)
   shareButton:SetScript("OnClick", function() ns.SendNote(selected) end)
   deleteButton:SetScript("OnClick", function()
-    StaticPopup_Show("FAA_DELETE_NOTE", db.notes[selected].title, nil, selected)
+    local id = selected
+    ns.Confirm(('Delete the note "%s"?'):format(db.notes[id].title), DELETE, CANCEL, function()
+      ns.DeleteNote(id)
+      ns.RefreshEditor()
+    end)
   end)
   sendButton:SetScript("OnClick", function()
     local target = strtrim(nameBox:GetText())
@@ -1034,9 +1011,10 @@ function ns.BuildOptions()
   Heading("Marks bar")
   local function BarOff() return not db.barOn end
   Toggle("Enable Mark Bar", "barOn", ns.RefreshMarksBar)
-  Toggle("Only show in group", "barGroupOnly", ns.RefreshMarksBar, BarOff)
-  Toggle("Only show in raid", "barRaidOnly", ns.RefreshMarksBar, BarOff)
-  Note("In a group or raid, only the leader and assistants see the bar.")
+  Toggle("Show in a party", "barGroupOnly", ns.RefreshMarksBar, BarOff)
+  Toggle("Show in a raid", "barRaidOnly", ns.RefreshMarksBar, BarOff)
+  Note("With both off, the bar always shows, even solo. In a group or raid, only the leader and assistants see"
+    .. " the bar.")
   Heading("Layout")
   Toggle("Lock its position", "barLocked", ns.RefreshMarksBar, BarOff)
   Toggle("Vertical layout", "barVertical", ns.RefreshMarksBar, BarOff)
@@ -1098,8 +1076,8 @@ function ns.BuildOptions()
     Begin(left)
     Heading("Inspection window")
     Toggle("Open it on ready checks", "buffWindow", Nothing)
-    Toggle("Open for all Raiders", "buffOpen", Nothing)
-    Note("When you lead a ready check, everyone sees both tabs, not just leaders and assistants.")
+    Toggle("Pop up for all Raiders", "buffOpen", Nothing)
+    Note("When you lead a ready check, it pops up for everyone, not just leaders and assistants.")
     Stepper("Close after (seconds)", "buffClose", 0, 60, 5, Nothing, nil, 190)
     Note("It fades out this long after a ready check ends. 0 keeps it open.")
     -- Buttons opening each tab, side by side.
@@ -1118,100 +1096,19 @@ function ns.BuildOptions()
     Text("Everyone's gear with item levels. Enchantable pieces are outlined green (enchanted), red (not) or"
       .. " orange (an enchant that likely doesn't suit the class).")
     Heading("Who can open it")
-    Note("Leaders and assistants always; everyone else when the raid leader ticks Open for all Raiders."
-      .. " Weapon stones and durability only show for players running FAA.")
+    Note("Anyone, any time, with the buttons here, /faa buffs or the marks bar. Weapon stones and durability"
+      .. " only show for players running FAA.")
   end
 
   ------------------------------------------------------------------------------
-  -- Auto Mark: keys, the mark order, click marking and fixed marks.
+  -- Auto Mark: the click that marks, the mark order and fixed marks.
   ------------------------------------------------------------------------------
   left, right = Columns(pages.marking)
   Begin(left)
-  Heading("Keys")
-  -- One row per key: its name, and a box showing the key bound to command.
-  -- Click the box, then press a key (with Alt, Ctrl or Shift if wanted): it
-  -- becomes the binding at once (saved in the game's own key bindings, so it
-  -- also shows under Key Bindings > AddOns > FAA) once you confirm it; the
-  -- question says if the key is already used for something else. Right-click clears it, Esc cancels. Bindings
-  -- can't change in combat.
-  local listening -- the box waiting for a key
-  local function KeyBox(label, command)
-    local row = CreateFrame("Frame", nil, page)
-    row:SetHeight(24)
-    Place(row, 6, 0, true)
-    local text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    text:SetPoint("LEFT")
-    text:SetPoint("RIGHT", -128, 0)
-    text:SetJustifyH("LEFT")
-    text:SetText(label)
-    local box = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    box:SetSize(120, 22)
-    box:SetPoint("RIGHT")
-    box:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    local function Show()
-      local key = GetBindingKey(command)
-      box:SetText(key and GetBindingText(key) or "|cff808080Not set|r")
-    end
-    local function Stop()
-      listening = nil
-      box:EnableKeyboard(false)
-      Show()
-    end
-    -- Removes every key bound to command.
-    local function Unbind()
-      for _, key in ipairs({ GetBindingKey(command) }) do SetBinding(key) end
-    end
-    box:SetScript("OnShow", Show)
-    box:SetScript("OnClick", function(_, button)
-      if InCombatLockdown() then
-        ns.Print("Key bindings can't be changed in combat.")
-      elseif button == "RightButton" then
-        Unbind()
-        SaveBindings(GetCurrentBindingSet())
-        Stop()
-      else
-        if listening and listening ~= box then listening:GetScript("OnHide")() end
-        listening = box
-        box:SetText("|cffffd100Press a key...|r")
-        box:EnableKeyboard(true)
-      end
-    end)
-    box:SetScript("OnKeyDown", function(_, key)
-      -- Wait past modifier keys alone; Esc cancels.
-      if key:find("SHIFT$") or key:find("CTRL$") or key:find("ALT$") then return end
-      if key == "ESCAPE" or InCombatLockdown() then return Stop() end
-      local combo = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
-        .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
-      local function Bind()
-        if InCombatLockdown() then return Stop() end
-        Unbind()
-        SetBinding(combo, command)
-        SaveBindings(GetCurrentBindingSet())
-        Stop()
-      end
-      box:EnableKeyboard(false)
-      -- The key is only set once you say yes.
-      local old = GetBindingAction(combo)
-      local question = ('Use %s for "%s"?'):format(GetBindingText(combo), label)
-      if old ~= "" and old ~= command then
-        question = question .. "\n\nIt is now used for " .. (GetBindingName(old) or old) .. "."
-      end
-      StaticPopup_Show("FAA_REBIND", question, nil, { bind = Bind, stop = Stop })
-    end)
-    box:SetScript("OnHide", function()
-      if listening == box then Stop() end
-    end)
-  end
-  KeyBox("Mark the mob under the mouse", "CLICK FAAAutoMark:LeftButton")
-  KeyBox("Marking mode on or off", "CLICK FAAAutoMarkMode:LeftButton")
-  KeyBox("Restart the mark order", "CLICK FAAAutoMarkReset:LeftButton")
-  KeyBox("Remove the mark under the mouse", "CLICK FAAAutoMarkClear:LeftButton")
-  Note("Click a box, then press a key. Right-click clears it, Esc cancels.")
-  Bullets({
-    Key("Mark") .. ": each press gives the mob the next mark of the order below.",
-    Key("Marking mode") .. ": every left click on a mob marks it, until you press the key again.",
-  })
-  Note("One press or click sets one mark (the game's rule). In a raid, only the leader and assistants can mark.")
+  Heading("Marking")
+  Choice("Modifier + left click marks", "amModifier", ns.ApplyAutoMark, nil, 190, 100)
+  Note("Hold the modifier and left-click a mob: it gets the next mark of the order below. One click sets one"
+    .. " mark (the game's rule). In a raid, only the leader and assistants can mark.")
   Heading("Mark order")
   -- Raid target number m's icon and name, like "Skull".
   local function MarkText(m)
@@ -1243,11 +1140,8 @@ function ns.BuildOptions()
   Begin(right)
   Heading("Options")
   Toggle("Only mark enemies", "amEnemies", ns.ApplyAutoMark)
-  Toggle("Mark my target when nothing is under the mouse", "amTarget", ns.ApplyAutoMark)
   Toggle("Restart the order when combat ends", "amResetCombat", ns.ApplyAutoMark)
   Toggle("Restart after 15 seconds without marking", "amResetIdle", Nothing)
-  Toggle("Marking mode ends when combat starts", "amModeOff", ns.ApplyAutoMark)
-  Choice("Modifier + left click marks", "amModifier", ns.ApplyAutoMark, nil, 190, 100)
   Note("Mobs that already have a mark are skipped (checked out of combat).")
   -- Fixed marks. In a block so its locals don't add to this long function's (Lua allows 200).
   do
