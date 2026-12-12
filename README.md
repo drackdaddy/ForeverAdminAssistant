@@ -4,8 +4,6 @@ Raid admin tools for **World of Warcraft: Forever**. Free, MIT-licensed and need
 
 Open the options with `/faa` or the minimap icon (right-click the icon for the notes window).
 
-FAA takes ideas from Method Raid Tools but shares none of its code.
-
 ## Features at a glance
 
 - [Invites](#invites): auto-invite by whispered keyword, auto-accept from guild or friends
