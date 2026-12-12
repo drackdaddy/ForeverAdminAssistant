@@ -1,6 +1,6 @@
 # FAA - Forever Admin Assistant
 
-Raid admin tools for **World of Warcraft: Forever**. Free, MIT-licensed and needs no libraries.
+Raid admin tools for **World of Warcraft: Forever**.
 
 Open the options with `/faa` or the minimap icon (right-click the icon for the notes window).
 
