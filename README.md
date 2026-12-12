@@ -14,6 +14,7 @@ FAA takes ideas from Method Raid Tools but shares none of its code.
 - [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with a key press or a click
+- [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
 - [Combat logging](#combat-logging): turns on and off by itself
 
 ## Invites
@@ -105,6 +106,29 @@ Set your keys on the Auto Mark tab (click a box, press a key) or in the game's K
 
 The game allows one mark per key press or click.
 
+## Raid cooldowns
+
+A small window that shows, for each cooldown you track, who in the group has it and when it's ready. It's off by default: turn it on from the **Cooldowns** tab or with `/faa cd`.
+
+- **What it tracks:** Rebirth, Reincarnation and Soulstone are ticked by default. You can also track Innervate, Tranquility, Mana Tide Totem, Divine Intervention, Lay on Hands, Blessing of Protection, Fear Ward, Power Infusion, Evocation, Shield Wall, Last Stand, Challenging Shout and Challenging Roar.
+- **Each spell** shows how many holders are ready (for example `2/3`), then one line per player: **Ready**, the time left, **Dead**, **Offline**, or a missing reagent (**No seed**, **No Ankh**, **No stone**, **No Symbol**). A warlock's line also shows who has their soulstone.
+- **Click a spell** to post who has it ready to raid or party chat.
+- **Right-click** the window to pick spells, lock it, open the options or hide it.
+- **Moving it:** drag it any time, even in combat, unless you lock it.
+
+Where the times come from:
+
+| Player | What FAA knows |
+| --- | --- |
+| Runs FAA 1.0.3 or later | Their own FAA sends their exact cooldowns (talents included), missing reagents and soulstone target. |
+| Doesn't run FAA | A cast the game shows starts the spell's usual cooldown, marked `~` (talents can make it shorter). Who has a spell is worked out from class, level and race; talent spells (Mana Tide, Power Infusion, Last Stand) appear once used. |
+
+Good to know:
+
+- WoW: Forever doesn't let addons read the combat log, so FAA can't see every cast the way older Classic addons do.
+- During boss fights the game holds addon messages, so updates from FAA users arrive when the fight ends. Casts the game shows still count right away.
+- Dead or offline players don't count as ready. Reincarnation still counts while the shaman is dead.
+
 ## Combat logging
 
 Logging turns on in raids (and in dungeons, if you choose) and off when you leave. It also turns on the game's Advanced Combat Logging, which log sites need.
@@ -119,6 +143,7 @@ Logging turns on in raids (and in dungeons, if you choose) and off when you leav
 | `/faa buffs` | Buff Inspection |
 | `/faa ml` | Set the master looter now |
 | `/faa tanks` | Choose main tanks |
+| `/faa cd` | Turn the cooldown tracker on or off |
 | `/faa pull 10` | Pull timer in seconds (0 cancels) |
 
 ## Markdown in notes
@@ -151,6 +176,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 
 - Notes and other addon messages go out in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait.
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
+- The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
 - The marks bar uses secure buttons, so moving, resizing, showing or hiding it waits until combat ends.
 
 ## Bugs, features and questions

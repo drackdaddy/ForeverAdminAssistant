@@ -11,7 +11,8 @@ local db = ns.db
 -- the Discord link),
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
 -- Markdown), Mark Bar (marks bar, pull timer, Buff Inspection, Gear Inspection),
--- Auto Mark (mouseover marking keys and settings) and Logging. It is its own window, opened
+-- Auto Mark (mouseover marking keys and settings), Cooldowns (the raid cooldown
+-- tracker and what it tracks) and Logging. It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
@@ -20,7 +21,8 @@ local db = ns.db
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies, amTarget,
---   amResetCombat, amResetIdle, amModeOff, amRules, logOn, logDungeons
+--   amResetCombat, amResetIdle, amModeOff, amRules, cdOn, cdGroupOnly, cdLocked, cdTrack,
+--   logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -462,6 +464,8 @@ function ns.BuildOptions()
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
     Key("Mark Bar") .. ": marks bar, pull timer, Buff Inspection and Gear Inspection.",
+    Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
+      .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
   })
   Heading("Slash commands")
@@ -471,6 +475,7 @@ function ns.BuildOptions()
   Command("/faa buffs", "Buff Inspection")
   Command("/faa ml", "Set the master looter now")
   Command("/faa tanks", "Choose main tanks")
+  Command("/faa cd", "Turn the cooldown tracker on or off")
   Command("/faa pull 10", "Pull timer (seconds; 0 cancels)")
   Heading("Minimap")
   Check("Show minimap icon", function() return not db.minimapOff end, function(on)
@@ -1369,6 +1374,52 @@ function ns.BuildOptions()
     .. " Felix Helleckes, used under the MIT License. Thank you, Felix!")
 
   ------------------------------------------------------------------------------
+  -- Cooldowns: the tracker's settings and how it works (left); the cooldowns
+  -- to track, one checkbox each with its class color and icon (right). In a
+  -- block so its locals don't add to this long function's.
+  ------------------------------------------------------------------------------
+  do
+    left, right = Columns(pages.cooldowns)
+    Begin(left)
+    Heading("Raid cooldowns")
+    local function CdOff() return not db.cdOn end
+    Toggle("Enable cooldown tracker", "cdOn", ns.RefreshCooldowns)
+    Toggle("Only show in a group", "cdGroupOnly", ns.RefreshCooldowns, CdOff)
+    Toggle("Lock its position", "cdLocked", Nothing, CdOff)
+    Note("The window can be dragged in combat, unless locked. Right-click it for a menu.")
+    Heading("How it works")
+    Bullets({
+      Key("FAA users") .. ": their FAA sends their exact cooldowns (talents included), missing reagents (seed,"
+        .. " Ankh, soulstone, Symbol) and who got their soulstone.",
+      Key("Everyone else") .. ": a cast the game shows starts the base cooldown, marked " .. Key("~") .. "."
+        .. " Talent cooldowns show once used.",
+      Key("Boss fights") .. ": FAA users' updates wait until the fight ends (the game's rule); casts the game"
+        .. " shows count at once.",
+      Key("Dead or offline") .. ": not counted as ready (Reincarnation still is while dead).",
+      Key("Click a spell") .. ": posts who has it ready to raid or party chat.",
+    })
+
+    Begin(right)
+    Heading("Track")
+    for i, e in ipairs(ns.CD_SPELLS) do
+      local row = CreateFrame("Frame", nil, page)
+      row:SetHeight(24)
+      Place(row, i == 1 and 6 or 0, 0, true)
+      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+      cb:SetSize(24, 24)
+      cb:SetPoint("LEFT", -4, 0)
+      cb:SetScript("OnShow", function(self) self:SetChecked(db.cdTrack[e.key]) end)
+      cb:SetScript("OnClick", function(self)
+        db.cdTrack[e.key] = self:GetChecked() or nil
+        ns.RefreshCooldowns()
+      end)
+      local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+      label:SetText(ns.CooldownLabel(e) .. (e.talent and Muted("  talent") or ""))
+    end
+  end
+
+  ------------------------------------------------------------------------------
   -- Logging
   ------------------------------------------------------------------------------
   Begin(pages.logging)
@@ -1495,6 +1546,7 @@ end
 --   /faa buffs      Buff Inspection
 --   /faa ml         set the master looter now
 --   /faa tanks      choose main tanks
+--   /faa cd         turn the raid cooldown tracker on or off
 --   /faa pull [n]   pull timer of n seconds (the Mark Bar setting when left
 --                   out; 0 cancels)
 -- SLASH_FAA1 and SlashCmdList.FAA are globals the game requires.
@@ -1515,9 +1567,13 @@ SlashCmdList.FAA = function(msg)
     ns.AssignMasterLooter()
   elseif cmd == "tanks" then
     ns.OpenMainTanks()
+  elseif cmd == "cd" then
+    db.cdOn = not db.cdOn
+    ns.RefreshCooldowns()
+    ns.Print("Cooldown tracker " .. (db.cdOn and "on." or "off."))
   elseif cmd == "pull" then
     C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
   else
-    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa pull [seconds]")
+    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa pull [seconds]")
   end
 end
