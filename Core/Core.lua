@@ -83,7 +83,7 @@ local defaults = {
 -- The options window's tabs (key, name), in sidebar order.
 ns.TABS = {
   { "general", "General" }, { "invites", "Invites" }, { "loot", "Auto Set" }, { "notes", "Notes" },
-  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "cooldowns", "Cooldowns" }, { "logging", "Logging" },
+  { "tools", "Mark Bar" }, { "inspection", "Inspection" }, { "marking", "Auto Mark" }, { "cooldowns", "Cooldowns" }, { "logging", "Logging" },
 }
 
 ns.LISTS = {

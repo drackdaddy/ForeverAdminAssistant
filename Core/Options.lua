@@ -10,7 +10,7 @@ local db = ns.db
 -- settings). Tabs: General (what FAA does, slash commands, minimap icon,
 -- the Discord link),
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
--- Markdown), Mark Bar (marks bar, pull timer, Buff Inspection, Gear Inspection),
+-- Markdown), Mark Bar (marks bar, pull timer), Inspection (Buff and Gear Inspection),
 -- Auto Mark (mouseover marking keys and settings), Cooldowns (the raid cooldown
 -- tracker and what it tracks) and Logging. It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
@@ -463,7 +463,8 @@ function ns.BuildOptions()
     Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
-    Key("Mark Bar") .. ": marks bar, pull timer, Buff Inspection and Gear Inspection.",
+    Key("Mark Bar") .. ": marks bar and pull timer.",
+    Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
@@ -1077,19 +1078,6 @@ function ns.BuildOptions()
   Stepper("Countdown (seconds)", "pullSec", 3, 60, 1, ns.RefreshMarksBar, nil, 190)
   Toggle("Countdown sounds", "pullSound", Nothing)
   Note("At the start, a tick at 5 and 4, then 3, 2 and 1. Plays even with sound effects off.")
-  Heading("Inspection window")
-  Toggle("Open it on ready checks", "buffWindow", Nothing)
-  Toggle("Open for all Raiders", "buffOpen", Nothing)
-  Note("When you lead a ready check, everyone sees both tabs, not just leaders and assistants.")
-  Stepper("Close after (seconds)", "buffClose", 0, 60, 5, Nothing, nil, 190)
-  Note("It fades out this long after a ready check ends. 0 keeps it open.")
-  -- Buttons opening each tab, side by side.
-  local buffButton = Action("Buff Inspection", ns.OpenBuffCheck, 145)
-  local gearButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-  gearButton:SetSize(145, 22)
-  gearButton:SetPoint("LEFT", buffButton, "RIGHT", 8, 0)
-  gearButton:SetText("Gear Inspection")
-  gearButton:SetScript("OnClick", ns.OpenInspect)
   Heading("Using the bar")
   Bullets({
     Key("Move") .. ": drag the violet tab on its left.",
@@ -1099,6 +1087,40 @@ function ns.BuildOptions()
     Key("Pull") .. ": click starts, right-click cancels.",
     Key("FAA logo") .. ": opens the tab picked on the left.",
   })
+
+  ------------------------------------------------------------------------------
+  -- Inspection: the inspection window's settings and buttons (left); what
+  -- each of its tabs shows (right). In a block so its locals don't add to this
+  -- long function's.
+  ------------------------------------------------------------------------------
+  do
+    left, right = Columns(pages.inspection)
+    Begin(left)
+    Heading("Inspection window")
+    Toggle("Open it on ready checks", "buffWindow", Nothing)
+    Toggle("Open for all Raiders", "buffOpen", Nothing)
+    Note("When you lead a ready check, everyone sees both tabs, not just leaders and assistants.")
+    Stepper("Close after (seconds)", "buffClose", 0, 60, 5, Nothing, nil, 190)
+    Note("It fades out this long after a ready check ends. 0 keeps it open.")
+    -- Buttons opening each tab, side by side.
+    local buffButton = Action("Buff Inspection", ns.OpenBuffCheck, 145)
+    local gearButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    gearButton:SetSize(145, 22)
+    gearButton:SetPoint("LEFT", buffButton, "RIGHT", 8, 0)
+    gearButton:SetText("Gear Inspection")
+    gearButton:SetScript("OnClick", ns.OpenInspect)
+
+    Begin(right)
+    Heading("Buff Inspection")
+    Text("A row per player: ready answer, food, flask, elixirs, weapon stones or oils, the class buffs your"
+      .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing.")
+    Heading("Gear Inspection")
+    Text("Everyone's gear with item levels. Enchantable pieces are outlined green (enchanted), red (not) or"
+      .. " orange (an enchant that likely doesn't suit the class).")
+    Heading("Who can open it")
+    Note("Leaders and assistants always; everyone else when the raid leader ticks Open for all Raiders."
+      .. " Weapon stones and durability only show for players running FAA.")
+  end
 
   ------------------------------------------------------------------------------
   -- Auto Mark: keys, the mark order, click marking and fixed marks.

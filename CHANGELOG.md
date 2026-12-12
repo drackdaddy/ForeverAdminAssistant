@@ -11,6 +11,9 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - Click a spell in the window to post who has it ready to raid or party chat. Right-click for the menu: pick spells, lock, options or hide.
 - The window can be dragged in combat, or locked in place.
 
+### Changed
+- Options: Buff Inspection and Gear Inspection settings moved from the Mark Bar tab to their own Inspection tab, with buttons to open each.
+
 ## 1.0.2 (2026-12-09)
 
 ### Added
