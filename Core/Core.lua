@@ -53,7 +53,7 @@ local defaults = {
   noteAlpha = 0.85, noteLocked = false, noteFontSize = 12, -- noteFontSize: notes text size
   noteWin = { point = "CENTER", x = 320, y = 60, w = 340, h = 320 },
   -- Marks bar
-  barOn = true, barGroupOnly = true, barRaidOnly = true, barLocked = false, barScale = 100,
+  barOn = true, barGroupOnly = false, barRaidOnly = true, barLocked = false, barScale = 100,
   barLogo = "tools", -- the options tab the bar's FAA logo opens
   barVertical = false, -- stacked layout instead of the wide one
   barCompact = false, -- no logo or row labels
@@ -62,8 +62,8 @@ local defaults = {
   -- Auto mark
   amMarks = { true, true, true, true, true, true, true, true }, -- [raid target number] = used
   amModifier = "ALT", -- modifier + left click marks ("OFF": none)
-  amEnemies = true, amTarget = true, -- only enemies; your target when nothing is under the mouse
-  amResetCombat = true, amResetIdle = true, amModeOff = true,
+  amEnemies = true, -- only enemies
+  amResetCombat = true, amResetIdle = true,
   amRules = "", -- fixed marks, one "Mob Name = skull" per line
   barHide = {}, -- group buttons hidden from the bar: [key] = true (see ns.BAR_BUTTONS)
   barPos = { point = "CENTER", x = 0, y = -220 },
@@ -214,6 +214,48 @@ function ns.Window(name, w, h, title)
   f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   f.close:SetPoint("TOPRIGHT", -4, -4)
   return f
+end
+
+-- Asks text in FAA's own dialog with buttons yesText and noText. onYes runs
+-- on the first button; onNo (optional) when the question is dismissed any
+-- other way: the second button, Escape, the close button, or a newer question
+-- taking its place. FAA's questions don't use the game's StaticPopup
+-- dialogs: they are shared with Blizzard's UI, and an addon showing one
+-- taints them, which then blocks protected calls in Blizzard code (the guild
+-- settings window failed with "FAA called GetGuildLinkStatus()").
+local ask, dismissed -- the dialog; what to run when the open question is dismissed
+function ns.Confirm(text, yesText, noText, onYes, onNo)
+  if not ask then
+    ask = ns.Window("FAAConfirm", 340, 100, "FAA")
+    ask:SetFrameStrata("DIALOG")
+    ask.text = ask:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    ask.text:SetPoint("TOPLEFT", 20, -44)
+    ask.text:SetPoint("RIGHT", -20, 0)
+    ask.yes = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.yes:SetSize(110, 22)
+    ask.yes:SetPoint("BOTTOMRIGHT", ask, "BOTTOM", -4, 18)
+    ask.no = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.no:SetSize(110, 22)
+    ask.no:SetPoint("BOTTOMLEFT", ask, "BOTTOM", 4, 18)
+    ask.no:SetScript("OnClick", function() ask:Hide() end)
+    ask:SetScript("OnHide", function()
+      local fn = dismissed
+      dismissed = nil
+      if fn then fn() end
+    end)
+  end
+  ask:Hide() -- dismisses a question still open
+  dismissed = onNo
+  ask.text:SetText(text)
+  ask.yes:SetText(yesText)
+  ask.no:SetText(noText)
+  ask.yes:SetScript("OnClick", function()
+    dismissed = nil
+    ask:Hide()
+    onYes()
+  end)
+  ask:SetHeight(ask.text:GetStringHeight() + 96)
+  ask:Show()
 end
 
 --------------------------------------------------------------------------------

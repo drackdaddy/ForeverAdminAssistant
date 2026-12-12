@@ -42,11 +42,11 @@ local db = ns.db
 -- Weapon counts only hands holding a weapon (a shield or off-hand item can't
 -- take a stone or oil), so dual wielders need both done; one done of two shows
 -- the icon with a red "1/2". No weapon at all: the cell stays blank.
--- Who sees it (and Gear Inspection, which follows the same rule): the group
--- leader and raid assistants always. Everyone else only when the group
--- leader has "Open for all Raiders" on: the leader's FAA says so to the
--- group when a ready check starts (addon message BP, see Core.lua). "Open it
--- on ready checks" turns the pop-up off for yourself.
+-- Anyone can open it (and Gear Inspection) by hand. On a ready check it pops
+-- up for the group leader and raid assistants, and for everyone else too
+-- when the group leader has "Pop up for all Raiders" on: the leader's FAA
+-- says so to the group when a ready check starts (addon message BP, see
+-- Core.lua). "Open it on ready checks" turns the pop-up off for yourself.
 -- Closing: once a ready check ends (everyone answered, or time ran out), the
 -- window fades out and closes after buffClose seconds (0: stays open), if
 -- Buff Inspection is still the tab showing. A new ready check cancels that.
@@ -115,7 +115,6 @@ local durability = {} -- [name key] = percent, as each FAA user reported it
 -- [name key] = { main hand, off hand }: the GetTime() each weapon enhancement
 -- ends (0 for none), as each FAA user reported it.
 local weapons = {}
-local allowed -- the group leader has opened the window to raiders
 local drawSoon
 local checks = 0 -- ready checks started, so a closing timer knows if a newer one began
 
@@ -395,27 +394,16 @@ local function Open()
   Draw()
 end
 
--- Whether you may open the inspection window's tabs: out of a group, as
--- leader or assistant, or when the group leader opened them to raiders.
--- Prints why not when you may not.
-function ns.MayInspect()
-  if not IsInGroup() or ns.IsLead("player") or allowed then return true end
-  ns.Print("The inspection window is only open to leaders and assistants in this group.")
-end
-
--- Opens the window by hand (/faa buffs, the Inspection tab, the marks bar)
--- when you may see it.
+-- Opens the window by hand (/faa buffs, the Inspection tab, the marks bar).
 function ns.OpenBuffCheck()
-  if not ns.MayInspect() then return end
   Open()
   ns.Ask("DR")
 end
 
--- The group leader opened the window to raiders for this ready check.
+-- The group leader pops the window up for raiders on this ready check.
 ns.comm.BP = function(sender, payload)
   local unit = ns.UnitByName(sender)
   if payload ~= "1" or not unit or not UnitIsGroupLeader(unit) then return end
-  allowed = true
   if db.buffWindow and not ns.IsLead("player") then Open() end
 end
 
@@ -684,7 +672,6 @@ function ns.BuildBuffCheck()
   ns.On("UNIT_AURA", DrawSoon)
   ns.On("GROUP_ROSTER_UPDATE", function()
     if not IsInGroup() then
-      allowed = nil
       wipe(durability)
       wipe(weapons)
     end

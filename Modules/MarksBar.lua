@@ -23,10 +23,10 @@ local db = ns.db
 -- mark at once would take several marks per click, so the bar can't offer it.
 -- Secure buttons mean the bar is only moved, resized, shown
 -- or hidden out of combat: changes made in combat wait for it to end. In a
--- group or raid only the leader and assistants see the bar. "Only show in
--- raid" (on by default; wins over "Only show in group" when both are on)
--- lets the game show and hide the bar as you join and leave groups or raids,
--- in combat too. Drag the violet tab on its left (move arrows) to move it;
+-- group or raid only the leader and assistants see the bar. "Show in a
+-- party" (barGroupOnly) and "Show in a raid" (barRaidOnly, on by default)
+-- each add where the bar shows; with both off it always shows, solo too. The
+-- game shows and hides it as you join and leave groups, in combat too. Drag the violet tab on its left (move arrows) to move it;
 -- locking hides the tab.
 -- Countdown sounds (pullSound): the raid warning sound when any countdown
 -- starts, a tick at 5 and 4 seconds left, then the raid warning sound again
@@ -288,10 +288,12 @@ local function SetVisibility()
   local state
   if not db.barOn or (IsInGroup() and not ns.IsLead("player")) then
     state = "hide"
+  elseif db.barRaidOnly and db.barGroupOnly then
+    state = "[group] show; hide"
   elseif db.barRaidOnly then
     state = "[group:raid] show; hide"
   elseif db.barGroupOnly then
-    state = "[group] show; hide"
+    state = "[group:raid] hide; [group] show; hide" -- [group] is true in a raid too
   else
     state = "show"
   end
@@ -461,7 +463,7 @@ function ns.BuildMarksBar()
   local buffsIcon = "|TInterface\\Icons\\Spell_Holy_WordFortitude:12:12:0:0:64:64:5:59:5:59|t"
   local buffs = Action("buffs", buffsIcon .. " Buffs", buffsIcon)
   buffs:SetScript("OnClick", function() ns.OpenBuffCheck() end)
-  Tip(buffs, "Buff Inspection", "Everyone's ready answer and buffs. Leaders and assistants, or everyone when the raid leader allows it.")
+  Tip(buffs, "Buff Inspection", "Everyone's ready answer and buffs.")
   local rolesIcon = "|T" .. EMOJI .. "tank:12|t"
   local roles = Action("roles", rolesIcon .. " Set Roles", rolesIcon)
   roles:SetScript("OnClick", function() InitiateRolePoll() end)

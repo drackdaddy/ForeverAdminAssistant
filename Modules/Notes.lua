@@ -265,19 +265,6 @@ ns.comm.N = function(sender, payload, channel)
   end
 end
 
-StaticPopupDialogs.FAA_NOTE_OFFER = {
-  text = '%s sent you the note "%s". Keep it?',
-  button1 = ACCEPT,
-  button2 = DECLINE,
-  OnAccept = function(_, data)
-    local id = Store(data.payload, data.from)
-    if id then ns.ShowNote(id) end
-  end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
 ns.comm.W = function(sender, payload, channel)
   local noteId, title = payload:match("^(.-)\t.-\t(.-)\t")
   if channel ~= "WHISPER" or not title then return end
@@ -285,7 +272,10 @@ ns.comm.W = function(sender, payload, channel)
   if db.notes[noteId] and IsAuthor(noteId, sender) then
     if Store(payload, sender) then ns.Print(('%s updated the note "%s".'):format(sender, title)) end
   else
-    StaticPopup_Show("FAA_NOTE_OFFER", sender, title, { payload = payload, from = sender })
+    ns.Confirm(('%s sent you the note "%s". Keep it?'):format(sender, title), ACCEPT, DECLINE, function()
+      local id = Store(payload, sender)
+      if id then ns.ShowNote(id) end
+    end)
   end
 end
 

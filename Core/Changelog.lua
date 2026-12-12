@@ -10,6 +10,18 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.4", date = "2026-12-12",
+    changed = {
+      "Mark Bar: \"Show in a party\" and \"Show in a raid\" (were \"Only show in group\" and \"Only show in raid\") now work on their own. With both on, the bar shows in parties and raids; before, raid won. With both off, it always shows, even solo.",
+      "Buff and Gear Inspection: anyone can now open them by hand (Inspection tab buttons, /faa buffs, the marks bar), not just leaders and assistants. The raid leader's \"Open for all Raiders\" is now \"Pop up for all Raiders\" and only decides who gets the pop-up on ready checks.",
+    },
+    removed = {
+      "Auto Mark: the four key bindings (Mark, Marking mode, Restart the order, Remove the mark) and the \"Mark my target\" and \"Marking mode ends when combat starts\" options. Mark mobs with Alt + left click (or the modifier you pick on the Auto Mark tab). A key you bound to one of them does nothing until you bind it to something else.",
+    },
+    fixed = {
+      "Fixed an error blaming FAA (\"FAA called GetGuildLinkStatus()\") when the guild settings window opened. FAA's questions (keep a shared note, delete a note) now use FAA's own small dialog instead of the game's shared popups, which Blizzard's guild window also uses.",
+    },
+  },
   { version = "1.0.3", date = "2026-12-12",
     added = {
       "Raid cooldown tracker (new Cooldowns tab, off by default; /faa cd turns it on or off). A small window shows who has each tracked cooldown and when it's ready: Rebirth, Reincarnation and Soulstone by default, plus Innervate, Tranquility, Mana Tide, Divine Intervention, Lay on Hands, Blessing of Protection, Fear Ward, Power Infusion, Evocation, Shield Wall, Last Stand and Challenging Shout and Roar.",
