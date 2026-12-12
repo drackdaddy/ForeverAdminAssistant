@@ -25,12 +25,14 @@ local db = ns.db
 -- game shows counts at once.
 -- A dead or offline player's cooldowns don't count as ready (Reincarnation
 -- still does while dead). Click a spell's line to post who has it ready to
--- group chat; right-click the window for its menu. Names the game keeps
+-- group chat; right-click the window for its menu. Compact view (cdCompact)
+-- shows one line per spell (ready count, or the soonest timer when none is
+-- ready), with the holders in its tooltip. Names the game keeps
 -- secret in combat are taken from the roster read before the fight.
 -- Events: GROUP_ROSTER_UPDATE, PLAYER_REGEN_ENABLED, SPELLS_CHANGED,
 --   SPELL_UPDATE_COOLDOWN, BAG_UPDATE_DELAYED, UNIT_SPELLCAST_SENT,
 --   UNIT_SPELLCAST_SUCCEEDED
--- SavedVariables: cdOn, cdGroupOnly, cdLocked, cdPos, cdTrack
+-- SavedVariables: cdOn, cdGroupOnly, cdLocked, cdCompact, cdPos, cdTrack
 --------------------------------------------------------------------------------
 -- Tracked spells, in the window's order: key (saved in cdTrack and sent in
 -- CD), label, class, base cooldown in seconds, the level it is learned at,
@@ -73,7 +75,7 @@ for _, e in ipairs(SPELLS) do
   for _, id in ipairs(e.ids) do BY_ID[id] = e end
 end
 
-local W, PAD, HEAD_H, LINE_H, INDENT = 230, 8, 18, 14, 18
+local W, W_COMPACT, PAD, HEAD_H, LINE_H, INDENT = 230, 180, 8, 18, 14, 18
 local mine = {} -- [key] = { ends, nr, target }: your known tracked spells (ends: GetTime(), 0 when ready)
 local reports = {} -- [name key] = { [key] = { ends, nr, target } }, as each FAA user sent them
 local seen = {} -- [name key] = { [key] = GetTime() the cooldown ends }, from casts the game showed
@@ -327,7 +329,7 @@ local function StopMove()
   db.cdPos = { point = point, x = x, y = y }
 end
 
--- The window's right-click menu: what to track, lock, options, hide.
+-- The window's right-click menu: what to track, compact view, lock, options, hide.
 local function Menu(_, root)
   root:CreateTitle("Raid Cooldowns")
   local track = root:CreateButton("Track")
@@ -337,6 +339,10 @@ local function Menu(_, root)
       Redraw()
     end)
   end
+  root:CreateCheckbox("Compact view", function() return db.cdCompact end, function()
+    db.cdCompact = not db.cdCompact
+    Redraw()
+  end)
   root:CreateCheckbox("Lock window", function() return db.cdLocked end, function() db.cdLocked = not db.cdLocked end)
   root:CreateButton("Options...", function() ns.OpenOptions("cooldowns") end)
   root:CreateButton("Hide", function()
@@ -346,8 +352,9 @@ local function Menu(_, root)
 end
 
 -- New line of the window: an optional icon, text on the left and on the
--- right. A spell's line (line.spell set) posts to chat on click; every line
--- opens the menu on right-click and drags the window.
+-- right. A spell's line (line.spell set) posts to chat on click and, in
+-- compact view, lists its holders in the tooltip; every line opens the menu
+-- on right-click and drags the window.
 local function Line()
   local b = CreateFrame("Button", nil, win)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -365,6 +372,13 @@ local function Line()
     if not self.spell then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(self.spell.label, 1, 1, 1)
+    if db.cdCompact then
+      for _, h in ipairs((Holders(self.spell))) do
+        local color = h.p.class and C_ClassColor.GetClassColor(h.p.class)
+        local name = color and color:WrapTextInColorCode(h.p.name) or h.p.name
+        GameTooltip:AddDoubleLine(name, h.status)
+      end
+    end
     GameTooltip:AddLine("Click to post who has it ready to group chat.")
     GameTooltip:AddLine("~ means a guess: that player doesn't run FAA.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
@@ -385,8 +399,9 @@ local function Line()
   return b
 end
 
--- Draws every tracked spell someone in the group has, with a line per holder,
--- and fits the window's height to them.
+-- Draws every tracked spell someone in the group has, with a line per holder
+-- (in compact view, none: the spell's line shows the soonest timer when no
+-- one is ready), and fits the window's size to them.
 local function Draw()
   local y, n = PAD + HEAD_H, 0
   -- Shows the next line at y: spell (for clicks), icon, left and right text.
@@ -414,9 +429,10 @@ local function Draw()
       tracking = true
       local list, ready = Holders(e)
       if list[1] then
-        Put(e, Icon(e), "|cffffd100" .. e.label .. "|r",
-          (ready > 0 and "|cff40ff40" or "|cffff5050") .. ready .. "/" .. #list .. "|r", HEAD_H, INDENT)
-        for _, h in ipairs(list) do
+        local count = (ready > 0 and "|cff40ff40" or "|cffff5050") .. ready .. "/" .. #list .. "|r"
+        if db.cdCompact and ready == 0 and list[1].rank == 1 then count = list[1].status .. " " .. count end
+        Put(e, Icon(e), "|cffffd100" .. e.label .. "|r", count, HEAD_H, INDENT)
+        for _, h in ipairs(db.cdCompact and {} or list) do
           local color = h.p.class and C_ClassColor.GetClassColor(h.p.class)
           local name = color and color:WrapTextInColorCode(h.p.name) or h.p.name
           if h.target then name = name .. " |cff9d9d9d> " .. h.target:match("^%S+") .. "|r" end
@@ -430,7 +446,7 @@ local function Draw()
       .. "|r", "", LINE_H, 0)
   end
   for i = n + 1, #lines do lines[i]:Hide() end
-  win:SetHeight(y + PAD)
+  win:SetSize(db.cdCompact and W_COMPACT or W, y + PAD)
 end
 
 Redraw = function()

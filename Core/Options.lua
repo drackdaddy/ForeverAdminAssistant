@@ -21,7 +21,7 @@ local db = ns.db
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies,
---   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdTrack,
+--   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
 --   logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -1301,6 +1301,7 @@ function ns.BuildOptions()
     local function CdOff() return not db.cdOn end
     Toggle("Enable cooldown tracker", "cdOn", ns.RefreshCooldowns)
     Toggle("Only show in a group", "cdGroupOnly", ns.RefreshCooldowns, CdOff)
+    Toggle("Compact view (one line per spell)", "cdCompact", ns.RefreshCooldowns, CdOff)
     Toggle("Lock its position", "cdLocked", Nothing, CdOff)
     Note("The window can be dragged in combat, unless locked. Right-click it for a menu.")
     Heading("How it works")
@@ -1313,6 +1314,8 @@ function ns.BuildOptions()
         .. " shows count at once.",
       Key("Dead or offline") .. ": not counted as ready (Reincarnation still is while dead).",
       Key("Click a spell") .. ": posts who has it ready to raid or party chat.",
+      Key("Compact view") .. ": shows how many are ready, or the soonest timer when none is. Hover a spell"
+        .. " to see who has it.",
     })
 
     Begin(right)

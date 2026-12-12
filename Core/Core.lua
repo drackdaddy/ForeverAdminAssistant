@@ -72,7 +72,7 @@ local defaults = {
   buffWindow = true, buffOpen = false, buffCompact = false, -- buffCompact: compact view
   buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
   -- Raid cooldowns: tracker window, its spot, and the spells tracked ([key] = true, see Cooldowns.lua)
-  cdOn = false, cdGroupOnly = true, cdLocked = false,
+  cdOn = false, cdGroupOnly = true, cdLocked = false, cdCompact = false, -- cdCompact: one line per spell
   cdPos = { point = "CENTER", x = -360, y = 80 },
   cdTrack = { rebirth = true, reincarnation = true, soulstone = true },
   -- Combat logging

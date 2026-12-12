@@ -10,6 +10,11 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.5", date = "2026-12-12",
+    added = {
+      "Raid cooldowns: a compact view (Cooldowns tab, or right-click the window). Each spell takes one line showing how many players have it ready, or the soonest timer when no one does. Hover a spell to see who has it and when it's ready.",
+    },
+  },
   { version = "1.0.4", date = "2026-12-12",
     changed = {
       "Mark Bar: \"Show in a party\" and \"Show in a raid\" (were \"Only show in group\" and \"Only show in raid\") now work on their own. With both on, the bar shows in parties and raids; before, raid won. With both off, it always shows, even solo.",

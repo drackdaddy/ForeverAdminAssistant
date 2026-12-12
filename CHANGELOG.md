@@ -2,6 +2,11 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 1.0.5 (2026-12-12)
+
+### Added
+- Raid cooldowns: a compact view (Cooldowns tab, or right-click the window). Each spell takes one line showing how many players have it ready, or the soonest timer when no one does. Hover a spell to see who has it and when it's ready.
+
 ## 1.0.4 (2026-12-12)
 
 ### Changed
