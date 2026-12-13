@@ -15,6 +15,9 @@ local db = ns.db
 --     and when someone asks (CR, see ns.Ask in Core.lua). Every FAA user sends
 --     them, tracker on or not, so the leader sees them. CD also carries the
 --     sender's FAA version.
+--     To stay light in fights, FAA reads and sends these out of combat only
+--     (your own casts still count at once), and doesn't watch cooldowns or
+--     bags at all when you know none of the tracked spells.
 --   Everyone else: a cast the game shows (UNIT_SPELLCAST_SUCCEEDED; skipped
 --     when the game keeps it secret) starts the spell's base cooldown, marked
 --     "~" because talents can shorten it. Who has a spell is guessed from
@@ -25,12 +28,17 @@ local db = ns.db
 -- game shows counts at once.
 -- A dead or offline player's cooldowns don't count as ready (Reincarnation
 -- still does while dead). Click a spell's line to post who has it ready to
--- group chat; right-click the window for its menu. Names the game keeps
+-- group chat; right-click the window for its menu. While it shows, it
+-- redraws every second while a timer counts down, else every 5 seconds
+-- (for deaths and logouts), and whenever something changes.
+-- Compact view (cdCompact) shows one line per spell (ready count, or the soonest timer when none is
+-- ready), with the holders in its tooltip. Names the game keeps
 -- secret in combat are taken from the roster read before the fight.
--- Events: GROUP_ROSTER_UPDATE, PLAYER_REGEN_ENABLED, SPELLS_CHANGED,
---   SPELL_UPDATE_COOLDOWN, BAG_UPDATE_DELAYED, UNIT_SPELLCAST_SENT,
---   UNIT_SPELLCAST_SUCCEEDED
--- SavedVariables: cdOn, cdGroupOnly, cdLocked, cdPos, cdTrack
+-- Events: GROUP_ROSTER_UPDATE, PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED,
+--   SPELLS_CHANGED, UNIT_SPELLCAST_SENT, UNIT_SPELLCAST_SUCCEEDED, and
+--   SPELL_UPDATE_COOLDOWN and BAG_UPDATE_DELAYED (out of combat, and only
+--   when you know a tracked spell)
+-- SavedVariables: cdOn, cdGroupOnly, cdLocked, cdCompact, cdPos, cdTrack
 --------------------------------------------------------------------------------
 -- Tracked spells, in the window's order: key (saved in cdTrack and sent in
 -- CD), label, class, base cooldown in seconds, the level it is learned at,
@@ -73,12 +81,14 @@ for _, e in ipairs(SPELLS) do
   for _, id in ipairs(e.ids) do BY_ID[id] = e end
 end
 
-local W, PAD, HEAD_H, LINE_H, INDENT = 230, 8, 18, 14, 18
+local W, W_COMPACT, PAD, HEAD_H, LINE_H, INDENT = 230, 180, 8, 18, 14, 18
 local mine = {} -- [key] = { ends, nr, target }: your known tracked spells (ends: GetTime(), 0 when ready)
+local known = {} -- { e, id }: the tracked spells you know (id: the rank or Create Soulstone you know)
 local reports = {} -- [name key] = { [key] = { ends, nr, target } }, as each FAA user sent them
 local seen = {} -- [name key] = { [key] = GetTime() the cooldown ends }, from casts the game showed
 local roster, byUnit, byKey = {}, {}, {} -- group members as last read: { unit, name, key, class, level, race }
-local win, lines, ticker, lastSig, pendingTarget, wasInGroup, scanSoon, myKey = nil, {}, nil, nil, nil, nil, nil, nil
+local win, lines, lastSig, pendingTarget, wasInGroup, scanSoon, myKey = nil, {}, nil, nil, nil, nil, nil
+local ticker, tickRate -- the window's redraw ticker and its seconds between redraws
 
 -- Reads the group into roster. Keeps the last one when the game keeps a name
 -- or level secret (in combat), so the window doesn't empty mid-fight.
@@ -136,9 +146,14 @@ end
 -- Sends your tracked spells to the group (CD): "version;key:seconds
 -- left:no reagent (1/0):soulstone target;...". Only when they changed since the
 -- last send, unless force (an answer to CR). Players with none send nothing.
+-- Never in combat: an answer to CR waits for the scan when combat ends.
 local function Share(force)
   local channel = ns.GroupChannel()
   if not channel then return end
+  if InCombatLockdown() then
+    if force then lastSig = nil end
+    return
+  end
   local now, parts, sig = GetTime(), {}, {}
   for _, e in ipairs(SPELLS) do
     local m = mine[e.key]
@@ -157,29 +172,45 @@ end
 
 local Redraw
 
--- Reads your tracked spells into mine, then shares and redraws them.
-local function Scan()
+-- Watches your cooldowns and bags (inCombat: whether combat is starting)
+-- only out of combat, and only when you know a tracked spell.
+local function Watch(inCombat)
+  local on = known[1] ~= nil and not inCombat
+  ns.Listen("SPELL_UPDATE_COOLDOWN", on)
+  ns.Listen("BAG_UPDATE_DELAYED", on)
+end
+
+-- Reads which tracked spells you know into known.
+local function ReadKnown()
+  wipe(known)
   for _, e in ipairs(SPELLS) do
     local id
     for _, i in ipairs(e.learn or e.ids) do
       if IsPlayerSpell(i) then id = i end
     end
-    if id then
-      local m = mine[e.key] or { ends = 0 }
-      m.ends = CooldownEnds(e, id) or m.ends
-      m.nr = not HasReagent(e)
-      mine[e.key] = m
-    else
-      mine[e.key] = nil
-    end
+    if id then known[#known + 1] = { e = e, id = id } end
+  end
+  Watch(InCombatLockdown())
+end
+
+-- Reads your known tracked spells into mine, then shares and redraws them.
+local function Scan()
+  local old = mine
+  mine = {}
+  for _, k in ipairs(known) do
+    local m = old[k.e.key] or { ends = 0 }
+    m.ends = CooldownEnds(k.e, k.id) or m.ends
+    m.nr = not HasReagent(k.e)
+    mine[k.e.key] = m
   end
   Share()
   Redraw()
 end
 
--- Scans once, a second from now, however many events ask for it.
+-- Scans once, a second from now, however many events ask for it. Not in
+-- combat: PLAYER_REGEN_ENABLED scans when it ends.
 local function ScanSoon()
-  if scanSoon then return end
+  if scanSoon or InCombatLockdown() then return end
   scanSoon = true
   C_Timer.After(1, function()
     scanSoon = nil
@@ -327,7 +358,7 @@ local function StopMove()
   db.cdPos = { point = point, x = x, y = y }
 end
 
--- The window's right-click menu: what to track, lock, options, hide.
+-- The window's right-click menu: what to track, compact view, lock, options, hide.
 local function Menu(_, root)
   root:CreateTitle("Raid Cooldowns")
   local track = root:CreateButton("Track")
@@ -337,6 +368,10 @@ local function Menu(_, root)
       Redraw()
     end)
   end
+  root:CreateCheckbox("Compact view", function() return db.cdCompact end, function()
+    db.cdCompact = not db.cdCompact
+    Redraw()
+  end)
   root:CreateCheckbox("Lock window", function() return db.cdLocked end, function() db.cdLocked = not db.cdLocked end)
   root:CreateButton("Options...", function() ns.OpenOptions("cooldowns") end)
   root:CreateButton("Hide", function()
@@ -346,8 +381,9 @@ local function Menu(_, root)
 end
 
 -- New line of the window: an optional icon, text on the left and on the
--- right. A spell's line (line.spell set) posts to chat on click; every line
--- opens the menu on right-click and drags the window.
+-- right. A spell's line (line.spell set) posts to chat on click and, in
+-- compact view, lists its holders in the tooltip; every line opens the menu
+-- on right-click and drags the window.
 local function Line()
   local b = CreateFrame("Button", nil, win)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -365,6 +401,13 @@ local function Line()
     if not self.spell then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(self.spell.label, 1, 1, 1)
+    if db.cdCompact then
+      for _, h in ipairs((Holders(self.spell))) do
+        local color = h.p.class and C_ClassColor.GetClassColor(h.p.class)
+        local name = color and color:WrapTextInColorCode(h.p.name) or h.p.name
+        GameTooltip:AddDoubleLine(name, h.status)
+      end
+    end
     GameTooltip:AddLine("Click to post who has it ready to group chat.")
     GameTooltip:AddLine("~ means a guess: that player doesn't run FAA.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
@@ -385,10 +428,12 @@ local function Line()
   return b
 end
 
--- Draws every tracked spell someone in the group has, with a line per holder,
--- and fits the window's height to them.
+-- Draws every tracked spell someone in the group has, with a line per holder
+-- (in compact view, none: the spell's line shows the soonest timer when no
+-- one is ready), and fits the window's size to them. Then sets how often it
+-- redraws: every second while a timer counts down, else every 5 seconds.
 local function Draw()
-  local y, n = PAD + HEAD_H, 0
+  local y, n, counting = PAD + HEAD_H, 0, false
   -- Shows the next line at y: spell (for clicks), icon, left and right text.
   local function Put(spell, icon, left, right, h, indent)
     n = n + 1
@@ -413,10 +458,14 @@ local function Draw()
     if db.cdTrack[e.key] then
       tracking = true
       local list, ready = Holders(e)
+      for _, h in ipairs(list) do
+        if h.left > 0 then counting = true end
+      end
       if list[1] then
-        Put(e, Icon(e), "|cffffd100" .. e.label .. "|r",
-          (ready > 0 and "|cff40ff40" or "|cffff5050") .. ready .. "/" .. #list .. "|r", HEAD_H, INDENT)
-        for _, h in ipairs(list) do
+        local count = (ready > 0 and "|cff40ff40" or "|cffff5050") .. ready .. "/" .. #list .. "|r"
+        if db.cdCompact and ready == 0 and list[1].rank == 1 then count = list[1].status .. " " .. count end
+        Put(e, Icon(e), "|cffffd100" .. e.label .. "|r", count, HEAD_H, INDENT)
+        for _, h in ipairs(db.cdCompact and {} or list) do
           local color = h.p.class and C_ClassColor.GetClassColor(h.p.class)
           local name = color and color:WrapTextInColorCode(h.p.name) or h.p.name
           if h.target then name = name .. " |cff9d9d9d> " .. h.target:match("^%S+") .. "|r" end
@@ -430,7 +479,12 @@ local function Draw()
       .. "|r", "", LINE_H, 0)
   end
   for i = n + 1, #lines do lines[i]:Hide() end
-  win:SetHeight(y + PAD)
+  win:SetSize(db.cdCompact and W_COMPACT or W, y + PAD)
+  local rate = counting and 1 or 5
+  if rate ~= tickRate then
+    if ticker then ticker:Cancel() end
+    ticker, tickRate = C_Timer.NewTicker(rate, Draw), rate
+  end
 end
 
 Redraw = function()
@@ -467,9 +521,11 @@ function ns.BuildCooldowns()
   win:SetScript("OnMouseUp", function(self, button)
     if button == "RightButton" then MenuUtil.CreateContextMenu(self, Menu) end
   end)
-  -- Countdowns tick once a second while it shows.
-  win:SetScript("OnShow", function() ticker = C_Timer.NewTicker(1, Draw) end)
-  win:SetScript("OnHide", function() ticker:Cancel() end)
+  -- Draw starts the redraw ticker; it stops while the window is hidden.
+  win:SetScript("OnHide", function()
+    if ticker then ticker:Cancel() end
+    ticker, tickRate = nil, nil
+  end)
   local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   title:SetPoint("TOPLEFT", PAD, -PAD - 2)
   title:SetText("Raid Cooldowns")
@@ -487,13 +543,18 @@ function ns.BuildCooldowns()
     wasInGroup = inGroup
     ns.RefreshCooldowns()
   end)
+  ns.On("PLAYER_REGEN_DISABLED", function() Watch(true) end)
   ns.On("PLAYER_REGEN_ENABLED", function()
     ReadRoster()
+    Watch(false)
     ScanSoon()
   end)
-  ns.On("SPELLS_CHANGED", ScanSoon)
-  ns.On("SPELL_UPDATE_COOLDOWN", ScanSoon)
-  ns.On("BAG_UPDATE_DELAYED", ScanSoon)
+  ns.On("SPELLS_CHANGED", function()
+    ReadKnown()
+    ScanSoon()
+  end)
+  ns.On("SPELL_UPDATE_COOLDOWN", ScanSoon, true)
+  ns.On("BAG_UPDATE_DELAYED", ScanSoon, true)
   -- Who your soulstone goes on: the game names the target when the cast starts.
   ns.On("UNIT_SPELLCAST_SENT", function(unit, target, _, spellID)
     if unit ~= "player" or issecretvalue(target) or issecretvalue(spellID) then return end
@@ -512,6 +573,7 @@ function ns.BuildCooldowns()
         m.ends = math.max(m.ends, GetTime() + e.cd)
         if e.items then m.target = pendingTarget end
       end
+      Redraw()
       ScanSoon()
       return
     end
@@ -522,6 +584,7 @@ function ns.BuildCooldowns()
     Redraw()
   end)
   ReadRoster()
+  ReadKnown()
   ScanSoon()
   ns.RefreshCooldowns()
 end

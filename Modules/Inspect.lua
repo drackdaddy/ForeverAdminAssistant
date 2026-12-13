@@ -36,7 +36,7 @@ local _, ns = ...
 -- none was seen (no FAA, or it hasn't sent anything yet).
 -- Anyone can open it.
 -- Events: INSPECT_READY, PLAYER_REGEN_ENABLED, GROUP_ROSTER_UPDATE,
---   GET_ITEM_INFO_RECEIVED
+--   GET_ITEM_INFO_RECEIVED (only while the tab shows)
 -- SavedVariables: none
 --------------------------------------------------------------------------------
 -- Gear slots in the order shown: head, neck, shoulders, back, chest, wrist,
@@ -304,7 +304,9 @@ end
 function ns.BuildInspect()
   page = ns.InspectionPage("gear", "Gear Inspection", ROW_W + 54, 560, ns.OpenInspect)
   -- Hidden by closing the window or picking another tab: stop inspecting.
+  page:SetScript("OnShow", function() ns.Listen("GET_ITEM_INFO_RECEIVED", true) end)
   page:SetScript("OnHide", function()
+    ns.Listen("GET_ITEM_INFO_RECEIVED", false)
     if timeout then timeout:Cancel() end
     current = nil
   end)
@@ -419,7 +421,7 @@ function ns.BuildInspect()
     end)
   end
   ns.On("GROUP_ROSTER_UPDATE", DrawSoon)
-  ns.On("GET_ITEM_INFO_RECEIVED", DrawSoon)
+  ns.On("GET_ITEM_INFO_RECEIVED", DrawSoon, true)
 
   -- A group member's shared gear (see MyGear).
   ns.comm.GE = function(sender, payload)

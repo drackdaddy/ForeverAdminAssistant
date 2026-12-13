@@ -72,7 +72,7 @@ local defaults = {
   buffWindow = true, buffOpen = false, buffCompact = false, -- buffCompact: compact view
   buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
   -- Raid cooldowns: tracker window, its spot, and the spells tracked ([key] = true, see Cooldowns.lua)
-  cdOn = false, cdGroupOnly = true, cdLocked = false,
+  cdOn = false, cdGroupOnly = true, cdLocked = false, cdCompact = false, -- cdCompact: one line per spell
   cdPos = { point = "CENTER", x = -360, y = 80 },
   cdTrack = { rebirth = true, reincarnation = true, soulstone = true },
   -- Combat logging
@@ -275,7 +275,10 @@ end
 -- Versions: messages that carry the sender's FAA version (DU, GE, CD) record it
 -- with ns.SawVersion; ns.versions[name key] holds the version, or "old" for
 -- FAA older than 1.0.2 (which doesn't send it).
--- Events: CHAT_MSG_ADDON
+-- While the game locks chat messaging (boss encounters) the queue doesn't
+-- poll: it stops, and starts again a second after ENCOUNTER_END or
+-- PLAYER_REGEN_ENABLED, or on the next send.
+-- Events: CHAT_MSG_ADDON, ENCOUNTER_END, PLAYER_REGEN_ENABLED
 --------------------------------------------------------------------------------
 local PREFIX, PART = "FAA", 230 -- PART: data bytes per part, leaving room for the header
 C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
@@ -286,17 +289,24 @@ local queue, ticker, sendId = {}, nil, 0
 -- ChannelThrottle (8) and the encounter lockdown (11). Anything else is dropped.
 local RETRY = { [3] = true, [8] = true, [11] = true }
 
--- Sends the first queued part; stops the ticker when the queue is empty.
+-- Sends the first queued part; stops the ticker when the queue is empty or
+-- chat is locked (Resume starts it again).
 local function Pump()
+  local locked = C_ChatInfo.InChatMessagingLockdown()
   local m = queue[1]
-  if m and not C_ChatInfo.InChatMessagingLockdown() then
+  if m and not locked then
     local result = C_ChatInfo.SendAddonMessage(PREFIX, m[1], m[2], m[3])
     if not RETRY[result] then table.remove(queue, 1) end
   end
-  if not queue[1] then
+  if locked or not queue[1] then
     ticker:Cancel()
     ticker = nil
   end
+end
+
+-- Starts sending the queue, if anything waits and it isn't already going.
+local function Resume()
+  if queue[1] and not ticker then ticker = C_Timer.NewTicker(0.25, Pump) end
 end
 
 -- Sends kind and payload (strings) on channel ("RAID", "PARTY" or "WHISPER"
@@ -315,7 +325,7 @@ function ns.Send(kind, payload, channel, target)
   for n, data in ipairs(parts) do
     queue[#queue + 1] = { sendId .. "\t" .. n .. "\t" .. #parts .. "\t" .. data, channel, target }
   end
-  ticker = ticker or C_Timer.NewTicker(0.25, Pump)
+  Resume()
 end
 
 ns.ASK_GAP = 10
@@ -377,20 +387,34 @@ end
 --------------------------------------------------------------------------------
 -- Event dispatch
 -- One event frame for the addon. Each feature file adds its handlers with
--- ns.On when it loads; they are registered on PLAYER_LOGIN.
+-- ns.On when it loads; they are registered on PLAYER_LOGIN, except busy
+-- events a feature only needs now and then, which it turns on and off with
+-- ns.Listen so the game doesn't call FAA for them the rest of the time.
 -- Events: ADDON_LOADED (settings), PLAYER_LOGIN (build frames, register events)
 --------------------------------------------------------------------------------
-local handlers = {}
+local handlers, manual = {}, {} -- manual: [event] = true for events turned on with ns.Listen
 
--- Adds fn as a handler for event.
-function ns.On(event, fn)
+-- Adds fn as a handler for event. With manual, the event isn't registered on
+-- login: the feature turns it on and off with ns.Listen.
+function ns.On(event, fn, isManual)
   handlers[event] = handlers[event] or {}
   table.insert(handlers[event], fn)
+  if isManual then manual[event] = true end
 end
 
+-- A second after a fight, chat may be unlocked: send what waited.
+local function ResumeSoon() C_Timer.After(1, Resume) end
 ns.On("CHAT_MSG_ADDON", OnAddonMessage)
+ns.On("ENCOUNTER_END", ResumeSoon)
+ns.On("PLAYER_REGEN_ENABLED", ResumeSoon)
 
 local ev = CreateFrame("Frame")
+
+-- Turns delivery of a manual event (see ns.On) on or off.
+function ns.Listen(event, on)
+  if on then ev:RegisterEvent(event) else ev:UnregisterEvent(event) end
+end
+
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(self, event, ...)
@@ -411,7 +435,9 @@ ev:SetScript("OnEvent", function(self, event, ...)
     ns.BuildCooldowns()
     ns.BuildOptions()
     ns.BuildMinimap()
-    for name in pairs(handlers) do self:RegisterEvent(name) end
+    for name in pairs(handlers) do
+      if not manual[name] then self:RegisterEvent(name) end
+    end
   elseif handlers[event] then
     for _, fn in ipairs(handlers[event]) do fn(...) end
   end
