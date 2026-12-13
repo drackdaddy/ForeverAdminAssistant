@@ -1310,8 +1310,8 @@ function ns.BuildOptions()
         .. " Ankh, soulstone, Symbol) and who got their soulstone.",
       Key("Everyone else") .. ": a cast the game shows starts the base cooldown, marked " .. Key("~") .. "."
         .. " Talent cooldowns show once used.",
-      Key("Boss fights") .. ": FAA users' updates wait until the fight ends (the game's rule); casts the game"
-        .. " shows count at once.",
+      Key("In combat") .. ": FAA users' updates wait until combat ends, to keep FAA light in fights; casts the"
+        .. " game shows count at once.",
       Key("Dead or offline") .. ": not counted as ready (Reincarnation still is while dead).",
       Key("Click a spell") .. ": posts who has it ready to raid or party chat.",
       Key("Compact view") .. ": shows how many are ready, or the soonest timer when none is. Hover a spell"

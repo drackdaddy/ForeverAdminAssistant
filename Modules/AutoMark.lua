@@ -87,6 +87,18 @@ function ns.FixedMarks()
   return list
 end
 
+local ruleText, ruleByName -- amRules as last parsed, and its marks by lower-case mob name
+
+-- The fixed mark for mob name (any letter case), or nil. Parses amRules
+-- again only when it changed, as this runs on every mouseover.
+local function RuleFor(name)
+  if ruleText ~= db.amRules then
+    ruleText, ruleByName = db.amRules, {}
+    for _, f in ipairs(ns.FixedMarks()) do ruleByName[f[1]:lower()] = f[2] end
+  end
+  return ruleByName[name:lower()]
+end
+
 -- Tells the mark button about the mob under the mouse (out of combat): its
 -- fixed mark, and whether it already carries a mark. Names and marks are
 -- secret in combat, so nothing is looked up then.
@@ -95,11 +107,7 @@ local function LookUp()
   local rule, marked
   if UnitExists("mouseover") and not UnitIsPlayer("mouseover") then
     local name = UnitName("mouseover")
-    if name and not issecretvalue(name) then
-      for _, f in ipairs(ns.FixedMarks()) do
-        if f[1]:lower() == name:lower() then rule = f[2] end
-      end
-    end
+    if name and not issecretvalue(name) then rule = RuleFor(name) end
     local i = GetRaidTargetIndex("mouseover")
     marked = i ~= nil and not issecretvalue(i) or nil
   end

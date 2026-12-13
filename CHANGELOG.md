@@ -7,6 +7,9 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 ### Added
 - Raid cooldowns: a compact view (Cooldowns tab, or right-click the window). Each spell takes one line showing how many players have it ready, or the soonest timer when no one does. Hover a spell to see who has it and when it's ready.
 
+### Changed
+- Performance: FAA does less work in raids and combat. Buff and Gear Inspection only watch for buff and item updates while their tab is open. The cooldown tracker no longer reads or sends your cooldowns during combat (your own casts still count at once, and exact times reach the group when combat ends), and skips this entirely if you have none of the tracked spells. Its window redraws every second only while a timer is counting down. Addon messages wait quietly through boss fights, and Auto Mark re-reads your fixed marks only when you change them.
+
 ## 1.0.4 (2026-12-12)
 
 ### Changed

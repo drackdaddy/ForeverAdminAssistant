@@ -50,8 +50,9 @@ local db = ns.db
 -- Closing: once a ready check ends (everyone answered, or time ran out), the
 -- window fades out and closes after buffClose seconds (0: stays open), if
 -- Buff Inspection is still the tab showing. A new ready check cancels that.
--- Events: READY_CHECK, READY_CHECK_CONFIRM, READY_CHECK_FINISHED, UNIT_AURA,
---   GROUP_ROSTER_UPDATE
+-- Events: READY_CHECK, READY_CHECK_CONFIRM, READY_CHECK_FINISHED,
+--   GROUP_ROSTER_UPDATE, UNIT_AURA (only while the tab shows: it fires
+--   constantly in raids)
 -- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose
 --------------------------------------------------------------------------------
 -- Flask buffs: any name with "Flask" in it, and these (named after their
@@ -669,7 +670,9 @@ function ns.BuildBuffCheck()
       if check == checks and page:IsVisible() then ns.FadeInspection() end
     end)
   end)
-  ns.On("UNIT_AURA", DrawSoon)
+  ns.On("UNIT_AURA", DrawSoon, true)
+  page:HookScript("OnShow", function() ns.Listen("UNIT_AURA", true) end)
+  page:HookScript("OnHide", function() ns.Listen("UNIT_AURA", false) end)
   ns.On("GROUP_ROSTER_UPDATE", function()
     if not IsInGroup() then
       wipe(durability)
