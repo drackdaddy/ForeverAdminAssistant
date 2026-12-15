@@ -9,9 +9,9 @@ local db = ns.db
 --   TARGET row: the eight raid target icons on square tiles (left-click marks
 --     your target, right-click removes its mark) and a x tile that removes
 --     your target's mark, or every target mark when you have no target.
---   GROUND row: the eight world markers, each drawn as its symbol standing on
---     a glowing ring in the marker's color, so they never look like target
---     marks (left-click, then click the ground to place one; right-click
+--   GROUND row: the eight world markers, each beside the target icon with the
+--     same symbol and drawn standing on a glowing ring in the marker's color,
+--     so they never look like target marks (left-click, then click the ground to place one; right-click
 --     removes it), and a x tile that removes them all.
 --   Group buttons: Ready (ready check), Buffs (Buff Inspection, see
 --     BuffCheck.lua), Set Roles (asks everyone to choose their role) and Pull
@@ -63,6 +63,8 @@ local WORLD = {
   { "cross", 0.82, 0.12, 0.09 }, { "star", 0.95, 0.82, 0.11 }, { "circle", 0.95, 0.47, 0.1 },
   { "moon", 0.62, 0.7, 0.78 }, { "skull", 0.96, 0.96, 0.92 },
 }
+-- The world marker beside each TARGETS icon (same symbol), in bar order.
+local WORLD_ORDER = { 5, 6, 3, 2, 7, 1, 4, 8 }
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local LINE = { 0.35, 0.29, 0.16 } -- panel edge and dividers
 local bar, grip, pull, pullEntry, rule, logo, logoLine, buttonsLine
@@ -425,7 +427,8 @@ function ns.BuildMarksBar()
 
   -- GROUND row: each marker's symbol standing on a glowing ring of its color.
   Label("GROUND", 2)
-  for i, m in ipairs(WORLD) do
+  for i, w in ipairs(WORLD_ORDER) do
+    local m = WORLD[w]
     local b = Tile("SecureActionButtonTemplate", i, 2)
     local glow = Oval(b, 28, 13, 1, m[2], m[3], m[4], 0.3)
     glow:SetPoint("BOTTOM", 0, 0)
@@ -439,7 +442,7 @@ function ns.BuildMarksBar()
     t:SetTexture(EMOJI .. m[1])
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type", "worldmarker")
-    b:SetAttribute("marker", tostring(i))
+    b:SetAttribute("marker", tostring(w))
     b:SetAttribute("action1", "set")
     b:SetAttribute("action2", "clear")
     Tip(b, "World marker", "Left-click, then click the ground to place it. Right-click removes it.")

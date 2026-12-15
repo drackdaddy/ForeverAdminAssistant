@@ -11,6 +11,9 @@ local _, ns = ...
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
   { version = "1.0.6", date = "2026-12-14",
+    changed = {
+      "Mark Bar: the GROUND row now follows the TARGET row's order, so each world marker sits beside the target icon with the same symbol (skull next to skull, and so on).",
+    },
     fixed = {
       "Mark Bar: the x at the end of the TARGET row now removes every target mark when you have nothing targeted. With a target, it still removes just that target's mark.",
     },

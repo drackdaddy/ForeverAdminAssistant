@@ -4,6 +4,9 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ## 1.0.6 (2026-12-14)
 
+### Changed
+- Mark Bar: the GROUND row now follows the TARGET row's order, so each world marker sits beside the target icon with the same symbol (skull next to skull, and so on).
+
 ### Fixed
 - Mark Bar: the **x** at the end of the TARGET row now removes every target mark when you have nothing targeted. With a target, it still removes just that target's mark.
 
