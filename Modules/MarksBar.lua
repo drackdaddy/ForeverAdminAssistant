@@ -420,8 +420,16 @@ function ns.BuildMarksBar()
   local clear = ClearTile("SecureActionButtonTemplate", 1)
   TargetMark(clear)
   -- Runs securely before each click: no addon code reads your target here.
+  -- With no target the unit must be "none": the game skips a secure button's
+  -- action when its unit doesn't exist.
   SecureHandlerWrapScript(clear, "OnClick", bar, [[
-    self:SetAttribute("action", SecureCmdOptionParse("[@target,exists] clear; clear-all"))
+    if SecureCmdOptionParse("[@target,exists] 1") then
+      self:SetAttribute("unit", "target")
+      self:SetAttribute("action", "clear")
+    else
+      self:SetAttribute("unit", "none")
+      self:SetAttribute("action", "clear-all")
+    end
   ]])
   Tip(clear, "Clear marks", "Removes your target's mark. With no target, removes every target mark.")
 
