@@ -8,7 +8,7 @@ local db = ns.db
 -- the top and two labelled rows under them.
 --   TARGET row: the eight raid target icons on square tiles (left-click marks
 --     your target, right-click removes its mark) and a x tile that removes
---     your target's mark, or every target mark when you have no target.
+--     every target mark.
 --   GROUND row: the eight world markers, each beside the target icon with the
 --     same symbol and drawn standing on a glowing ring in the marker's color,
 --     so they never look like target marks (left-click, then click the ground to place one; right-click
@@ -19,9 +19,8 @@ local db = ns.db
 -- Marking is protected in this client: only a secure button can do it, one
 -- mark per click. Target tiles are secure buttons with the game's raidtarget
 -- action (on your target; the /tm command is refused) and ground tiles
--- secure world marker buttons. The TARGET x tile picks its action as it is
--- clicked, in combat too: "clear" with a target, else "clear-all" (one call
--- that removes every target mark).
+-- secure world marker buttons. The TARGET x tile uses the raidtarget action's
+-- "clear-all" (one call that removes every target mark).
 -- Secure buttons mean the bar is only moved, resized, shown
 -- or hidden out of combat: changes made in combat wait for it to end. In a
 -- group or raid only the leader and assistants see the bar. "Show in a
@@ -268,13 +267,13 @@ local function Action(key, text, narrow)
   return b, entry
 end
 
--- Makes secure button b use the game's raidtarget action on your target.
-local function TargetMark(b)
+-- Makes secure button b use the game's raidtarget action on unit.
+local function TargetMark(b, unit)
   -- Up and down, like the ground tiles: secure buttons act on whichever the
   -- game's "cast on key down" setting picks.
   b:RegisterForClicks("AnyUp", "AnyDown")
   b:SetAttribute("type", "raidtarget")
-  b:SetAttribute("unit", "target")
+  b:SetAttribute("unit", unit)
 end
 
 -- Sets the bar's visibility state driver (out of combat only). In a group the
@@ -411,27 +410,18 @@ function ns.BuildMarksBar()
     t:SetPoint("BOTTOMRIGHT", -2, 2)
     t:SetTexture(EMOJI .. icon)
     -- "set" never toggles the mark off when the target already has it.
-    TargetMark(b)
+    TargetMark(b, "target")
     b:SetAttribute("action1", "set")
     b:SetAttribute("action2", "clear")
     b:SetAttribute("marker", i)
     Tip(b, "Target mark", "Left-click marks your target. Right-click removes its mark.")
   end
   local clear = ClearTile("SecureActionButtonTemplate", 1)
-  TargetMark(clear)
-  -- Runs securely before each click: no addon code reads your target here.
-  -- With no target the unit must be "none": the game skips a secure button's
-  -- action when its unit doesn't exist.
-  SecureHandlerWrapScript(clear, "OnClick", bar, [[
-    if SecureCmdOptionParse("[@target,exists] 1") then
-      self:SetAttribute("unit", "target")
-      self:SetAttribute("action", "clear")
-    else
-      self:SetAttribute("unit", "none")
-      self:SetAttribute("action", "clear-all")
-    end
-  ]])
-  Tip(clear, "Clear marks", "Removes your target's mark. With no target, removes every target mark.")
+  -- Unit "none": the game skips a secure button's action when its unit
+  -- doesn't exist, and "clear-all" needs no target.
+  TargetMark(clear, "none")
+  clear:SetAttribute("action", "clear-all")
+  Tip(clear, "Clear all marks", "Removes every target mark.")
 
   -- GROUND row: each marker's symbol standing on a glowing ring of its color.
   Label("GROUND", 2)
