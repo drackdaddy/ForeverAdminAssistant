@@ -2,6 +2,11 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 1.0.6 (2026-12-14)
+
+### Fixed
+- Mark Bar: the **x** at the end of the TARGET row now removes every target mark when you have nothing targeted. With a target, it still removes just that target's mark.
+
 ## 1.0.5 (2026-12-12)
 
 ### Added

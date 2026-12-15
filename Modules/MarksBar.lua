@@ -8,7 +8,7 @@ local db = ns.db
 -- the top and two labelled rows under them.
 --   TARGET row: the eight raid target icons on square tiles (left-click marks
 --     your target, right-click removes its mark) and a x tile that removes
---     your target's mark.
+--     your target's mark, or every target mark when you have no target.
 --   GROUND row: the eight world markers, each drawn as its symbol standing on
 --     a glowing ring in the marker's color, so they never look like target
 --     marks (left-click, then click the ground to place one; right-click
@@ -19,8 +19,9 @@ local db = ns.db
 -- Marking is protected in this client: only a secure button can do it, one
 -- mark per click. Target tiles are secure buttons with the game's raidtarget
 -- action (on your target; the /tm command is refused) and ground tiles
--- secure world marker buttons; removing every target
--- mark at once would take several marks per click, so the bar can't offer it.
+-- secure world marker buttons. The TARGET x tile picks its action as it is
+-- clicked, in combat too: "clear" with a target, else "clear-all" (one call
+-- that removes every target mark).
 -- Secure buttons mean the bar is only moved, resized, shown
 -- or hidden out of combat: changes made in combat wait for it to end. In a
 -- group or raid only the leader and assistants see the bar. "Show in a
@@ -265,18 +266,13 @@ local function Action(key, text, narrow)
   return b, entry
 end
 
--- Makes secure button b mark your target with the game's raidtarget action:
--- left-click does action left, right-click action right (set, clear), with
--- raid target number marker for "set".
-local function TargetMark(b, left, right, marker)
+-- Makes secure button b use the game's raidtarget action on your target.
+local function TargetMark(b)
   -- Up and down, like the ground tiles: secure buttons act on whichever the
   -- game's "cast on key down" setting picks.
   b:RegisterForClicks("AnyUp", "AnyDown")
   b:SetAttribute("type", "raidtarget")
   b:SetAttribute("unit", "target")
-  b:SetAttribute("action1", left)
-  b:SetAttribute("action2", right)
-  if marker then b:SetAttribute("marker", marker) end
 end
 
 -- Sets the bar's visibility state driver (out of combat only). In a group the
@@ -412,13 +408,20 @@ function ns.BuildMarksBar()
     t:SetPoint("TOPLEFT", 2, -2)
     t:SetPoint("BOTTOMRIGHT", -2, 2)
     t:SetTexture(EMOJI .. icon)
-    -- "!" sets the mark even when the target already has it (no toggling off).
-    TargetMark(b, "set", "clear", i)
+    -- "set" never toggles the mark off when the target already has it.
+    TargetMark(b)
+    b:SetAttribute("action1", "set")
+    b:SetAttribute("action2", "clear")
+    b:SetAttribute("marker", i)
     Tip(b, "Target mark", "Left-click marks your target. Right-click removes its mark.")
   end
   local clear = ClearTile("SecureActionButtonTemplate", 1)
-  TargetMark(clear, "clear", "clear")
-  Tip(clear, "Clear target", "Removes your target's mark.")
+  TargetMark(clear)
+  -- Runs securely before each click: no addon code reads your target here.
+  SecureHandlerWrapScript(clear, "OnClick", bar, [[
+    self:SetAttribute("action", SecureCmdOptionParse("[@target,exists] clear; clear-all"))
+  ]])
+  Tip(clear, "Clear marks", "Removes your target's mark. With no target, removes every target mark.")
 
   -- GROUND row: each marker's symbol standing on a glowing ring of its color.
   Label("GROUND", 2)

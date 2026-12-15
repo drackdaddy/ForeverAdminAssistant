@@ -53,7 +53,7 @@ One panel with a row of group buttons and two rows of marks.
 
 **What's on it**
 
-- **TARGET row:** the eight raid icons. Left-click marks your target, right-click removes its mark. The **x** tile clears your target's mark.
+- **TARGET row:** the eight raid icons. Left-click marks your target, right-click removes its mark. The **x** tile clears your target's mark, or every target mark when you have no target.
 - **GROUND row:** the eight world markers, each drawn on a glowing ring in its color so they're easy to tell from target marks. Left-click, then click the ground to place one; right-click removes it. The **x** tile removes them all.
 - **Group buttons:** Ready (ready check), Buffs (opens Buff Inspection), Set Roles (asks everyone to choose a role) and Pull (left-click starts the countdown, right-click cancels it).
 - **FAA logo:** opens the options tab you choose.

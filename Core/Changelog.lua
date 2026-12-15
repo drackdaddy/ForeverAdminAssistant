@@ -10,6 +10,11 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.6", date = "2026-12-14",
+    fixed = {
+      "Mark Bar: the x at the end of the TARGET row now removes every target mark when you have nothing targeted. With a target, it still removes just that target's mark.",
+    },
+  },
   { version = "1.0.5", date = "2026-12-12",
     added = {
       "Raid cooldowns: a compact view (Cooldowns tab, or right-click the window). Each spell takes one line showing how many players have it ready, or the soonest timer when no one does. Hover a spell to see who has it and when it's ready.",
