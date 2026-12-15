@@ -1061,7 +1061,7 @@ function ns.BuildOptions()
     Key("Move") .. ": drag the violet tab on its left.",
     Key("TARGET") .. ": click marks your target; right-click clears.",
     Key("GROUND") .. ": click, then the ground; right-click clears.",
-    Key("x") .. ": clears your target's mark, or all ground marks.",
+    Key("x") .. ": clears all target marks, or all ground marks.",
     Key("Pull") .. ": click starts, right-click cancels.",
     Key("FAA logo") .. ": opens the tab picked on the left.",
   })

@@ -8,10 +8,10 @@ local db = ns.db
 -- the top and two labelled rows under them.
 --   TARGET row: the eight raid target icons on square tiles (left-click marks
 --     your target, right-click removes its mark) and a x tile that removes
---     your target's mark.
---   GROUND row: the eight world markers, each drawn as its symbol standing on
---     a glowing ring in the marker's color, so they never look like target
---     marks (left-click, then click the ground to place one; right-click
+--     every target mark.
+--   GROUND row: the eight world markers, each beside the target icon with the
+--     same symbol and drawn standing on a glowing ring in the marker's color,
+--     so they never look like target marks (left-click, then click the ground to place one; right-click
 --     removes it), and a x tile that removes them all.
 --   Group buttons: Ready (ready check), Buffs (Buff Inspection, see
 --     BuffCheck.lua), Set Roles (asks everyone to choose their role) and Pull
@@ -19,8 +19,8 @@ local db = ns.db
 -- Marking is protected in this client: only a secure button can do it, one
 -- mark per click. Target tiles are secure buttons with the game's raidtarget
 -- action (on your target; the /tm command is refused) and ground tiles
--- secure world marker buttons; removing every target
--- mark at once would take several marks per click, so the bar can't offer it.
+-- secure world marker buttons. The TARGET x tile uses the raidtarget action's
+-- "clear-all" (one call that removes every target mark).
 -- Secure buttons mean the bar is only moved, resized, shown
 -- or hidden out of combat: changes made in combat wait for it to end. In a
 -- group or raid only the leader and assistants see the bar. "Show in a
@@ -62,6 +62,8 @@ local WORLD = {
   { "cross", 0.82, 0.12, 0.09 }, { "star", 0.95, 0.82, 0.11 }, { "circle", 0.95, 0.47, 0.1 },
   { "moon", 0.62, 0.7, 0.78 }, { "skull", 0.96, 0.96, 0.92 },
 }
+-- The world marker beside each TARGETS icon (same symbol), in bar order.
+local WORLD_ORDER = { 5, 6, 3, 2, 7, 1, 4, 8 }
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local LINE = { 0.35, 0.29, 0.16 } -- panel edge and dividers
 local bar, grip, pull, pullEntry, rule, logo, logoLine, buttonsLine
@@ -265,18 +267,13 @@ local function Action(key, text, narrow)
   return b, entry
 end
 
--- Makes secure button b mark your target with the game's raidtarget action:
--- left-click does action left, right-click action right (set, clear), with
--- raid target number marker for "set".
-local function TargetMark(b, left, right, marker)
+-- Makes secure button b use the game's raidtarget action on unit.
+local function TargetMark(b, unit)
   -- Up and down, like the ground tiles: secure buttons act on whichever the
   -- game's "cast on key down" setting picks.
   b:RegisterForClicks("AnyUp", "AnyDown")
   b:SetAttribute("type", "raidtarget")
-  b:SetAttribute("unit", "target")
-  b:SetAttribute("action1", left)
-  b:SetAttribute("action2", right)
-  if marker then b:SetAttribute("marker", marker) end
+  b:SetAttribute("unit", unit)
 end
 
 -- Sets the bar's visibility state driver (out of combat only). In a group the
@@ -412,17 +409,24 @@ function ns.BuildMarksBar()
     t:SetPoint("TOPLEFT", 2, -2)
     t:SetPoint("BOTTOMRIGHT", -2, 2)
     t:SetTexture(EMOJI .. icon)
-    -- "!" sets the mark even when the target already has it (no toggling off).
-    TargetMark(b, "set", "clear", i)
+    -- "set" never toggles the mark off when the target already has it.
+    TargetMark(b, "target")
+    b:SetAttribute("action1", "set")
+    b:SetAttribute("action2", "clear")
+    b:SetAttribute("marker", i)
     Tip(b, "Target mark", "Left-click marks your target. Right-click removes its mark.")
   end
   local clear = ClearTile("SecureActionButtonTemplate", 1)
-  TargetMark(clear, "clear", "clear")
-  Tip(clear, "Clear target", "Removes your target's mark.")
+  -- Unit "none": the game skips a secure button's action when its unit
+  -- doesn't exist, and "clear-all" needs no target.
+  TargetMark(clear, "none")
+  clear:SetAttribute("action", "clear-all")
+  Tip(clear, "Clear all marks", "Removes every target mark.")
 
   -- GROUND row: each marker's symbol standing on a glowing ring of its color.
   Label("GROUND", 2)
-  for i, m in ipairs(WORLD) do
+  for i, w in ipairs(WORLD_ORDER) do
+    local m = WORLD[w]
     local b = Tile("SecureActionButtonTemplate", i, 2)
     local glow = Oval(b, 28, 13, 1, m[2], m[3], m[4], 0.3)
     glow:SetPoint("BOTTOM", 0, 0)
@@ -436,7 +440,7 @@ function ns.BuildMarksBar()
     t:SetTexture(EMOJI .. m[1])
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type", "worldmarker")
-    b:SetAttribute("marker", tostring(i))
+    b:SetAttribute("marker", tostring(w))
     b:SetAttribute("action1", "set")
     b:SetAttribute("action2", "clear")
     Tip(b, "World marker", "Left-click, then click the ground to place it. Right-click removes it.")
