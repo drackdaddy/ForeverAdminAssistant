@@ -28,7 +28,8 @@ local db = ns.db
 --     there are paladins, since each gives a player one (no more than the
 --     blessings that do that player good), and Sanctuary never does.
 --   Compact: a bar of how many of those buffs each member has and, in words,
---     only the missing ones, each in the giving class's color.
+--     only the missing ones, each in the giving class's color. A blessing
+--     assigned in PallyPower is followed by its paladin's first name.
 -- Buffs that do nothing for a member's class are ignored for them (never
 -- "missing", not counted; the icon still shows when they have one):
 -- Intellect, Wisdom and Spirit for Warriors and Rogues, Might for Mages,
@@ -275,8 +276,9 @@ local function Fill(b, unit, aura, known, list)
 end
 
 -- Reads PallyPower's assignments. Sets want on every entry of list (the group's
--- members, as Draw lists them): [column index] = true for each blessing they
--- should have. What a paladin is assigned for one player replaces what they are
+-- members, as Draw lists them): [column index] = the first name of the paladin
+-- who should give it ("A/B" when several are) for each blessing they should
+-- have. What a paladin is assigned for one player replaces what they are
 -- assigned for that player's class. Only paladins in the group count:
 -- PallyPower keeps old assignments of guild paladins. Blessing of Sacrifice (a
 -- short one, with no column) is nothing to wait for.
@@ -292,11 +294,13 @@ local function ReadAssignments(list)
       local byPlayer = PallyPower_NormalAssignments[pally.name] or {}
       -- Assigned to a class no one here plays still means PallyPower is in use.
       for _, blessing in pairs(byClass) do configured = configured or blessing > 0 end
+      local first = pally.name:match("^%S+")
       for _, e in ipairs(list) do
         local class = PallyPower.ClassToID[e.class]
         local c = ppColumn[byPlayer[class] and byPlayer[class][e.name] or byClass[class]]
         if c then
-          e.want[c], used[c], configured = true, true, true
+          e.want[c] = e.want[c] and e.want[c] .. "/" .. first or first
+          used[c], configured = true, true
         end
       end
     end
@@ -406,6 +410,7 @@ local function Draw()
           if has then
             had = had + 1
           elseif known then
+            if col.pp then label = label .. " (" .. e.want[c] .. ")" end
             missing[#missing + 1] = GroupColor(col.group):WrapTextInColorCode(label)
           end
         end
@@ -699,8 +704,8 @@ function ns.BuildBuffCheck()
     row.missing = row.summary:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.missing:SetPoint("LEFT", GRID_X + BAR_W + 16, 0)
     row.missing:SetPoint("RIGHT", row, "LEFT", GRID_X + GRID_W + 4, 0)
+    row.missing:SetHeight(ROW_H - 2) -- long lists wrap inside the row
     row.missing:SetJustifyH("LEFT")
-    row.missing:SetWordWrap(false)
 
     row.repair = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.repair:SetPoint("LEFT", GRID_X + GRID_W + 12, 0)

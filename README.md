@@ -89,7 +89,7 @@ Only buffs that matter are counted. Buffs that do nothing for a class (like Inte
 
 **With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Sanctuary only counts when it's assigned in PallyPower.
 
-**Compact view** switches from the full grid (columns grouped under each class's icon) to a buff count plus only the missing buffs.
+**Compact view** switches from the full grid (columns grouped under each class's icon) to a buff count plus only the missing buffs. With PallyPower assignments, each missing Blessing is followed by the first name of the Paladin assigned to it.
 
 **Gear Inspection** shows everyone's gear with each item's level on its icon. Enchantable pieces are outlined:
 

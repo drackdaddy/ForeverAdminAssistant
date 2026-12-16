@@ -9,7 +9,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - Buff Inspection: a Blessing of Sanctuary column. It only counts for players assigned it in PallyPower.
 
 ### Changed
-- With PallyPower assignments, the compact view names each missing blessing ("Kings, Might") instead of a count. Without PallyPower, or with nothing assigned, blessings are counted as before: one per paladin in the group.
+- With PallyPower assignments, the compact view names each missing blessing and the paladin assigned to it, like "Kings (Uther)", instead of a count. Long lists wrap onto more lines. Without PallyPower, or with nothing assigned, blessings are counted as before: one per paladin in the group.
 
 ## 1.0.7 (2026-12-16)
 
