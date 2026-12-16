@@ -22,8 +22,9 @@ local db = ns.db
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
---   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies,
---   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
+--   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
+--   buffWeapon, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
+--   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
 --   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -1108,6 +1109,12 @@ function ns.BuildOptions()
     gearButton:SetPoint("LEFT", buffButton, "RIGHT", 8, 0)
     gearButton:SetText("Gear Inspection")
     gearButton:SetScript("OnClick", ns.OpenInspect)
+    Heading("Required consumables")
+    Toggle("Food", "buffFood", ns.RefreshBuffCheck)
+    Toggle("Flask", "buffFlask", ns.RefreshBuffCheck)
+    Toggle("Elixirs", "buffElixir", ns.RefreshBuffCheck)
+    Toggle("Weapon enhancement", "buffWeapon", ns.RefreshBuffCheck)
+    Note("Untick what your raid doesn't need: Buff Inspection then never counts it as missing.")
 
     Begin(right)
     Heading("Buff Inspection")

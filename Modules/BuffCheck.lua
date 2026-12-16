@@ -19,8 +19,10 @@ local db = ns.db
 --     when under 5 minutes; hover for its tooltip); a missing one a dim red x.
 --     The Flask and Elixirs cells show the first one with "+n" for more;
 --     hovering lists every flask or elixir that member has.
---   What counts: a class's buffs only when someone of that class is in the
---     group (the other headers are greyed out, their cells never a red x).
+--   What counts: Food, Flask, Elixirs and Weapon only while ticked as required
+--     on the Inspection options tab, and a class's buffs only when someone of
+--     that class is in the group (the other headers are greyed out, their
+--     cells never a red x).
 --     Blessings follow PallyPower's assignments when that addon is loaded and
 --     a paladin in the group has one: each member should have exactly what's
 --     assigned to them. Its saved tables are read again on every redraw and
@@ -58,7 +60,8 @@ local db = ns.db
 -- Events: READY_CHECK, READY_CHECK_CONFIRM, READY_CHECK_FINISHED,
 --   GROUP_ROSTER_UPDATE, UNIT_AURA (only while the tab shows: it fires
 --   constantly in raids)
--- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose
+-- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose, buffFood,
+--   buffFlask, buffElixir, buffWeapon
 -- Read from PallyPower: PallyPower_Assignments, PallyPower_NormalAssignments
 --------------------------------------------------------------------------------
 -- Flask buffs: any name with "Flask" in it, and these (named after their
@@ -75,14 +78,16 @@ local I = "Interface\\Icons\\"
 -- for consumables) and its columns: short label (the compact view's word),
 -- the buff names that fill it (or kind "flask"/"elixir"), the classes it is
 -- ignored for and the header icon (the game's usual icon for the buff).
+-- Consumables also have need, the setting that says the raid requires them.
 -- Blessings also have pp, PallyPower's number for them; with assignedOnly, one
 -- counts only when assigned there.
 local GROUPS = {
   { cols = {
-    { label = "Food", names = { "Well Fed" }, icon = I .. "Spell_Misc_Food" },
-    { label = "Flask", kind = "flask", icon = I .. "INV_Potion_62" },
-    { label = "Elixirs", kind = "elixir", icon = I .. "INV_Potion_32" },
-    { label = "Weapon", kind = "weapon", icon = I .. "INV_Stone_SharpeningStone_05" } } },
+    { label = "Food", need = "buffFood", names = { "Well Fed" }, icon = I .. "Spell_Misc_Food" },
+    { label = "Flask", need = "buffFlask", kind = "flask", icon = I .. "INV_Potion_62" },
+    { label = "Elixirs", need = "buffElixir", kind = "elixir", icon = I .. "INV_Potion_32" },
+    { label = "Weapon", need = "buffWeapon", kind = "weapon",
+      icon = I .. "INV_Stone_SharpeningStone_05" } } },
   { class = "MAGE", icon = "mage", cols = {
     { label = "Int", names = { "Arcane Intellect", "Arcane Brilliance" }, skip = NO_MANA,
       icon = I .. "Spell_Holy_MagicalSentry" } } },
@@ -323,14 +328,15 @@ local function Draw()
   durability[ns.Key(ns.me)] = ns.MyDurability()
   SaveWeapons(ns.Key(ns.me), MyWeapons())
 
-  -- Class buffs only count when someone of that class is in the group; the
-  -- headers of the others are greyed out.
+  -- Consumables only count while required, class buffs when someone of that
+  -- class is in the group; the headers of the others are greyed out.
   local givers = {} -- [class] = how many are in the group
   for _, e in ipairs(list) do
     if e.class then givers[e.class] = (givers[e.class] or 0) + 1 end
   end
   assigned = ReadAssignments(list)
   local function Possible(c, col)
+    if col.need then return db[col.need] end
     if col.pp and assigned then return assigned[c] == true end
     return not col.group.class or givers[col.group.class] ~= nil and not col.assignedOnly
   end
@@ -354,7 +360,7 @@ local function Draw()
 
       -- Whether this member should have column c's buff.
       local function Counts(c, col)
-        if col.pp and assigned then return e.want[c] end
+        if col.pp and assigned then return e.want[c] ~= nil end
         return Possible(c, col) and not col.skip[e.class]
       end
 
@@ -378,18 +384,19 @@ local function Draw()
       for c, col in ipairs(columns) do
         local g = col.group
         local enough = g.perGiver and not assigned and (blessed[g] or 0) >= (blessings[g] or 0)
-        if not Counts(c, col) or enough then
-          Fill(row.cells[c], e.unit, found[c], false)
-        elseif col.kind == "weapon" then
+        local counts = Counts(c, col) and not enough
+        if col.kind == "weapon" then
           local need, done, aura = 0, 0, nil
           if w then need, done, aura = WeaponState(w, col.icon) end
-          Fill(row.cells[c], e.unit, aura, need > 0)
+          Fill(row.cells[c], e.unit, aura, counts and need > 0)
           row.cells[c].weapon = need > 0 and w or nil
-          if done > 0 and done < need then row.cells[c].more:SetText("|cffff4040" .. done .. "/" .. need .. "|r") end
+          if counts and done > 0 and done < need then
+            row.cells[c].more:SetText("|cffff4040" .. done .. "/" .. need .. "|r")
+          end
         else
-          Fill(row.cells[c], e.unit, found[c], known, col.kind and kinds[col.kind])
+          Fill(row.cells[c], e.unit, found[c], counts and known, col.kind and kinds[col.kind])
           -- Once someone has a buff, its header shows the real icon.
-          if found[c] and not col.kind then headIcons[c]:SetTexture(found[c].icon) end
+          if counts and found[c] and not col.kind then headIcons[c]:SetTexture(found[c].icon) end
         end
       end
 
@@ -425,7 +432,7 @@ local function Draw()
       end
       row.summary:SetShown(compact and inRange)
       row.fill:SetShown(had > 0)
-      row.fill:SetWidth(math.max(1, BAR_W * had / count))
+      row.fill:SetWidth(math.max(1, BAR_W * had / math.max(1, count)))
       row.count:SetText(had .. " / " .. count .. " buffs")
       if not inRange then
         row.missing:SetText("")
@@ -448,6 +455,11 @@ local function Draw()
     end
   end
   body:SetHeight(math.max(1, math.min(#list, MAX_ROWS) * ROW_H))
+end
+
+-- Redraws the window if it is showing, after a change to what it shows.
+function ns.RefreshBuffCheck()
+  if page:IsVisible() then Draw() end
 end
 
 local function Open()
@@ -479,7 +491,7 @@ ns.comm.DU = function(sender, payload)
   local key = ns.Key(sender)
   durability[key] = tonumber(pct)
   SaveWeapons(key, tonumber(main), tonumber(off))
-  if page:IsVisible() then Draw() end
+  ns.RefreshBuffCheck()
 end
 
 -- A group member asked for everyone's durability and weapons.
@@ -616,6 +628,9 @@ function ns.BuildBuffCheck()
       else
         GameTooltip:SetText(col.names[1], GroupColor(col.group):GetRGB())
         for i = 2, #col.names do GameTooltip:AddLine("or " .. col.names[i]) end
+      end
+      if col.need and not db[col.need] then
+        GameTooltip:AddLine("Not required (Inspection tab in /faa).", 0.6, 0.6, 0.6, true)
       end
       local skipped = {}
       if col.pp and assigned then
