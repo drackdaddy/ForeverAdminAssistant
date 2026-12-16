@@ -82,6 +82,7 @@ local defaults = {
   -- Instance Tracker (see Tracker.lua for what itRuns, itTrades and itChars hold)
   itOn = false, itMsg = true, -- itMsg: say how many runs this hour on entering a dungeon
   itLimit = 5, -- runs of each dungeon the game allows an hour
+  itKeep = 50, -- runs kept in the log, all characters together
   itStats = "self", itStatHide = {}, -- run summary; parts left out: [key] = true (see ns.IT_STATS)
   itReset = true, itTradeMsg = true, -- tell the group about resets; print money traded
   itMine = false, -- the window lists only this character's runs and trades

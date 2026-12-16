@@ -23,6 +23,10 @@ local db = ns.db
 -- What is counted inside: kills that gave XP or that the game credits to your
 --   party (whichever count is higher), XP, looted money, reputation and honor,
 --   all from the game's own messages. The combat log isn't available.
+-- Loot: rare and better items that dropped and who got each one, from the
+--   loot messages; also ones everyone passed on, from the game's roll history.
+-- Kept: the last itKeep runs of all your characters. Older ones are deleted
+--   when you go into an instance, except any that still count this hour.
 -- Resets: when you lead a group and reset instances, FAA tells the group in
 --   chat (itReset) and tells other FAA users (addon message IR: the instance
 --   names, one per line), so their next visit counts as a new run.
@@ -34,26 +38,28 @@ local db = ns.db
 --   CHAT_MSG_SYSTEM, TRADE_SHOW, TRADE_ACCEPT_UPDATE, UI_INFO_MESSAGE; and
 --   only inside an instance: PARTY_KILL, PVP_MATCH_COMPLETE, CHAT_MSG_MONEY,
 --   CHAT_MSG_COMBAT_XP_GAIN, CHAT_MSG_COMBAT_FACTION_CHANGE,
---   CHAT_MSG_COMBAT_HONOR_GAIN
--- SavedVariables: itOn, itMsg, itLimit, itStats, itStatHide, itReset,
+--   CHAT_MSG_COMBAT_HONOR_GAIN, CHAT_MSG_LOOT, LOOT_HISTORY_UPDATE_DROP
+-- SavedVariables: itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset,
 --   itTradeMsg, itMine, and
 --   itRuns: visits, oldest first: { me (character), name, map (instance ID),
 --     kind ("party", "raid", "pvp"), t (entered), left (last left), secs
 --     (inside), l1, l2 (your level in, out), xpKills, partyKills, xp, gold
 --     (copper), honor, rep = { [faction] = amount }, people (group size),
 --     group = { [name] = { class, level } } (dungeons), same (continues the
---     run before), over (can't be gone back to), result (battlegrounds) }
+--     run before), over (can't be gone back to), result (battlegrounds), loot
+--     (nil for none) = list of { item (link), who (nil: everyone passed),
+--     class, drop (its key in the roll history, if it came from there) } }
 --   itTrades: trades, oldest first: { me, t, who, gave, got (copper),
 --     itemsOut, itemsIn (lists of item text) }
 --   itChars: [character] = its record (see ReadCharacter)
 --------------------------------------------------------------------------------
 local HOUR, EMPTY = 3600, 1800 -- EMPTY: seconds the game keeps an empty instance
-local MAX_VISITS, MAX_TRADES, TRADE_SLOTS = 400, 300, 6
+local MAX_TRADES, TRADE_SLOTS = 300, 6
 local KINDS = { party = true, raid = true, pvp = true }
 local EVENTS = { "PLAYER_LEAVING_WORLD", "PLAYER_LOGOUT", "GROUP_LEFT", "UPDATE_INSTANCE_INFO", "CHAT_MSG_SYSTEM",
   "TRADE_SHOW", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE" }
 local INSIDE_EVENTS = { "PARTY_KILL", "PVP_MATCH_COMPLETE", "CHAT_MSG_MONEY", "CHAT_MSG_COMBAT_XP_GAIN",
-  "CHAT_MSG_COMBAT_FACTION_CHANGE", "CHAT_MSG_COMBAT_HONOR_GAIN" }
+  "CHAT_MSG_COMBAT_FACTION_CHANGE", "CHAT_MSG_COMBAT_HONOR_GAIN", "CHAT_MSG_LOOT", "LOOT_HISTORY_UPDATE_DROP" }
 -- Class reagents counted per character (item IDs), with a hunter's ammo
 -- counted from its slot.
 local REAGENTS = {
@@ -89,6 +95,9 @@ local LOOT, LOOT_SHARE = Pattern(YOU_LOOT_MONEY), Pattern(LOOT_MONEY_SPLIT)
 local REP_UP, REP_DOWN = Pattern(FACTION_STANDING_INCREASED), Pattern(FACTION_STANDING_DECREASED)
 local RESET = Pattern(INSTANCE_RESET_SUCCESS)
 local HONOR = { Pattern(COMBATLOG_HONORGAIN), Pattern(COMBATLOG_HONORGAIN_NO_RANK), Pattern(COMBATLOG_HONORAWARD) }
+-- Getting an item: from a corpse or a roll, or put straight into the bags.
+local GOT_SELF = { Pattern(LOOT_ITEM_SELF), Pattern(LOOT_ITEM_PUSHED_SELF) }
+local GOT = { Pattern(LOOT_ITEM), Pattern(LOOT_ITEM_MULTIPLE), Pattern(LOOT_ITEM_PUSHED) }
 -- Coin name patterns (not only at the start of the text) and their copper value.
 local COINS = { [Pattern(GOLD_AMOUNT):sub(2)] = 10000, [Pattern(SILVER_AMOUNT):sub(2)] = 100,
   [Pattern(COPPER_AMOUNT):sub(2)] = 1 }
@@ -172,10 +181,34 @@ local function Runs()
   return runs
 end
 
+-- Removes value from list.
+local function Remove(list, value)
+  for i, v in ipairs(list) do
+    if v == value then
+      table.remove(list, i)
+      return
+    end
+  end
+end
+
 -- Seconds until run r stops counting toward the hourly limit; 0 when it
 -- doesn't count (raids and battlegrounds never do).
 local function HourLeft(r)
   return r.first.kind == "party" and math.max(0, r.first.t + HOUR - GetServerTime()) or 0
+end
+
+-- Deletes the oldest runs past itKeep, but not the one you are in or any that
+-- still count toward the hourly limit.
+local function Trim()
+  local runs = Runs()
+  local extra = #runs - db.itKeep
+  for _, r in ipairs(runs) do
+    if extra <= 0 then return end
+    if r.last ~= cur and HourLeft(r) == 0 then
+      for _, v in ipairs(r.visits) do Remove(db.itRuns, v) end
+      extra = extra - 1
+    end
+  end
 end
 
 -- How many of runs (oldest first) are of dungeon map (an instance ID) and
@@ -381,7 +414,7 @@ local function Arrive(again)
       cur = { me = ns.me, name = name, map = map, kind = kind, t = now, left = now, secs = 0, l1 = level, l2 = level,
         xpKills = 0, partyKills = 0, xp = 0, gold = 0, honor = 0, rep = {}, people = 1, group = {}, same = same }
       db.itRuns[#db.itRuns + 1] = cur
-      if #db.itRuns > MAX_VISITS then table.remove(db.itRuns, 1) end
+      Trim()
       if db.itMsg and kind == "party" then SayHour() end
     end
     since = GetServerTime()
@@ -432,16 +465,6 @@ local tab -- the open tab, one of TABS
 local side -- the details window
 local selected -- the id of the row whose details are open
 
--- Removes value from list.
-local function Remove(list, value)
-  for i, v in ipairs(list) do
-    if v == value then
-      table.remove(list, i)
-      return
-    end
-  end
-end
-
 -- name's first name in its class color, for the list.
 local function FirstName(name)
   return ClassName(name:match("^%S+"), db.itChars[name] and db.itChars[name].class)
@@ -461,6 +484,19 @@ local function RunDetail(r, Add)
   if r.xp > 0 and r.secs > 0 then Add("XP per hour", Number(math.floor(r.xp / r.secs * HOUR))) end
   Add("Looted", Coins(r.gold))
   if r.honor > 0 then Add("Honor", r.honor) end
+  local loot
+  for _, v in ipairs(r.visits) do
+    for _, drop in ipairs(v.loot or {}) do
+      if not loot then Add(GOLD .. "Loot (rare and better)|r") end
+      loot = true
+      Add(drop.item)
+      if drop.who then
+        Add("   Won by", ClassName(drop.who, drop.class))
+      else
+        Add(GREY .. "   Everyone passed|r")
+      end
+    end
+  end
   if next(r.rep) then
     Add(GOLD .. "Reputation|r")
     for _, faction in ipairs(Factions(r)) do Add(faction, ("%+d"):format(r.rep[faction])) end
@@ -840,6 +876,25 @@ local function TradeItems(Info, Link)
   return items
 end
 
+-- Saves that item (a link) dropped, if it is rare or better: won by who (of
+-- class), or passed on by everyone when who is nil (drop: its roll history
+-- key). Someone can still take an item everyone passed on; then who is added
+-- to its entry instead.
+local function AddLoot(item, who, class, drop)
+  if (C_Item.GetItemQualityByID(item) or 0) < Enum.ItemQuality.Rare then return end
+  cur.loot = cur.loot or {}
+  for _, e in ipairs(cur.loot) do
+    if drop and e.drop == drop then return end
+    if who and not e.who and e.item:match("item:%d+") == item:match("item:%d+") then
+      e.who, e.class = who, class
+      Redraw()
+      return
+    end
+  end
+  cur.loot[#cur.loot + 1] = { item = item, who = who, class = class, drop = drop }
+  Redraw()
+end
+
 -- Runs handler only while its event's text isn't secret.
 local function OnText(event, handler)
   ns.On(event, function(text)
@@ -916,6 +971,29 @@ function ns.BuildTracker()
       end
     end
   end)
+
+  OnText("CHAT_MSG_LOOT", function(text)
+    local item = text:match("|c[^|]*|Hitem:.-|h.-|h|r")
+    if not item then return end
+    for _, pattern in ipairs(GOT_SELF) do
+      if text:match(pattern) then
+        AddLoot(item, ns.me, select(2, UnitClass("player")))
+        return
+      end
+    end
+    for _, pattern in ipairs(GOT) do
+      local who = text:match(pattern)
+      if who then
+        local unit = ns.UnitByName(who)
+        AddLoot(item, unit and ns.FullName(unit) or who, unit and select(2, UnitClass(unit)))
+        return
+      end
+    end
+  end)
+  ns.On("LOOT_HISTORY_UPDATE_DROP", function(encounterID, key)
+    local info = C_LootHistory.GetSortedInfoForDrop(encounterID, key)
+    if info and info.allPassed then AddLoot(info.itemHyperlink, nil, nil, encounterID .. ":" .. key) end
+  end, true)
 
   -- The offer is read each time someone accepts (changing it undoes that), as
   -- the trade may already be empty when the game says it is complete.

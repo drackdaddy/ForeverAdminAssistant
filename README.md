@@ -137,7 +137,7 @@ The **FAA Versions** tab of the options lists everyone in your group with the FA
 
 A log of what you do in instances, on every character. It's off by default: turn it on from the **Instance Tracker** tab, then open the window with `/faa runs` or by shift-right-clicking the minimap icon. Click a row to open its details in a window beside the list. While it's off it records nothing.
 
-- **Runs:** every dungeon, raid and battleground run with time inside, kills, XP, looted money, reputation, honor, your levels in and out, and who was in your dungeon group.
+- **Runs:** every dungeon, raid and battleground run with time inside, kills, XP, looted money, reputation, honor, your levels in and out, who was in your dungeon group, and the rare and better items that dropped with who won each one.
 - **Runs this hour:** the game lets you reset and enter each dungeon 5 times an hour. Entering a dungeon tells you which run this is and, at the limit, when you can start another. Change the number in the options if Blizzard changes the limit.
 - **Run summary:** shown when you leave, to you or in party chat, with the parts you pick (including XP per hour and runs to your next level).
 - **Resets:** when you lead a group and reset instances, FAA tells the group.
@@ -150,7 +150,8 @@ Good to know:
 - FAA only sees a reset if you did it, or if your group leader runs FAA with the tracker on.
 - The hourly count adds up all your characters. Blizzard hasn't said whether its limit is per character or per account, so this is the safe reading.
 - Kills are the ones that gave you XP or that the game credits to your party, whichever is more.
-- FAA keeps the last 400 entries into instances and the last 300 trades.
+- FAA keeps your last 50 instances, all characters together. Change it with **Instances to keep** on the tab (10 to 500); the oldest are deleted when you next enter an instance. It also keeps your last 300 trades.
+- Loot lists what players got while you were inside, and items everyone passed on.
 
 ## Combat logging
 

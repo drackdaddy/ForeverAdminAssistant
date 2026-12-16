@@ -24,7 +24,7 @@ local db = ns.db
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies,
 --   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
---   itOn, itMsg, itLimit, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
+--   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -1374,6 +1374,8 @@ function ns.BuildOptions()
     Toggle("Say how much money I trade", "itTradeMsg", Nothing, ItOff)
     Stepper("Runs per dungeon an hour", "itLimit", 1, 30, 1, Nothing, ItOff, 220)
     Note("The game's limit is 5 since November 20, 2026. Change it here if Blizzard does.")
+    Stepper("Instances to keep", "itKeep", 10, 500, 10, Nothing, ItOff, 220)
+    Note("For all characters together. The oldest are deleted when you next enter an instance.")
     Heading("Run summary")
     Choice("When I leave, send it to", "itStats", Nothing, ItOff, 190, 130)
     Note("Party chat is for dungeon groups. Raids, battlegrounds and solo runs only show it to you.")
@@ -1412,8 +1414,8 @@ function ns.BuildOptions()
     Heading("What it shows")
     Text("Click a row in the window for its details.")
     Bullets({
-      Key("Runs") .. ": time inside, kills, XP, looted money, reputation and group for each dungeon, raid and"
-        .. " battleground.",
+      Key("Runs") .. ": time inside, kills, XP, looted money, reputation, group, and rare and better loot with"
+        .. " who won it, for each dungeon, raid and battleground.",
       Key("Characters") .. ": level, XP, money, bags, durability, professions, reagents and saved raids, as of"
         .. " each one's last login.",
       Key("Trades") .. ": who you traded with, and the money and items each way.",
