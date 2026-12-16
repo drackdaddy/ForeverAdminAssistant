@@ -59,7 +59,7 @@ Start a line with `#`, `##` or `###`.
 
 ## Icons
 Raid icons: {star} {circle} {diamond} {triangle} {moon} {square} {cross} {skull}
-Roles: {tank} {healer} {dps}
+Roles: {tank} {healer} {melee} {ranged}
 Classes: {warrior} {paladin} {hunter} {rogue} {priest} {shaman} {mage} {warlock} {druid}
 
 Use the **Icons** and **Raid members** buttons above the editor to insert them. Names of people in your group show in their class color.

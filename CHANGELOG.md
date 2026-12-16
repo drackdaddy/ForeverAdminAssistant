@@ -2,6 +2,23 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 1.0.7 (2026-12-16)
+
+### Added
+- **Instance Tracker** (new tab, off by default; open it with `/faa runs` or Shift + right-click on the minimap icon). Logs your last 50 dungeon, raid and battleground runs across all characters. You can change how many it keeps.
+- Click a run for its details: time, kills, XP, money, reputation, honor, your group, and every rare or better drop with who won it. Right-click to merge, split or delete runs.
+- Entering a dungeon tells you which run this hour it is and, at the limit (5 per dungeon), when you can start another.
+- A run summary when you leave: to you, to party chat, or off.
+- When you reset instances as group leader, FAA tells the group.
+- Characters and Trades lists: money, bags, durability, professions and saved raids for each character, and who you traded with.
+- **FAA Versions** tab: everyone in your group with their FAA version, out-of-date players first. Replaces the FAA column in Gear Inspection.
+- Minimap icon: pick what each click opens, with or without Shift (**General** tab).
+- Notes: a `{ranged}` role icon.
+
+### Changed
+- Notes: the `{dps}` icon is now `{melee}`. Notes that use `{dps}` still show it.
+- Options: Invites, Auto Set, Notes, Inspection, Cooldowns, Logging and FAA Versions are now under **Raid Tools** in the sidebar. Click it to fold them up.
+
 ## 1.0.6 (2026-12-14)
 
 ### Changed

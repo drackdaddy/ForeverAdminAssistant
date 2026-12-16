@@ -7,22 +7,24 @@ local db = ns.db
 -- the game's dialog frame, a header band with the logo, name, version and a
 -- Change Log button, a sidebar on the left that picks the tab, and pages that
 -- read like a short readme (gold headings with a rule, then text and
--- settings). Tabs: General (what FAA does, slash commands, minimap icon,
--- the Discord link),
--- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
--- Markdown), Mark Bar (marks bar, pull timer), Inspection (Buff and Gear Inspection),
--- Auto Mark (modifier-click marking and its settings), Cooldowns (the raid cooldown
--- tracker and what it tracks) and Logging. It is its own window, opened
+-- settings). Tabs: General (what FAA does, slash commands, the minimap icon
+-- and its clicks, the Discord link); under Raid Tools, a group that folds up:
+-- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the
+-- note editor, with a Help panel for Markdown), Inspection (Buff and Gear
+-- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
+-- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
+-- marking and its settings) and Instance Tracker. It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
--- SavedVariables: minimapOff, inviteOn, inviteWords, inviteExact, inviteFrom,
+-- SavedVariables: minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
+--   minimapShiftRight, navClosed, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies,
 --   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
---   logOn, logDungeons
+--   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -35,7 +37,7 @@ local COLORS = { header = "141414", nav = "0a0a0a", border = "5a4a2a", active = 
 -- Icons menu.
 local ICON_GROUPS = {
   { "Raid icons", { "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" } },
-  { "Roles", { "tank", "healer", "dps" } },
+  { "Roles", { "tank", "healer", "melee", "ranged" } },
   { "Classes", { "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid" } },
 }
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
@@ -436,27 +438,46 @@ function ns.BuildOptions()
     Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
-    Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
+    Key("FAA Versions") .. ": who in your group has FAA, and whose is out of date.",
+    Key("Mark Bar") .. ": marks bar and pull timer.",
+    Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
+    Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
   })
-  Heading("Slash commands")
-  Command("/faa", "Open or close this window")
-  Command("/faa notes", "Open or close the notes window")
-  Command("/faa inspect", "Gear Inspection")
-  Command("/faa buffs", "Buff Inspection")
-  Command("/faa ml", "Set the master looter now")
-  Command("/faa tanks", "Choose main tanks")
-  Command("/faa cd", "Turn the cooldown tracker on or off")
-  Command("/faa pull 10", "Pull timer (seconds; 0 cancels)")
-  Heading("Minimap")
-  Check("Show minimap icon", function() return not db.minimapOff end, function(on)
-    db.minimapOff = not on
-    ns.RefreshMinimap()
-  end)
-  Text("Click it for this window, right-click it for the notes window.")
+  -- Slash commands (left) and the minimap icon (right) share a strip.
+  do
+    local strip = CreateFrame("Frame", nil, page)
+    strip:SetHeight(186)
+    Place(strip, 14, -4, true)
+    local left, right = Columns(strip)
+    Begin(left)
+    Heading("Slash commands")
+    Command("/faa", "Open or close this window", 90)
+    Command("/faa notes", "Open or close the notes", 90)
+    Command("/faa inspect", "Gear Inspection", 90)
+    Command("/faa buffs", "Buff Inspection", 90)
+    Command("/faa ml", "Set the master looter now", 90)
+    Command("/faa tanks", "Choose main tanks", 90)
+    Command("/faa cd", "Turn cooldowns on or off", 90)
+    Command("/faa runs", "Open or close Instance Tracker", 90)
+    Command("/faa pull 10", "Pull timer (0 cancels)", 90)
+    Begin(right)
+    Heading("Minimap icon")
+    Check("Show minimap icon", function() return not db.minimapOff end, function(on)
+      db.minimapOff = not on
+      ns.RefreshMinimap()
+    end)
+    for _, click in ipairs(ns.MINIMAP_CLICKS) do
+      Choice(click[2], click[1], Nothing, function() return db.minimapOff end, 150, 150)
+    end
+    page, prev = pages.general, strip
+    local back = page:CreateTexture(nil, "ARTWORK") -- an empty line back at the left edge
+    back:SetHeight(1)
+    Place(back, 0, 4, true)
+  end
   Heading("Bugs, features and questions")
   Text("Join the FAA Discord:")
   -- Addons can't open links, so the link sits in a box to copy from. Typing
@@ -1339,6 +1360,78 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
+  -- Instance Tracker: its settings (left); what it shows (right). In a block
+  -- so its locals don't add to this long function's.
+  ------------------------------------------------------------------------------
+  do
+    left, right = Columns(pages.tracker)
+    Begin(left)
+    Heading("Instance Tracker")
+    local function ItOff() return not db.itOn end
+    Toggle("Enable Instance Tracker", "itOn", ns.RefreshTracker)
+    Toggle("Show runs this hour when I enter", "itMsg", Nothing, ItOff)
+    Toggle("Tell my group when I reset instances", "itReset", Nothing, ItOff)
+    Toggle("Say how much money I trade", "itTradeMsg", Nothing, ItOff)
+    Stepper("Runs per dungeon an hour", "itLimit", 1, 30, 1, Nothing, ItOff, 220)
+    Note("The game's limit is 5 since November 20, 2026. Change it here if Blizzard does.")
+    Stepper("Instances to keep", "itKeep", 10, 500, 10, Nothing, ItOff, 220)
+    Note("For all characters together. The oldest are deleted when you next enter an instance.")
+    Heading("Run summary")
+    Choice("When I leave, send it to", "itStats", Nothing, ItOff, 190, 130)
+    Note("Party chat is for dungeon groups. Raids, battlegrounds and solo runs only show it to you.")
+    -- Parts: a menu of the summary's parts to tick, and the shown ones beside it.
+    local partsText = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local function DrawParts()
+      local names = {}
+      for _, s in ipairs(ns.IT_STATS) do
+        if not db.itStatHide[s[1]] then names[#names + 1] = s[2] end
+      end
+      partsText:SetText(names[1] and table.concat(names, ", ") or Muted("All hidden"))
+    end
+    local partsButton = Action("Parts", function(self)
+      MenuUtil.CreateContextMenu(self, function(_, root)
+        root:CreateTitle("Show in the summary")
+        for _, s in ipairs(ns.IT_STATS) do
+          root:CreateCheckbox(s[2], function() return not db.itStatHide[s[1]] end, function()
+            db.itStatHide[s[1]] = not db.itStatHide[s[1]] or nil
+            DrawParts()
+          end)
+        end
+      end)
+    end, 80)
+    partsText:SetPoint("LEFT", partsButton, "RIGHT", 10, 0)
+    partsText:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+    partsText:SetJustifyH("LEFT")
+    partsText:SetWordWrap(false)
+    partsButton:SetScript("OnShow", DrawParts)
+    Heading("Window")
+    Action("Open Instance Tracker", ns.ToggleTracker)
+    Action("Clear runs and trades", function()
+      ns.Confirm("Delete every run and trade on all your characters?", DELETE, CANCEL, ns.ClearTracker)
+    end)
+
+    Begin(right)
+    Heading("What it shows")
+    Text("Click a row in the window for its details.")
+    Bullets({
+      Key("Runs") .. ": time inside, kills, XP, looted money, reputation, group, and rare and better loot with"
+        .. " who won it, for each dungeon, raid and battleground.",
+      Key("Characters") .. ": level, XP, money, bags, durability, professions, reagents and saved raids, as of"
+        .. " each one's last login.",
+      Key("Trades") .. ": who you traded with, and the money and items each way.",
+    })
+    Heading("Good to know")
+    Bullets({
+      Key("Same run or new one") .. ": going back in within 30 minutes counts as the same run, unless the"
+        .. " instance was reset or you left your group. The game doesn't tell addons, so right-click a run to"
+        .. " correct it.",
+      Key("Resets") .. ": FAA only sees a reset if you did it, or your group leader runs FAA with this on.",
+      Key("Hourly limit") .. ": counts runs on all your characters together, from when each started.",
+      Key("Kills") .. ": ones that gave XP or that the game credits to your party.",
+    })
+  end
+
+  ------------------------------------------------------------------------------
   -- Logging
   ------------------------------------------------------------------------------
   Begin(pages.logging)
@@ -1354,6 +1447,25 @@ function ns.BuildOptions()
       .. " System > Network).",
     Key("Your own logging") .. ": if you started logging yourself with /combatlog, FAA leaves it alone.",
   })
+
+  ------------------------------------------------------------------------------
+  -- FAA Versions: the list fills the rest of the page (see Versions.lua).
+  ------------------------------------------------------------------------------
+  do
+    Begin(pages.versions)
+    Heading("FAA versions in your group")
+    local counts = Text("")
+    local versions = ns.BuildVersions(page, BOX, counts)
+    Place(versions, 8, 0, true)
+    versions:SetPoint("BOTTOM", 0, 40)
+    local note = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    note:SetPoint("TOPLEFT", versions, "BOTTOMLEFT", 0, -6)
+    note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+    note:SetJustifyH("LEFT")
+    note:SetTextColor(RGB("muted"))
+    note:SetText("Opening this tab asks everyone's FAA, so answers take a few seconds; during boss fights they wait"
+      .. " until the fight ends. Reopen it to ask again.")
+  end
 
   ------------------------------------------------------------------------------
   -- Change log: the Change Log button at the top right shows every version's
@@ -1403,7 +1515,9 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Sidebar: a row per tab. The selected row has the selected background and
-  -- an accent bar on its left.
+  -- an accent bar on its left. The tabs under Raid Tools (see ns.TABS) are
+  -- indented below a row of that name, which folds them up and back out; while
+  -- folded, it is marked when one of them is open.
   ------------------------------------------------------------------------------
   local nav = opt:CreateTexture(nil, "BACKGROUND", nil, 1)
   nav:SetPoint("TOPLEFT", INSET, -HEAD_H)
@@ -1416,24 +1530,44 @@ function ns.BuildOptions()
   navLine:SetWidth(1)
   navLine:SetColorTexture(RGB("border"))
 
-  local rows = {}
-  -- Shows page key (a tab or the change log) and marks its sidebar row.
+  local rows = {} -- top to bottom; each has key (nil for Raid Tools) and sub (true when under it)
+  local group, fold -- the Raid Tools row and its plus or minus sign
+  local shown -- the key of the page that is open
+
+  -- Places the sidebar's rows and marks the open page's.
+  local function DrawNav()
+    local y, inGroup = HEAD_H + 8, false
+    for _, r in ipairs(rows) do
+      local on = r.key == shown
+      inGroup = inGroup or r.sub and on
+      r:SetShown(not (r.sub and db.navClosed))
+      if r:IsShown() then
+        r:SetPoint("TOPLEFT", INSET, -y)
+        y = y + r:GetHeight()
+      end
+      r:Mark(on)
+    end
+    group:Mark(inGroup and db.navClosed)
+    fold:SetTexture("Interface\\Buttons\\UI-" .. (db.navClosed and "Plus" or "Minus") .. "Button-Up")
+  end
+
+  -- Shows page key (a tab or the change log), unfolding Raid Tools if its row
+  -- is there.
   Select = function(key)
+    shown = key
     for k, p in pairs(pages) do p:SetShown(k == key) end
     for _, r in ipairs(rows) do
-      local on = r.key == key
-      r.bg:SetShown(on)
-      r.bar:SetShown(on)
-      if on then r.label:SetTextColor(1, 1, 1) else r.label:SetTextColor(RGB("muted")) end
+      if r.sub and r.key == key then db.navClosed = false end
     end
+    DrawNav()
   end
   logButton:SetScript("OnClick", function() Select("changelog") end)
 
-  for i, info in ipairs(TABS) do
+  -- Adds a row labelled text; sub rows are indented and smaller.
+  local function NavRow(text, key, sub, onClick)
     local r = CreateFrame("Button", nil, opt)
-    r:SetSize(NAV_W - INSET, 28)
-    r:SetPoint("TOPLEFT", INSET, -HEAD_H - 8 - (i - 1) * 28)
-    r.key = info[1]
+    r:SetSize(NAV_W - INSET, sub and 22 or 28)
+    r.key, r.sub = key, sub or false
     r.bg = r:CreateTexture(nil, "BACKGROUND", nil, 2)
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(RGB("active"))
@@ -1445,13 +1579,33 @@ function ns.BuildOptions()
     r:SetHighlightTexture(WHITE)
     r:GetHighlightTexture():SetVertexColor(RGB("active", 0.6))
     r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    r.label:SetPoint("LEFT", 16, 0)
-    r.label:SetText(info[2])
-    -- The game's fonts have no bold weight: 2 points larger with a thin outline.
-    local file, size = r.label:GetFont()
-    r.label:SetFont(file, size + 2, "OUTLINE")
-    r:SetScript("OnClick", function() Select(info[1]) end)
-    rows[i] = r
+    r.label:SetPoint("LEFT", sub and 28 or 16, 0)
+    r.label:SetText(text)
+    if not sub then
+      -- The game's fonts have no bold weight: 2 points larger with a thin outline.
+      local file, size = r.label:GetFont()
+      r.label:SetFont(file, size + 2, "OUTLINE")
+    end
+    function r:Mark(on)
+      self.bg:SetShown(on)
+      self.bar:SetShown(on)
+      if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(RGB("muted")) end
+    end
+    r:SetScript("OnClick", onClick)
+    rows[#rows + 1] = r
+    return r
+  end
+  for _, info in ipairs(TABS) do
+    if info[3] and not group then
+      group = NavRow("Raid Tools", nil, false, function()
+        db.navClosed = not db.navClosed
+        DrawNav()
+      end)
+      fold = group:CreateTexture(nil, "ARTWORK")
+      fold:SetSize(14, 14)
+      fold:SetPoint("RIGHT", -8, 0)
+    end
+    NavRow(info[2], info[1], info[3], function() Select(info[1]) end)
   end
 
   Select("general")
@@ -1466,6 +1620,7 @@ end
 --   /faa ml         set the master looter now
 --   /faa tanks      choose main tanks
 --   /faa cd         turn the raid cooldown tracker on or off
+--   /faa runs       open or close the Instance Tracker window
 --   /faa pull [n]   pull timer of n seconds (the Mark Bar setting when left
 --                   out; 0 cancels)
 -- SLASH_FAA1 and SlashCmdList.FAA are globals the game requires.
@@ -1487,12 +1642,12 @@ SlashCmdList.FAA = function(msg)
   elseif cmd == "tanks" then
     ns.OpenMainTanks()
   elseif cmd == "cd" then
-    db.cdOn = not db.cdOn
-    ns.RefreshCooldowns()
-    ns.Print("Cooldown tracker " .. (db.cdOn and "on." or "off."))
+    ns.ToggleCooldowns()
+  elseif cmd == "runs" then
+    ns.ToggleTracker()
   elseif cmd == "pull" then
     C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
   else
-    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa pull [seconds]")
+    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs, /faa pull [seconds]")
   end
 end

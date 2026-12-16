@@ -7,8 +7,9 @@
   bar with pull timer and ready check (MarksBar), mouseover auto marking
   (AutoMark), Buff Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
-  (Inspection), a raid cooldown tracker (Cooldowns), a minimap icon (Minimap)
-  and the options window (Options).
+  (Inspection), a list of the group's FAA versions (Versions), a raid cooldown
+  tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
+  minimap icon (Minimap) and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -37,6 +38,9 @@ local addonName, ns = ...
 --------------------------------------------------------------------------------
 local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
+  minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
+  minimapShiftLeft = "options", minimapShiftRight = "tracker",
+  navClosed = false, -- the options sidebar's Raid Tools group is folded up
   -- Invites
   inviteOn = false, inviteWords = { "inv", "invite" }, inviteExact = true, -- keywords, stored lower case
   inviteFrom = "guild", inviteRaid = true, -- who may use them; convert to raid when the party is full
@@ -75,21 +79,49 @@ local defaults = {
   cdOn = false, cdGroupOnly = true, cdLocked = false, cdCompact = false, -- cdCompact: one line per spell
   cdPos = { point = "CENTER", x = -360, y = 80 },
   cdTrack = { rebirth = true, reincarnation = true, soulstone = true },
+  -- Instance Tracker (see Tracker.lua for what itRuns, itTrades and itChars hold)
+  itOn = false, itMsg = true, -- itMsg: say how many runs this hour on entering a dungeon
+  itLimit = 5, -- runs of each dungeon the game allows an hour
+  itKeep = 50, -- runs kept in the log, all characters together
+  itStats = "self", itStatHide = {}, -- run summary; parts left out: [key] = true (see ns.IT_STATS)
+  itReset = true, itTradeMsg = true, -- tell the group about resets; print money traded
+  itMine = false, -- the window lists only this character's runs and trades
+  itRuns = {}, itTrades = {}, itChars = {},
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
 
--- Choice lists: saved value and display name. Used by validation and dropdowns.
--- The options window's tabs (key, name), in sidebar order.
+-- The options window's tabs (key, name, true when under Raid Tools), in
+-- sidebar order.
 ns.TABS = {
-  { "general", "General" }, { "invites", "Invites" }, { "loot", "Auto Set" }, { "notes", "Notes" },
-  { "tools", "Mark Bar" }, { "inspection", "Inspection" }, { "marking", "Auto Mark" }, { "cooldowns", "Cooldowns" }, { "logging", "Logging" },
+  { "general", "General" },
+  { "invites", "Invites", true }, { "loot", "Auto Set", true }, { "notes", "Notes", true },
+  { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
+  { "versions", "FAA Versions", true },
+  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" },
 }
 
+-- What a click on the minimap icon can open: key, name, and the ns function
+-- that opens it.
+ns.WINDOWS = {
+  { "options", "Options", "ToggleOptions" }, { "notes", "Notes", "ToggleNotes" },
+  { "buffs", "Buff Inspection", "OpenBuffCheck" }, { "gear", "Gear Inspection", "OpenInspect" },
+  { "cooldowns", "Cooldowns", "ToggleCooldowns" }, { "tracker", "Instance Tracker", "ToggleTracker" },
+  { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
+}
+-- The clicks: setting, name.
+ns.MINIMAP_CLICKS = {
+  { "minimapLeft", "Left-click" }, { "minimapRight", "Right-click" },
+  { "minimapShiftLeft", "Shift + left-click" }, { "minimapShiftRight", "Shift + right-click" },
+}
+
+-- Choice lists: saved value and display name. Used by validation and dropdowns.
 ns.LISTS = {
+  minimapLeft = ns.WINDOWS, minimapRight = ns.WINDOWS, minimapShiftLeft = ns.WINDOWS, minimapShiftRight = ns.WINDOWS,
   barLogo = ns.TABS,
   inviteFrom = { { "anyone", "Anyone" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
+  itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
   amModifier = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "OFF", "Off" } },
 }
 
@@ -216,6 +248,21 @@ function ns.Window(name, w, h, title)
   return f
 end
 
+-- New scrolling list on parent with its scroll bar to its right (leave 16 px);
+-- the caller places it. Init(row, data) fills a row (a frame of type kind,
+-- rowH px high) from one entry of the data provider the list is given.
+function ns.List(parent, rowH, kind, Init)
+  local list = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+  local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
+  bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
+  local view = CreateScrollBoxListLinearView()
+  view:SetElementExtent(rowH)
+  view:SetElementInitializer(kind, Init)
+  ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
+  return list
+end
+
 -- Asks text in FAA's own dialog with buttons yesText and noText. onYes runs
 -- on the first button; onNo (optional) when the question is dismissed any
 -- other way: the second button, Escape, the close button, or a newer question
@@ -274,7 +321,7 @@ end
 -- who asked and mashing a button never floods the realm.
 -- Versions: messages that carry the sender's FAA version (DU, GE, CD) record it
 -- with ns.SawVersion; ns.versions[name key] holds the version, or "old" for
--- FAA older than 1.0.2 (which doesn't send it).
+-- FAA older than 1.0.2 (which doesn't send it). Versions.lua lists them.
 -- While the game locks chat messaging (boss encounters) the queue doesn't
 -- poll: it stops, and starts again a second after ENCOUNTER_END or
 -- PLAYER_REGEN_ENABLED, or on the next send.
@@ -356,7 +403,10 @@ ns.versions = {}
 
 -- Records the FAA version sender reported (nil: FAA older than 1.0.2).
 function ns.SawVersion(sender, version)
-  ns.versions[ns.Key(sender)] = version and version ~= "" and version or "old"
+  local key, v = ns.Key(sender), version and version ~= "" and version or "old"
+  if ns.versions[key] == v then return end
+  ns.versions[key] = v
+  ns.DrawVersions()
 end
 
 local partial = {} -- [sender .. id] = { total, received count, parts }
@@ -433,6 +483,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
     ns.BuildBuffCheck()
     ns.BuildInspect()
     ns.BuildCooldowns()
+    ns.BuildTracker()
     ns.BuildOptions()
     ns.BuildMinimap()
     for name in pairs(handlers) do

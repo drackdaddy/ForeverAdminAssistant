@@ -3,13 +3,15 @@ local db = ns.db
 
 --------------------------------------------------------------------------------
 -- Minimap icon
--- A round button on the minimap's edge with the FAA logo. Click: options
--- window (the same as /faa). Right-click: notes window. Drag: move it around
+-- A round button on the minimap's edge with the FAA logo. Left-click and
+-- right-click, each with or without Shift, open the window picked for them on
+-- the General tab (see ns.MINIMAP_CLICKS and ns.WINDOWS). Drag: move it around
 -- the edge; the spot is saved as an angle. Built from plain textures with the
 -- game's own minimap button art, so it needs no library. Hidden with "Show
 -- minimap icon" on the General tab.
 -- Events: none
--- SavedVariables: minimapOff, minimapAngle
+-- SavedVariables: minimapOff, minimapAngle, minimapLeft, minimapRight,
+--   minimapShiftLeft, minimapShiftRight
 --------------------------------------------------------------------------------
 local ICON = "Interface\\AddOns\\" .. addonName .. "\\Assets\\icon"
 local GAP = 5 -- px between the minimap's edge and the button's centre ring
@@ -39,6 +41,13 @@ function ns.RefreshMinimap()
   button:SetShown(not db.minimapOff)
 end
 
+-- The entry of ns.WINDOWS picked for setting key (see ns.MINIMAP_CLICKS).
+local function Picked(key)
+  for _, w in ipairs(ns.WINDOWS) do
+    if w[1] == db[key] then return w end
+  end
+end
+
 function ns.BuildMinimap()
   -- Named so minimap-button collectors can find it; they skip unnamed buttons.
   button = CreateFrame("Button", "FAAMinimapButton", Minimap)
@@ -62,7 +71,9 @@ function ns.BuildMinimap()
 
   button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   button:SetScript("OnClick", function(_, mouse)
-    if mouse == "RightButton" then ns.ToggleNotes() else ns.ToggleOptions() end
+    local side = mouse == "RightButton" and "Right" or "Left"
+    local open = Picked("minimap" .. (IsShiftKeyDown() and "Shift" or "") .. side)[3]
+    if open then ns[open]() end
   end)
   button:SetScript("OnDragStart", function(self)
     self:SetScript("OnUpdate", FollowCursor)
@@ -73,9 +84,11 @@ function ns.BuildMinimap()
   button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("FAA - Forever Admin Assistant", 1, 1, 1)
-    GameTooltip:AddLine("Click to open the options.")
-    GameTooltip:AddLine("Right-click to open or close the notes window.")
-    GameTooltip:AddLine("Drag to move this icon.")
+    for _, click in ipairs(ns.MINIMAP_CLICKS) do
+      local w = Picked(click[1])
+      if w[3] then GameTooltip:AddDoubleLine(click[2], w[2], nil, nil, nil, 1, 1, 1) end
+    end
+    GameTooltip:AddDoubleLine("Drag", "Move this icon", nil, nil, nil, 1, 1, 1)
     GameTooltip:Show()
   end)
   button:SetScript("OnLeave", GameTooltip_Hide)

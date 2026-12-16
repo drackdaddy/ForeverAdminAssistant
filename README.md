@@ -2,7 +2,9 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon (right-click the icon for the notes window).
+Open the options with `/faa` or the minimap icon. Invites, Auto Set, Notes, Inspection, Cooldowns, Logging and FAA Versions are under **Raid Tools** in the sidebar; click it to fold them up.
+
+The minimap icon has four clicks, and you pick what each one opens on the **General** tab: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
 ## Features at a glance
 
@@ -13,6 +15,8 @@ Open the options with `/faa` or the minimap icon (right-click the icon for the n
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
+- [FAA Versions](#faa-versions): who in your group has FAA, and whose is out of date
+- [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
 - [Combat logging](#combat-logging): turns on and off by itself
 
 ## Invites
@@ -125,6 +129,30 @@ Good to know:
 - During boss fights the game holds addon messages, so updates from FAA users arrive when the fight ends. Casts the game shows still count right away.
 - Dead or offline players don't count as ready. Reincarnation still counts while the shaman is dead.
 
+## FAA Versions
+
+The **FAA Versions** tab of the options lists everyone in your group with the FAA version they run: out-of-date players first, then those without FAA, then everyone who's current. Opening the tab asks everyone's FAA, so answers take a few seconds; reopen it to ask again. During boss fights answers wait until the fight ends.
+
+## Instance Tracker
+
+A log of what you do in instances, on every character. It's off by default: turn it on from the **Instance Tracker** tab, then open the window with `/faa runs` or by shift-right-clicking the minimap icon. Click a row to open its details in a window beside the list. While it's off it records nothing.
+
+- **Runs:** every dungeon, raid and battleground run with time inside, kills, XP, looted money, reputation, honor, your levels in and out, who was in your dungeon group, and the rare and better items that dropped with who won each one.
+- **Runs this hour:** the game lets you reset and enter each dungeon 5 times an hour. Entering a dungeon tells you which run this is and, at the limit, when you can start another. Change the number in the options if Blizzard changes the limit.
+- **Run summary:** shown when you leave, to you or in party chat, with the parts you pick (including XP per hour and runs to your next level).
+- **Resets:** when you lead a group and reset instances, FAA tells the group.
+- **Characters:** level, XP, rested XP, money, bag space, durability, professions, class reagents and saved raids for each character, as of its last login.
+- **Trades:** who you traded with, and the money and items each way.
+
+Good to know:
+
+- **Same run or a new one?** Forever hides from addons which copy of a dungeon you're in. Going back in within 30 minutes counts as the same run, unless the instance was reset or you left your group. A raid you're saved to is one run for the week. Right-click a run to merge it with the one before, split it or delete it.
+- FAA only sees a reset if you did it, or if your group leader runs FAA with the tracker on.
+- The hourly count adds up all your characters. Blizzard hasn't said whether its limit is per character or per account, so this is the safe reading.
+- Kills are the ones that gave you XP or that the game credits to your party, whichever is more.
+- FAA keeps your last 50 instances, all characters together. Change it with **Instances to keep** on the tab (10 to 500); the oldest are deleted when you next enter an instance. It also keeps your last 300 trades.
+- Loot lists what players got while you were inside, and items everyone passed on.
+
 ## Combat logging
 
 Logging turns on in raids (and in dungeons, if you choose) and off when you leave. It also turns on the game's Advanced Combat Logging, which log sites need.
@@ -140,6 +168,7 @@ Logging turns on in raids (and in dungeons, if you choose) and off when you leav
 | `/faa ml` | Set the master looter now |
 | `/faa tanks` | Choose main tanks |
 | `/faa cd` | Turn the cooldown tracker on or off |
+| `/faa runs` | Open or close the Instance Tracker |
 | `/faa pull 10` | Pull timer in seconds (0 cancels) |
 
 ## Markdown in notes
@@ -155,7 +184,7 @@ Each line of a note stays its own line. In the note editor, the **Icons** and **
 | ```` ``` ```` | A code block |
 | `**bold**`, `*italic*`, `` `code` `` | Inline styles |
 | `{star}` `{circle}` `{diamond}` `{triangle}` `{moon}` `{square}` `{cross}` `{skull}` | Raid icons (`{rt1}`–`{rt8}` and `{x}` also work) |
-| `{tank}` `{healer}` `{dps}` | Role icons |
+| `{tank}` `{healer}` `{melee}` `{ranged}` | Role icons (`{dps}` in older notes shows the melee icon) |
 | `{warrior}` `{paladin}` `{hunter}` `{rogue}` `{priest}` `{shaman}` `{mage}` `{warlock}` `{druid}` | Class icons |
 
 Good to know:

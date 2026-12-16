@@ -3,8 +3,8 @@ local _, ns = ...
 --------------------------------------------------------------------------------
 -- Gear Inspection
 -- The second tab of the inspection window (see Inspection.lua), listing
--- everyone in the group with their FAA version, how many of their
--- enchantable pieces are enchanted and their gear in three groups (armor; rings and trinkets;
+-- everyone in the group with how many of their enchantable pieces are
+-- enchanted and their gear in three groups (armor; rings and trinkets;
 -- weapons). Each item shows its icon and its item level; hover it for its
 -- tooltip and, for enchantable pieces, the enchant verdict.
 -- Enchants: an enchantable piece is outlined green when enchanted (armor kits
@@ -31,9 +31,6 @@ local _, ns = ...
 -- A member who doesn't answer (the server can drop inspect requests) is
 -- tried once more at the end. Members out of inspect range are skipped;
 -- Refresh tries again.
--- FAA column: each member's FAA version (from GE, or from Buff Inspection's
--- DU), green when the same as yours or newer, orange when older, "-" when
--- none was seen (no FAA, or it hasn't sent anything yet).
 -- Anyone can open it.
 -- Events: INSPECT_READY, PLAYER_REGEN_ENABLED, GROUP_ROSTER_UPDATE,
 --   GET_ITEM_INFO_RECEIVED (only while the tab shows)
@@ -57,7 +54,7 @@ local WRONG = {
   HUNTER = { "strength", "spell", "healing", "spirit" },
 }
 local ROW_H, ICON, SLOT_GAP, GROUP_GAP, MAX_ROWS = 38, 28, 5, 14, 40
-local NAME_X, VER_X, ENCH_X, GEAR_X = 8, 160, 220, 296 -- column starts, px from a row's left
+local NAME_X, ENCH_X, GEAR_X = 8, 168, 244 -- column starts, px from a row's left
 local slotX = {} -- x of each slot (by index in SLOTS) from a row's left
 do
   local x, j = GEAR_X, 0
@@ -119,16 +116,6 @@ local function Wrong(class, text)
   local lower = text and text:lower()
   for _, word in ipairs(lower and WRONG[class] or {}) do
     if lower:find(word, 1, true) then return true end
-  end
-  return false
-end
-
--- Whether version a ("1.0.2") is older than version b.
-local function Older(a, b)
-  local x, y = { strsplit(".", a) }, { strsplit(".", b) }
-  for i = 1, math.max(#x, #y) do
-    local p, q = tonumber(x[i]) or 0, tonumber(y[i]) or 0
-    if p ~= q then return p < q end
   end
   return false
 end
@@ -198,15 +185,6 @@ local function Draw()
     if e then
       local color = e.class and C_ClassColor.GetClassColor(e.class)
       row.name:SetText(color and color:WrapTextInColorCode(e.name) or e.name)
-      local v = ns.versions[ns.Key(e.name)]
-      if not v then
-        row.ver:SetText("-")
-        row.ver:SetTextColor(0.6, 0.6, 0.6)
-      else
-        local old = v == "old" or Older(v, ns.version)
-        row.ver:SetText(v == "old" and "< 1.0.2" or v)
-        row.ver:SetTextColor(old and 1 or 0.44, old and 0.6 or 0.83, old and 0 or 0.44)
-      end
       local items = gear[e.guid]
       if items then done = done + 1 end
       local need, have = 0, 0
@@ -325,7 +303,6 @@ function ns.BuildInspect()
     end
   end
   Header("Name", NAME_X)
-  Header("FAA", VER_X)
   Header("Enchants", ENCH_X - 8)
   local j = 1
   for _, g in ipairs(GROUPS) do
@@ -351,11 +328,9 @@ function ns.BuildInspect()
     end
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.name:SetPoint("LEFT", NAME_X, 0)
-    row.name:SetWidth(VER_X - NAME_X - 8)
+    row.name:SetWidth(ENCH_X - NAME_X - 16)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
-    row.ver = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.ver:SetPoint("LEFT", VER_X, 0)
     row.ench = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     row.ench:SetPoint("LEFT", ENCH_X, 0)
     row.slots = {}
