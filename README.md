@@ -82,10 +82,12 @@ Both share one window as two tabs, and their settings are on the **Inspection** 
 - their ready answer
 - food, flask and elixirs (hover to list them)
 - weapon stones or oils (from FAA users; both hands when dual wielding)
-- class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and the five Blessings
+- class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and the six Blessings
 - durability (from FAA users; others show a dash)
 
 Only buffs that matter are counted. Buffs that do nothing for a class (like Intellect on a Warrior) are ignored, and only buffs your group can give count: no Intellect without a mage, and only as many Blessings as you have Paladins.
+
+**With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Sanctuary only counts when it's assigned in PallyPower.
 
 **Compact view** switches from the full grid (columns grouped under each class's icon) to a buff count plus only the missing buffs.
 

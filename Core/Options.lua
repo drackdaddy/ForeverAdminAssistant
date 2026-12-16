@@ -1112,7 +1112,8 @@ function ns.BuildOptions()
     Begin(right)
     Heading("Buff Inspection")
     Text("A row per player: ready answer, food, flask, elixirs, weapon stones or oils, the class buffs your"
-      .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing.")
+      .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing."
+      .. " Blessings follow PallyPower's assignments if you use it.")
     Heading("Gear Inspection")
     Text("Everyone's gear with item levels. Enchantable pieces are outlined green (enchanted), red (not) or"
       .. " orange (an enchant that likely doesn't suit the class).")

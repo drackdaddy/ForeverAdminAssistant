@@ -10,6 +10,15 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.0.0", date = "2026-12-16",
+    added = {
+      "Buff Inspection works with the PallyPower addon. When you have PallyPower and blessings are assigned in it, each player is checked for exactly the blessings assigned to them, including single-player assignments. FAA only reads the assignments, and checks them again every time it checks buffs.",
+      "Buff Inspection: a Blessing of Sanctuary column. It only counts for players assigned it in PallyPower.",
+    },
+    changed = {
+      "With PallyPower assignments, the compact view names each missing blessing (\"Kings, Might\") instead of a count. Without PallyPower, or with nothing assigned, blessings are counted as before: one per paladin in the group.",
+    },
+  },
   { version = "1.0.7", date = "2026-12-16",
     added = {
       "Instance Tracker (new tab, off by default; open it with /faa runs or Shift + right-click on the minimap icon). Logs your last 50 dungeon, raid and battleground runs across all characters. You can change how many it keeps.",
