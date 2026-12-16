@@ -141,8 +141,8 @@ local function GroupColor(g)
 end
 
 -- Your durability: the percent left over everything you wear, or nil when
--- nothing worn has durability.
-local function MyDurability()
+-- nothing worn has durability. Also used by Tracker.lua.
+function ns.MyDurability()
   local cur, max = 0, 0
   for slot = 1, 19 do
     local c, m = GetInventoryItemDurability(slot)
@@ -175,7 +175,7 @@ local function SendMine()
   local channel = ns.GroupChannel()
   if not channel then return end
   local main, off = MyWeapons()
-  ns.Send("DU", (MyDurability() or "") .. "," .. (main or "") .. "," .. (off or "") .. "," .. ns.version, channel)
+  ns.Send("DU", (ns.MyDurability() or "") .. "," .. (main or "") .. "," .. (off or "") .. "," .. ns.version, channel)
 end
 
 -- Saves the weapon enhancements of the player with name key key, given as
@@ -271,7 +271,7 @@ local function Draw()
     if name then list[#list + 1] = { unit = unit, name = name, class = select(2, UnitClass(unit)) } end
   end
   table.sort(list, function(a, b) return a.name < b.name end)
-  durability[ns.Key(ns.me)] = MyDurability()
+  durability[ns.Key(ns.me)] = ns.MyDurability()
   SaveWeapons(ns.Key(ns.me), MyWeapons())
 
   -- Class buffs only count when someone of that class is in the group; the

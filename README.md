@@ -13,6 +13,7 @@ Open the options with `/faa` or the minimap icon (right-click the icon for the n
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
+- [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
 - [Combat logging](#combat-logging): turns on and off by itself
 
 ## Invites
@@ -125,6 +126,25 @@ Good to know:
 - During boss fights the game holds addon messages, so updates from FAA users arrive when the fight ends. Casts the game shows still count right away.
 - Dead or offline players don't count as ready. Reincarnation still counts while the shaman is dead.
 
+## Instance Tracker
+
+A log of what you do in instances, on every character. It's off by default: turn it on from the **Instance Tracker** tab, then open the window with `/faa runs`. While it's off it records nothing.
+
+- **Runs:** every dungeon, raid and battleground run with time inside, kills, XP, looted money, reputation, honor, your levels in and out, and who was in your dungeon group. Hover a run for the details.
+- **Runs this hour:** the game lets you reset and enter each dungeon 5 times an hour. Entering a dungeon tells you which run this is and, at the limit, when you can start another. Change the number in the options if Blizzard changes the limit.
+- **Run summary:** shown when you leave, to you or in party chat, with the parts you pick (including XP per hour and runs to your next level).
+- **Resets:** when you lead a group and reset instances, FAA tells the group.
+- **Characters:** level, XP, rested XP, money, bag space, durability, professions, class reagents and saved raids for each character, as of its last login.
+- **Trades:** who you traded with, and the money and items each way.
+
+Good to know:
+
+- **Same run or a new one?** Forever hides from addons which copy of a dungeon you're in. Going back in within 30 minutes counts as the same run, unless the instance was reset or you left your group. A raid you're saved to is one run for the week. Right-click a run to merge it with the one before, split it or delete it.
+- FAA only sees a reset if you did it, or if your group leader runs FAA with the tracker on.
+- The hourly count adds up all your characters. Blizzard hasn't said whether its limit is per character or per account, so this is the safe reading.
+- Kills are the ones that gave you XP or that the game credits to your party, whichever is more.
+- FAA keeps the last 400 entries into instances and the last 300 trades.
+
 ## Combat logging
 
 Logging turns on in raids (and in dungeons, if you choose) and off when you leave. It also turns on the game's Advanced Combat Logging, which log sites need.
@@ -140,6 +160,7 @@ Logging turns on in raids (and in dungeons, if you choose) and off when you leav
 | `/faa ml` | Set the master looter now |
 | `/faa tanks` | Choose main tanks |
 | `/faa cd` | Turn the cooldown tracker on or off |
+| `/faa runs` | Open or close the Instance Tracker |
 | `/faa pull 10` | Pull timer in seconds (0 cancels) |
 
 ## Markdown in notes

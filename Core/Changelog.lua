@@ -10,6 +10,20 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "1.0.7", date = "2026-12-16",
+    added = {
+      "Instance Tracker (new tab, off by default; /faa runs opens its window). It logs your dungeon, raid and battleground runs on every character: time inside, kills, XP, looted money, reputation, honor, levels and who was in your dungeon group.",
+      "Hourly limit: entering a dungeon tells you which run this hour it is, and when you can start another once you reach the limit (5 per dungeon; adjustable if Blizzard changes it).",
+      "Run summary when you leave: shown to you, sent to party chat, or off. Pick which parts it has.",
+      "When you reset instances as group leader, FAA tells the group.",
+      "Characters tab: level, XP, rested XP, money, bag space, durability, professions, class reagents and saved raids for each character you've logged in.",
+      "Trades tab: who you traded with, and the money and items each way.",
+      "Right-click a run to merge it with the one before, split it or delete it. Forever doesn't tell addons which copy of a dungeon you're in, so FAA sometimes has to guess.",
+    },
+    changed = {
+      "The options window is a little taller.",
+    },
+  },
   { version = "1.0.6", date = "2026-12-14",
     changed = {
       "Mark Bar: the GROUND row now follows the TARGET row's order, so each world marker sits beside the target icon with the same symbol (skull next to skull, and so on).",

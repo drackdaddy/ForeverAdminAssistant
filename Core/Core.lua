@@ -7,8 +7,9 @@
   bar with pull timer and ready check (MarksBar), mouseover auto marking
   (AutoMark), Buff Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
-  (Inspection), a raid cooldown tracker (Cooldowns), a minimap icon (Minimap)
-  and the options window (Options).
+  (Inspection), a raid cooldown tracker (Cooldowns), a log of runs, characters
+  and trades (Tracker), a minimap icon (Minimap) and the options window
+  (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -75,6 +76,13 @@ local defaults = {
   cdOn = false, cdGroupOnly = true, cdLocked = false, cdCompact = false, -- cdCompact: one line per spell
   cdPos = { point = "CENTER", x = -360, y = 80 },
   cdTrack = { rebirth = true, reincarnation = true, soulstone = true },
+  -- Instance Tracker (see Tracker.lua for what itRuns, itTrades and itChars hold)
+  itOn = false, itMsg = true, -- itMsg: say how many runs this hour on entering a dungeon
+  itLimit = 5, -- runs of each dungeon the game allows an hour
+  itStats = "self", itStatHide = {}, -- run summary; parts left out: [key] = true (see ns.IT_STATS)
+  itReset = true, itTradeMsg = true, -- tell the group about resets; print money traded
+  itMine = false, -- the window lists only this character's runs and trades
+  itRuns = {}, itTrades = {}, itChars = {},
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
@@ -83,13 +91,15 @@ local defaults = {
 -- The options window's tabs (key, name), in sidebar order.
 ns.TABS = {
   { "general", "General" }, { "invites", "Invites" }, { "loot", "Auto Set" }, { "notes", "Notes" },
-  { "tools", "Mark Bar" }, { "inspection", "Inspection" }, { "marking", "Auto Mark" }, { "cooldowns", "Cooldowns" }, { "logging", "Logging" },
+  { "tools", "Mark Bar" }, { "inspection", "Inspection" }, { "marking", "Auto Mark" }, { "cooldowns", "Cooldowns" },
+  { "tracker", "Instance Tracker" }, { "logging", "Logging" },
 }
 
 ns.LISTS = {
   barLogo = ns.TABS,
   inviteFrom = { { "anyone", "Anyone" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
+  itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
   amModifier = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "OFF", "Off" } },
 }
 
@@ -433,6 +443,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
     ns.BuildBuffCheck()
     ns.BuildInspect()
     ns.BuildCooldowns()
+    ns.BuildTracker()
     ns.BuildOptions()
     ns.BuildMinimap()
     for name in pairs(handlers) do

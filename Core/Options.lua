@@ -12,7 +12,7 @@ local db = ns.db
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the note editor, with a Help panel for
 -- Markdown), Mark Bar (marks bar, pull timer), Inspection (Buff and Gear Inspection),
 -- Auto Mark (modifier-click marking and its settings), Cooldowns (the raid cooldown
--- tracker and what it tracks) and Logging. It is its own window, opened
+-- tracker and what it tracks), Instance Tracker and Logging. It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
@@ -22,9 +22,9 @@ local db = ns.db
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies,
 --   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
---   logOn, logDungeons
+--   itOn, itMsg, itLimit, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
 --------------------------------------------------------------------------------
-local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
+local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 680, 150, 40
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 -- Window colors as RRGGBB: header and sidebar backgrounds, rule lines, the
 -- selected sidebar row, muted text, the accent (headings, bullets) and the
@@ -440,6 +440,7 @@ function ns.BuildOptions()
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
+    Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Logging") .. ": combat logging turned on in raids.",
   })
   Heading("Slash commands")
@@ -450,6 +451,7 @@ function ns.BuildOptions()
   Command("/faa ml", "Set the master looter now")
   Command("/faa tanks", "Choose main tanks")
   Command("/faa cd", "Turn the cooldown tracker on or off")
+  Command("/faa runs", "Open or close the Instance Tracker")
   Command("/faa pull 10", "Pull timer (seconds; 0 cancels)")
   Heading("Minimap")
   Check("Show minimap icon", function() return not db.minimapOff end, function(on)
@@ -1339,6 +1341,75 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
+  -- Instance Tracker: its settings (left); what it shows (right). In a block
+  -- so its locals don't add to this long function's.
+  ------------------------------------------------------------------------------
+  do
+    left, right = Columns(pages.tracker)
+    Begin(left)
+    Heading("Instance Tracker")
+    local function ItOff() return not db.itOn end
+    Toggle("Enable Instance Tracker", "itOn", ns.RefreshTracker)
+    Toggle("Show runs this hour when I enter", "itMsg", Nothing, ItOff)
+    Toggle("Tell my group when I reset instances", "itReset", Nothing, ItOff)
+    Toggle("Say how much money I trade", "itTradeMsg", Nothing, ItOff)
+    Stepper("Runs per dungeon an hour", "itLimit", 1, 30, 1, Nothing, ItOff, 220)
+    Note("The game's limit is 5 since November 20, 2026. Change it here if Blizzard does.")
+    Heading("Run summary")
+    Choice("When I leave, send it to", "itStats", Nothing, ItOff, 190, 130)
+    Note("Party chat is for dungeon groups. Raids, battlegrounds and solo runs only show it to you.")
+    -- Parts: a menu of the summary's parts to tick, and the shown ones beside it.
+    local partsText = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local function DrawParts()
+      local names = {}
+      for _, s in ipairs(ns.IT_STATS) do
+        if not db.itStatHide[s[1]] then names[#names + 1] = s[2] end
+      end
+      partsText:SetText(names[1] and table.concat(names, ", ") or Muted("All hidden"))
+    end
+    local partsButton = Action("Parts", function(self)
+      MenuUtil.CreateContextMenu(self, function(_, root)
+        root:CreateTitle("Show in the summary")
+        for _, s in ipairs(ns.IT_STATS) do
+          root:CreateCheckbox(s[2], function() return not db.itStatHide[s[1]] end, function()
+            db.itStatHide[s[1]] = not db.itStatHide[s[1]] or nil
+            DrawParts()
+          end)
+        end
+      end)
+    end, 80)
+    partsText:SetPoint("LEFT", partsButton, "RIGHT", 10, 0)
+    partsText:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+    partsText:SetJustifyH("LEFT")
+    partsText:SetWordWrap(false)
+    partsButton:SetScript("OnShow", DrawParts)
+    Heading("Window")
+    Action("Open Instance Tracker", ns.ToggleTracker)
+    Action("Clear runs and trades", function()
+      ns.Confirm("Delete every run and trade on all your characters?", DELETE, CANCEL, ns.ClearTracker)
+    end)
+
+    Begin(right)
+    Heading("What it shows")
+    Bullets({
+      Key("Runs") .. ": time inside, kills, XP, looted money, reputation and group for each dungeon, raid and"
+        .. " battleground.",
+      Key("Characters") .. ": level, XP, money, bags, durability, professions, reagents and saved raids, as of"
+        .. " each one's last login.",
+      Key("Trades") .. ": who you traded with, and the money and items each way.",
+    })
+    Heading("Good to know")
+    Bullets({
+      Key("Same run or new one") .. ": going back in within 30 minutes counts as the same run, unless the"
+        .. " instance was reset or you left your group. The game doesn't tell addons, so right-click a run to"
+        .. " correct it.",
+      Key("Resets") .. ": FAA only sees a reset if you did it, or your group leader runs FAA with this on.",
+      Key("Hourly limit") .. ": counts runs on all your characters together, from when each started.",
+      Key("Kills") .. ": ones that gave XP or that the game credits to your party.",
+    })
+  end
+
+  ------------------------------------------------------------------------------
   -- Logging
   ------------------------------------------------------------------------------
   Begin(pages.logging)
@@ -1466,6 +1537,7 @@ end
 --   /faa ml         set the master looter now
 --   /faa tanks      choose main tanks
 --   /faa cd         turn the raid cooldown tracker on or off
+--   /faa runs       open or close the Instance Tracker window
 --   /faa pull [n]   pull timer of n seconds (the Mark Bar setting when left
 --                   out; 0 cancels)
 -- SLASH_FAA1 and SlashCmdList.FAA are globals the game requires.
@@ -1490,9 +1562,11 @@ SlashCmdList.FAA = function(msg)
     db.cdOn = not db.cdOn
     ns.RefreshCooldowns()
     ns.Print("Cooldown tracker " .. (db.cdOn and "on." or "off."))
+  elseif cmd == "runs" then
+    ns.ToggleTracker()
   elseif cmd == "pull" then
     C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
   else
-    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa pull [seconds]")
+    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs, /faa pull [seconds]")
   end
 end
