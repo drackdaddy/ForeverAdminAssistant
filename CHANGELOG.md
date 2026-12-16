@@ -5,6 +5,8 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 ## 1.0.7 (2026-12-16)
 
 ### Added
+- **FAA Versions** tab: a scrolling list of everyone in your group with their FAA version, out-of-date players first. It replaces the FAA column in Gear Inspection.
+- Notes: a `{ranged}` role icon.
 - Minimap icon: pick what left-click, right-click, Shift + left-click and Shift + right-click each open (**General** tab).
 - Instance Tracker (new tab, off by default; `/faa runs` or a shift-right-click on the minimap icon opens its window). It logs your dungeon, raid and battleground runs on every character: time inside, kills, XP, looted money, reputation, honor, levels and who was in your dungeon group.
 - Hourly limit: entering a dungeon tells you which run this hour it is, and when you can start another once you reach the limit (5 per dungeon; adjustable if Blizzard changes it).
@@ -16,7 +18,8 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - Right-click a run to merge it with the one before, split it or delete it. Forever doesn't tell addons which copy of a dungeon you're in, so FAA sometimes has to guess.
 
 ### Changed
-- Options: Invites, Auto Set, Notes, Inspection, Cooldowns and Logging are now under **Raid Tools** in the sidebar. Click it to fold them up.
+- Notes: the `{dps}` icon is now `{melee}`. Notes that use `{dps}` still show it.
+- Options: Invites, Auto Set, Notes, Inspection, Cooldowns, Logging and FAA Versions are now under **Raid Tools** in the sidebar. Click it to fold them up.
 
 ## 1.0.6 (2026-12-14)
 

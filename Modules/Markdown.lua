@@ -16,7 +16,8 @@ local db = ns.db
 --                     code light green: the game's fonts have no bold or italic)
 --   {star} {circle} {diamond} {triangle} {moon} {square} {cross} {skull}
 --                     raid icons ({rt1}..{rt8} and {x} work too)
---   {tank} {healer} {dps}  role icons
+--   {tank} {healer} {melee} {ranged}  role icons ({dps}, the name before
+--                     1.0.7, shows {melee})
 --   {warrior} {paladin} {hunter} {rogue} {priest} {shaman} {mage} {warlock}
 --   {druid}           class icons
 -- Icons are FAA's own pictures in Assets\Emoji, drawn at the line's height.
@@ -32,14 +33,14 @@ local db = ns.db
 -- SavedVariables: noteFontSize
 --------------------------------------------------------------------------------
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
--- Every icon name, plus the game's raid target numbers ({rt1} is the star)
--- and {x} for the cross.
+-- Every icon name and its picture, plus the game's raid target numbers ({rt1}
+-- is the star), {x} for the cross and {dps} in notes from before 1.0.7.
 local ICONS = {
   star = "star", circle = "circle", diamond = "diamond", triangle = "triangle", moon = "moon",
   square = "square", cross = "cross", skull = "skull", x = "cross",
   rt1 = "star", rt2 = "circle", rt3 = "diamond", rt4 = "triangle", rt5 = "moon", rt6 = "square",
   rt7 = "cross", rt8 = "skull",
-  tank = "tank", healer = "healer", dps = "dps",
+  tank = "tank", healer = "healer", melee = "melee", ranged = "ranged", dps = "melee",
   warrior = "warrior", paladin = "paladin", hunter = "hunter", rogue = "rogue", priest = "priest",
   shaman = "shaman", mage = "mage", warlock = "warlock", druid = "druid",
 }

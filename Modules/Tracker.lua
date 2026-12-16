@@ -718,22 +718,6 @@ local function InitSideRow(row, data)
   if not data[2] then row.cells[1]:SetWidth(SIDE_COLUMNS[1][2] + GAP + SIDE_COLUMNS[2][2]) end
 end
 
--- A scrolling list filling parent from top px below its top edge to bottom
--- px above its bottom edge. Init(row, data) fills a row of type kind.
-local function List(parent, top, bottom, kind, Init)
-  local list = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
-  list:SetPoint("TOPLEFT", 18, -top)
-  list:SetPoint("BOTTOMRIGHT", -34, bottom)
-  local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
-  bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
-  bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
-  local view = CreateScrollBoxListLinearView()
-  view:SetElementExtent(ROW_H)
-  view:SetElementInitializer(kind, Init)
-  ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
-  return list
-end
-
 local function BuildWindow()
   win = ns.Window("FAATrackerFrame", 520, 368, "Instance Tracker")
   -- Tabs: the open one is disabled, which shows it in gold.
@@ -765,7 +749,9 @@ local function BuildWindow()
   rule:SetHeight(1)
   rule:SetColorTexture(1, 0.82, 0, 0.35)
 
-  win.list = List(win, 76, 36, "Button", InitRow)
+  win.list = ns.List(win, ROW_H, "Button", InitRow)
+  win.list:SetPoint("TOPLEFT", 18, -76)
+  win.list:SetPoint("BOTTOMRIGHT", -34, 36)
   win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   win.empty:SetPoint("CENTER", win.list)
   win.empty:SetText("Nothing here yet.")
@@ -796,7 +782,9 @@ local function BuildWindow()
     selected = nil
     Draw()
   end)
-  side.list = List(side, 40, 18, "Frame", InitSideRow)
+  side.list = ns.List(side, ROW_H, "Frame", InitSideRow)
+  side.list:SetPoint("TOPLEFT", 18, -40)
+  side.list:SetPoint("BOTTOMRIGHT", -34, 18)
 
   -- The times left count down while it is open.
   local ticker

@@ -7,9 +7,9 @@
   bar with pull timer and ready check (MarksBar), mouseover auto marking
   (AutoMark), Buff Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
-  (Inspection), a raid cooldown tracker (Cooldowns), a log of runs, characters
-  and trades (Tracker), a minimap icon (Minimap) and the options window
-  (Options).
+  (Inspection), a list of the group's FAA versions (Versions), a raid cooldown
+  tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
+  minimap icon (Minimap) and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -96,6 +96,7 @@ ns.TABS = {
   { "general", "General" },
   { "invites", "Invites", true }, { "loot", "Auto Set", true }, { "notes", "Notes", true },
   { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
+  { "versions", "FAA Versions", true },
   { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" },
 }
 
@@ -246,6 +247,21 @@ function ns.Window(name, w, h, title)
   return f
 end
 
+-- New scrolling list on parent with its scroll bar to its right (leave 16 px);
+-- the caller places it. Init(row, data) fills a row (a frame of type kind,
+-- rowH px high) from one entry of the data provider the list is given.
+function ns.List(parent, rowH, kind, Init)
+  local list = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+  local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
+  bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
+  local view = CreateScrollBoxListLinearView()
+  view:SetElementExtent(rowH)
+  view:SetElementInitializer(kind, Init)
+  ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
+  return list
+end
+
 -- Asks text in FAA's own dialog with buttons yesText and noText. onYes runs
 -- on the first button; onNo (optional) when the question is dismissed any
 -- other way: the second button, Escape, the close button, or a newer question
@@ -304,7 +320,7 @@ end
 -- who asked and mashing a button never floods the realm.
 -- Versions: messages that carry the sender's FAA version (DU, GE, CD) record it
 -- with ns.SawVersion; ns.versions[name key] holds the version, or "old" for
--- FAA older than 1.0.2 (which doesn't send it).
+-- FAA older than 1.0.2 (which doesn't send it). Versions.lua lists them.
 -- While the game locks chat messaging (boss encounters) the queue doesn't
 -- poll: it stops, and starts again a second after ENCOUNTER_END or
 -- PLAYER_REGEN_ENABLED, or on the next send.
@@ -386,7 +402,10 @@ ns.versions = {}
 
 -- Records the FAA version sender reported (nil: FAA older than 1.0.2).
 function ns.SawVersion(sender, version)
-  ns.versions[ns.Key(sender)] = version and version ~= "" and version or "old"
+  local key, v = ns.Key(sender), version and version ~= "" and version or "old"
+  if ns.versions[key] == v then return end
+  ns.versions[key] = v
+  ns.DrawVersions()
 end
 
 local partial = {} -- [sender .. id] = { total, received count, parts }

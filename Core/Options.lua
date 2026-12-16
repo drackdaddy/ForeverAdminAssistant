@@ -11,8 +11,8 @@ local db = ns.db
 -- and its clicks, the Discord link); under Raid Tools, a group that folds up:
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the
 -- note editor, with a Help panel for Markdown), Inspection (Buff and Gear
--- Inspection), Cooldowns (the raid cooldown tracker and what it tracks) and
--- Logging; then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
+-- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
+-- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
 -- marking and its settings) and Instance Tracker. It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
@@ -37,7 +37,7 @@ local COLORS = { header = "141414", nav = "0a0a0a", border = "5a4a2a", active = 
 -- Icons menu.
 local ICON_GROUPS = {
   { "Raid icons", { "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" } },
-  { "Roles", { "tank", "healer", "dps" } },
+  { "Roles", { "tank", "healer", "melee", "ranged" } },
   { "Classes", { "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid" } },
 }
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
@@ -442,6 +442,7 @@ function ns.BuildOptions()
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
+    Key("FAA Versions") .. ": who in your group has FAA, and whose is out of date.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
@@ -449,7 +450,7 @@ function ns.BuildOptions()
   -- Slash commands (left) and the minimap icon (right) share a strip.
   do
     local strip = CreateFrame("Frame", nil, page)
-    strip:SetHeight(196)
+    strip:SetHeight(186)
     Place(strip, 14, -4, true)
     local left, right = Columns(strip)
     Begin(left)
@@ -1444,6 +1445,25 @@ function ns.BuildOptions()
       .. " System > Network).",
     Key("Your own logging") .. ": if you started logging yourself with /combatlog, FAA leaves it alone.",
   })
+
+  ------------------------------------------------------------------------------
+  -- FAA Versions: the list fills the rest of the page (see Versions.lua).
+  ------------------------------------------------------------------------------
+  do
+    Begin(pages.versions)
+    Heading("FAA versions in your group")
+    local counts = Text("")
+    local versions = ns.BuildVersions(page, BOX, counts)
+    Place(versions, 8, 0, true)
+    versions:SetPoint("BOTTOM", 0, 40)
+    local note = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    note:SetPoint("TOPLEFT", versions, "BOTTOMLEFT", 0, -6)
+    note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+    note:SetJustifyH("LEFT")
+    note:SetTextColor(RGB("muted"))
+    note:SetText("Opening this tab asks everyone's FAA, so answers take a few seconds; during boss fights they wait"
+      .. " until the fight ends. Reopen it to ask again.")
+  end
 
   ------------------------------------------------------------------------------
   -- Change log: the Change Log button at the top right shows every version's
