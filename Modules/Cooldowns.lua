@@ -492,12 +492,19 @@ Redraw = function()
 end
 
 -- Shows or hides the window from the settings and the group; on showing, asks
--- FAA users for their cooldowns. Used by the Cooldowns tab and /faa cd.
+-- FAA users for their cooldowns. Used by the Cooldowns tab.
 function ns.RefreshCooldowns()
   local show = db.cdOn and (IsInGroup() or not db.cdGroupOnly)
   if show and not win:IsShown() then ns.Ask("CR") end
   win:SetShown(show)
   Redraw()
+end
+
+-- Turns the tracker on or off (/faa cd, the minimap icon).
+function ns.ToggleCooldowns()
+  db.cdOn = not db.cdOn
+  ns.RefreshCooldowns()
+  ns.Print("Cooldown tracker " .. (db.cdOn and "on." or "off."))
 end
 
 function ns.BuildCooldowns()

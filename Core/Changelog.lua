@@ -12,6 +12,7 @@ local _, ns = ...
 ns.CHANGELOG = {
   { version = "1.0.7", date = "2026-12-16",
     added = {
+      "Minimap icon: pick what left-click, right-click, Shift + left-click and Shift + right-click each open (General tab).",
       "Instance Tracker (new tab, off by default; /faa runs or a shift-right-click on the minimap icon opens its window). It logs your dungeon, raid and battleground runs on every character: time inside, kills, XP, looted money, reputation, honor, levels and who was in your dungeon group.",
       "Hourly limit: entering a dungeon tells you which run this hour it is, and when you can start another once you reach the limit (5 per dungeon; adjustable if Blizzard changes it).",
       "Run summary when you leave: shown to you, sent to party chat, or off. Pick which parts it has.",
@@ -22,7 +23,7 @@ ns.CHANGELOG = {
       "Right-click a run to merge it with the one before, split it or delete it. Forever doesn't tell addons which copy of a dungeon you're in, so FAA sometimes has to guess.",
     },
     changed = {
-      "The options window is a little taller.",
+      "Options: Invites, Auto Set, Notes, Inspection, Cooldowns and Logging are now under Raid Tools in the sidebar. Click it to fold them up.",
     },
   },
   { version = "1.0.6", date = "2026-12-14",

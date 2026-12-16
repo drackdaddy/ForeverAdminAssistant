@@ -38,6 +38,9 @@ local addonName, ns = ...
 --------------------------------------------------------------------------------
 local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
+  minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
+  minimapShiftLeft = "options", minimapShiftRight = "tracker",
+  navClosed = false, -- the options sidebar's Raid Tools group is folded up
   -- Invites
   inviteOn = false, inviteWords = { "inv", "invite" }, inviteExact = true, -- keywords, stored lower case
   inviteFrom = "guild", inviteRaid = true, -- who may use them; convert to raid when the party is full
@@ -87,15 +90,32 @@ local defaults = {
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
 
--- Choice lists: saved value and display name. Used by validation and dropdowns.
--- The options window's tabs (key, name), in sidebar order.
+-- The options window's tabs (key, name, true when under Raid Tools), in
+-- sidebar order.
 ns.TABS = {
-  { "general", "General" }, { "invites", "Invites" }, { "loot", "Auto Set" }, { "notes", "Notes" },
-  { "tools", "Mark Bar" }, { "inspection", "Inspection" }, { "marking", "Auto Mark" }, { "cooldowns", "Cooldowns" },
-  { "tracker", "Instance Tracker" }, { "logging", "Logging" },
+  { "general", "General" },
+  { "invites", "Invites", true }, { "loot", "Auto Set", true }, { "notes", "Notes", true },
+  { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
+  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" },
 }
 
+-- What a click on the minimap icon can open: key, name, and the ns function
+-- that opens it.
+ns.WINDOWS = {
+  { "options", "Options", "ToggleOptions" }, { "notes", "Notes", "ToggleNotes" },
+  { "buffs", "Buff Inspection", "OpenBuffCheck" }, { "gear", "Gear Inspection", "OpenInspect" },
+  { "cooldowns", "Cooldowns", "ToggleCooldowns" }, { "tracker", "Instance Tracker", "ToggleTracker" },
+  { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
+}
+-- The clicks: setting, name.
+ns.MINIMAP_CLICKS = {
+  { "minimapLeft", "Left-click" }, { "minimapRight", "Right-click" },
+  { "minimapShiftLeft", "Shift + left-click" }, { "minimapShiftRight", "Shift + right-click" },
+}
+
+-- Choice lists: saved value and display name. Used by validation and dropdowns.
 ns.LISTS = {
+  minimapLeft = ns.WINDOWS, minimapRight = ns.WINDOWS, minimapShiftLeft = ns.WINDOWS, minimapShiftRight = ns.WINDOWS,
   barLogo = ns.TABS,
   inviteFrom = { { "anyone", "Anyone" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },

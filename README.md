@@ -2,7 +2,9 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon (right-click the icon for the notes window, or shift-right-click it for the Instance Tracker).
+Open the options with `/faa` or the minimap icon. Invites, Auto Set, Notes, Inspection, Cooldowns and Logging are under **Raid Tools** in the sidebar; click it to fold them up.
+
+The minimap icon has four clicks, and you pick what each one opens on the **General** tab: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
 ## Features at a glance
 

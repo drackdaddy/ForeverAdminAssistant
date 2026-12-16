@@ -6,9 +6,9 @@ local db = ns.db
 -- A log of your dungeon, raid and battleground runs on every character, how
 -- many runs of each dungeon you have left this hour, your characters, and
 -- your trades. Off by default (itOn): while off it listens to nothing and
--- records nothing. The window (/faa runs, or shift-right-click the minimap
--- icon) has three tabs: Runs, Characters and Trades. Clicking a row opens its
--- details beside the list. It is only built when first opened.
+-- records nothing. The window (/faa runs, or the minimap icon) has three tabs:
+-- Runs, Characters and Trades. Clicking a row opens its details beside the
+-- list. It is only built when first opened.
 -- Visits and runs: each time you walk into an instance a visit is saved.
 --   Visits to the same copy of the instance are added up into one run when
 --   they are shown (see Runs). The game hides from addons which copy you are
