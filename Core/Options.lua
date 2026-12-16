@@ -458,7 +458,7 @@ function ns.BuildOptions()
     db.minimapOff = not on
     ns.RefreshMinimap()
   end)
-  Text("Click it for this window, right-click it for the notes window.")
+  Text("Click: this window. Right-click: notes window. Shift-right-click: Instance Tracker.")
   Heading("Bugs, features and questions")
   Text("Join the FAA Discord:")
   -- Addons can't open links, so the link sits in a box to copy from. Typing
@@ -1391,6 +1391,7 @@ function ns.BuildOptions()
 
     Begin(right)
     Heading("What it shows")
+    Text("Click a row in the window for its details.")
     Bullets({
       Key("Runs") .. ": time inside, kills, XP, looted money, reputation and group for each dungeon, raid and"
         .. " battleground.",

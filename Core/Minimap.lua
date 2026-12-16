@@ -4,8 +4,9 @@ local db = ns.db
 --------------------------------------------------------------------------------
 -- Minimap icon
 -- A round button on the minimap's edge with the FAA logo. Click: options
--- window (the same as /faa). Right-click: notes window. Drag: move it around
--- the edge; the spot is saved as an angle. Built from plain textures with the
+-- window (the same as /faa). Right-click: notes window. Shift-right-click:
+-- Instance Tracker (its options while it is off). Drag: move it around the
+-- edge; the spot is saved as an angle. Built from plain textures with the
 -- game's own minimap button art, so it needs no library. Hidden with "Show
 -- minimap icon" on the General tab.
 -- Events: none
@@ -62,7 +63,13 @@ function ns.BuildMinimap()
 
   button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   button:SetScript("OnClick", function(_, mouse)
-    if mouse == "RightButton" then ns.ToggleNotes() else ns.ToggleOptions() end
+    if mouse ~= "RightButton" then
+      ns.ToggleOptions()
+    elseif IsShiftKeyDown() then
+      ns.ToggleTracker()
+    else
+      ns.ToggleNotes()
+    end
   end)
   button:SetScript("OnDragStart", function(self)
     self:SetScript("OnUpdate", FollowCursor)
@@ -75,6 +82,7 @@ function ns.BuildMinimap()
     GameTooltip:SetText("FAA - Forever Admin Assistant", 1, 1, 1)
     GameTooltip:AddLine("Click to open the options.")
     GameTooltip:AddLine("Right-click to open or close the notes window.")
+    GameTooltip:AddLine("Shift-right-click to open or close the Instance Tracker.")
     GameTooltip:AddLine("Drag to move this icon.")
     GameTooltip:Show()
   end)

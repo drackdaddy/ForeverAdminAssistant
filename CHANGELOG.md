@@ -5,12 +5,13 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 ## 1.0.7 (2026-12-16)
 
 ### Added
-- Instance Tracker (new tab, off by default; `/faa runs` opens its window). It logs your dungeon, raid and battleground runs on every character: time inside, kills, XP, looted money, reputation, honor, levels and who was in your dungeon group.
+- Instance Tracker (new tab, off by default; `/faa runs` or a shift-right-click on the minimap icon opens its window). It logs your dungeon, raid and battleground runs on every character: time inside, kills, XP, looted money, reputation, honor, levels and who was in your dungeon group.
 - Hourly limit: entering a dungeon tells you which run this hour it is, and when you can start another once you reach the limit (5 per dungeon; adjustable if Blizzard changes it).
 - Run summary when you leave: shown to you, sent to party chat, or off. Pick which parts it has.
 - When you reset instances as group leader, FAA tells the group.
 - Characters tab: level, XP, rested XP, money, bag space, durability, professions, class reagents and saved raids for each character you've logged in.
 - Trades tab: who you traded with, and the money and items each way.
+- Click a run, character or trade to open its details beside the list.
 - Right-click a run to merge it with the one before, split it or delete it. Forever doesn't tell addons which copy of a dungeon you're in, so FAA sometimes has to guess.
 
 ### Changed

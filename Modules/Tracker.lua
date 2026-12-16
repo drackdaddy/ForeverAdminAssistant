@@ -6,8 +6,9 @@ local db = ns.db
 -- A log of your dungeon, raid and battleground runs on every character, how
 -- many runs of each dungeon you have left this hour, your characters, and
 -- your trades. Off by default (itOn): while off it listens to nothing and
--- records nothing. The window (/faa runs) has three tabs: Runs, Characters
--- and Trades. It is only built when first opened.
+-- records nothing. The window (/faa runs, or shift-right-click the minimap
+-- icon) has three tabs: Runs, Characters and Trades. Clicking a row opens its
+-- details beside the list. It is only built when first opened.
 -- Visits and runs: each time you walk into an instance a visit is saved.
 --   Visits to the same copy of the instance are added up into one run when
 --   they are shown (see Runs). The game hides from addons which copy you are
@@ -188,12 +189,11 @@ local function ThisHour(runs, map)
   return #lefts, lefts[#lefts - db.itLimit + 1]
 end
 
--- Run r's reputation as a list of "+25 Faction", in order of name.
-local function RepList(r)
+-- The factions run r changed your reputation with, in order of name.
+local function Factions(r)
   local list = {}
   for faction in pairs(r.rep) do list[#list + 1] = faction end
   table.sort(list)
-  for i, faction in ipairs(list) do list[i] = ("%+d %s"):format(r.rep[faction], faction) end
   return list
 end
 
@@ -213,7 +213,7 @@ local function Summary(r)
   end
   if r.gold > 0 then Add("gold", C_CurrencyInfo.GetCoinText(r.gold, " ")) end
   if r.honor > 0 then Add("honor", r.honor .. " honor") end
-  for _, rep in ipairs(RepList(r)) do Add("rep", rep) end
+  for _, faction in ipairs(Factions(r)) do Add("rep", ("%+d %s"):format(r.rep[faction], faction)) end
   local text = r.first.name .. (r.last.result and " (" .. r.last.result .. ")" or "")
   for i, part in ipairs(parts) do
     local add = (i == 1 and ": " or ", ") .. part
@@ -419,12 +419,18 @@ end
 -- Window
 -- One scrolling list, filled by the open tab. Each tab: label, its columns
 -- ({ header, width, right-aligned }) and Rows(), which returns the rows
--- ({ cells, tip = function that fills the tooltip, menu = function(root) })
--- and the text under the list.
+-- ({ cells, id = the saved table it shows, title, detail = function(Add) that
+-- lists its details, menu = function(root) }) and the text under the list.
+-- Clicking a row opens its details in a second window beside the list;
+-- right-clicking it opens its menu.
 --------------------------------------------------------------------------------
-local ROW_H, MAX_COLS, GAP = 20, 8, 10
+local ROW_H, GAP = 16, 6
+local SIDE_W = 280
+local SIDE_COLUMNS = { { nil, 108 }, { nil, 110, true } }
+local GREY, GOLD, GREEN = "|cff9d9d9d", "|cffffd100", "|cff40ff40"
 local tab -- the open tab, one of TABS
-local GREY = "|cff9d9d9d"
+local side -- the details window
+local selected -- the id of the row whose details are open
 
 -- Removes value from list.
 local function Remove(list, value)
@@ -436,38 +442,42 @@ local function Remove(list, value)
   end
 end
 
-local function RunTip(r)
-  local function Line(label, text) GameTooltip:AddDoubleLine(label, text, nil, nil, nil, 1, 1, 1) end
-  GameTooltip:SetText(r.first.name, 1, 1, 1)
-  Line("Character", Character(r.first.me))
-  Line("Entered", Stamp(r.first.t))
-  if r.last ~= cur then Line("Left", Stamp(r.last.left)) end
-  if #r.visits > 1 then Line("Times entered", #r.visits) end
-  Line("Time inside", Duration(r.secs))
-  Line("Level", r.first.l1 == r.last.l2 and r.last.l2 or r.first.l1 .. " to " .. r.last.l2)
-  if r.last.result then Line("Result", r.last.result) end
-  if r.kills > 0 then Line("Kills", r.kills) end
-  if r.xp > 0 then
-    Line("XP", BreakUpLargeNumbers(r.xp))
-    if r.secs > 0 then Line("XP per hour", BreakUpLargeNumbers(math.floor(r.xp / r.secs * HOUR))) end
+-- name's first name in its class color, for the list.
+local function FirstName(name)
+  return ClassName(name:match("^%S+"), db.itChars[name] and db.itChars[name].class)
+end
+
+local function RunDetail(r, Add)
+  Add("Character", Character(r.first.me))
+  Add("Entered", Stamp(r.first.t))
+  Add("Left", r.last == cur and GREEN .. "Still inside|r" or Stamp(r.last.left))
+  if r.visits[2] then Add("Times entered", #r.visits) end
+  Add("Time inside", Duration(r.secs))
+  if HourLeft(r) > 0 then Add("Hourly slot frees in", Duration(HourLeft(r))) end
+  Add("Level", r.first.l1 == r.last.l2 and r.last.l2 or r.first.l1 .. " to " .. r.last.l2)
+  if r.last.result then Add("Result", r.last.result) end
+  Add("Kills", Number(r.kills))
+  Add("XP", Number(r.xp))
+  if r.xp > 0 and r.secs > 0 then Add("XP per hour", Number(math.floor(r.xp / r.secs * HOUR))) end
+  Add("Looted", Coins(r.gold))
+  if r.honor > 0 then Add("Honor", r.honor) end
+  if next(r.rep) then
+    Add(GOLD .. "Reputation|r")
+    for _, faction in ipairs(Factions(r)) do Add(faction, ("%+d"):format(r.rep[faction])) end
   end
-  if r.gold > 0 then Line("Looted", Coins(r.gold)) end
-  if r.honor > 0 then Line("Honor", r.honor) end
-  for _, rep in ipairs(RepList(r)) do Line("Reputation", rep) end
-  if HourLeft(r) > 0 then Line("Counts toward the hourly limit for", Duration(HourLeft(r))) end
-  local group, people = {}, 1
+  local group, names, people = {}, {}, 1
   for _, v in ipairs(r.visits) do
     people = math.max(people, v.people)
     for name, p in pairs(v.group) do group[name] = p end
   end
-  if next(group) then
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Group")
-    for name, p in pairs(group) do GameTooltip:AddDoubleLine(ClassName(name, p[1]), "Level " .. p[2]) end
+  for name in pairs(group) do names[#names + 1] = name end
+  table.sort(names)
+  if names[1] then
+    Add(GOLD .. "Group|r")
+    for _, name in ipairs(names) do Add(ClassName(name, group[name][1]), "Level " .. group[name][2]) end
   elseif people > 1 then
-    Line("Group size", people)
+    Add("Group size", people)
   end
-  GameTooltip:AddLine(GREY .. "Right-click to correct or delete it.|r")
 end
 
 local function RunMenu(r, root)
@@ -475,6 +485,7 @@ local function RunMenu(r, root)
   if r.before then
     root:CreateButton("Same run as the one before", function()
       r.first.same = true
+      if selected == r.first then selected = r.before.first end
       Redraw()
     end)
   end
@@ -505,10 +516,10 @@ local function RunRows()
     end
     if not db.itMine or v.me == ns.me then
       rows[#rows + 1] = {
-        Stamp(v.t), v.name .. (r.last == cur and " |cff40ff40(inside)|r" or result and " (" .. result .. ")" or ""),
-        Character(v.me), Duration(r.secs), Number(r.kills), Number(r.xp), Coins(r.gold),
-        left > 0 and Duration(left) or "",
-        tip = function() RunTip(r) end, menu = function(root) RunMenu(r, root) end,
+        Stamp(v.t), r.last == cur and GREEN .. v.name .. "|r" or v.name .. (result and " (" .. result .. ")" or ""),
+        FirstName(v.me), Duration(r.secs), Number(r.kills), Number(r.xp), left > 0 and Duration(left) or "",
+        id = v, title = v.name,
+        detail = function(Add) RunDetail(r, Add) end, menu = function(root) RunMenu(r, root) end,
       }
     end
   end
@@ -516,18 +527,24 @@ local function RunRows()
     .. (day == 1 and " run." or " runs.")
 end
 
-local function CharacterTip(name, c)
-  local function Line(label, text) GameTooltip:AddDoubleLine(label, text, nil, nil, nil, 1, 1, 1) end
-  GameTooltip:SetText(ClassName(name, c.class))
-  for _, p in ipairs(c.profs) do Line(p[1], p[2] .. " / " .. p[3]) end
+local function CharacterDetail(c, Add)
+  Add("As of", Stamp(c.seen))
+  Add("Level", c.level)
+  Add("Money", Coins(c.money))
+  Add("Free bag slots", c.free)
+  if c.dur then Add("Durability", c.dur .. "%") end
+  if c.profs[1] then Add(GOLD .. "Professions|r") end
+  for _, p in ipairs(c.profs) do Add(p[1], p[2] .. " / " .. p[3]) end
+  if next(c.items) then Add(GOLD .. "Reagents|r") end
   for id, count in pairs(c.items) do
     local icon, item = C_Item.GetItemIconByID(id) or 134400, C_Item.GetItemNameByID(id) or "Item " .. id
-    Line(("|T%s:14|t %s"):format(icon, item), count)
+    Add(("|T%s:12|t %s"):format(icon, item), count)
   end
-  for _, raid in ipairs(SavedRaids(c)) do
-    Line(raid.name, ("%d of %d, resets in %s"):format(raid.done, raid.total, TimeLeft(raid.ends - GetServerTime())))
+  local raids = SavedRaids(c)
+  if raids[1] then Add(GOLD .. "Saved raids|r") end
+  for _, raid in ipairs(raids) do
+    Add(raid.name, ("%d of %d, %s"):format(raid.done, raid.total, TimeLeft(raid.ends - GetServerTime())))
   end
-  GameTooltip:AddLine(GREY .. "As of " .. Stamp(c.seen) .. ". Right-click to remove.|r")
 end
 
 local function CharacterRows()
@@ -537,10 +554,9 @@ local function CharacterRows()
     local leveling = c.xpMax > 0 and c.level < GetMaxPlayerLevel()
     rows[#rows + 1] = {
       ClassName(name, c.class), c.level, leveling and math.floor(c.xp / c.xpMax * 100) .. "%" or "-",
-      leveling and math.floor(c.rested / c.xpMax * 100) .. "%" or "-", Coins(c.money), c.free,
-      c.dur and c.dur .. "%" or "-", #SavedRaids(c),
-      level = c.level, name = name,
-      tip = function() CharacterTip(name, c) end,
+      leveling and math.floor(c.rested / c.xpMax * 100) .. "%" or "-", Coins(c.money), Number(#SavedRaids(c)),
+      id = c, title = ClassName(name, c.class), level = c.level, name = name,
+      detail = function(Add) CharacterDetail(c, Add) end,
       menu = function(root)
         root:CreateTitle(name)
         root:CreateButton("Remove from this list", function()
@@ -557,17 +573,23 @@ local function CharacterRows()
   return rows, "Money on all characters: " .. Coins(money)
 end
 
-local function TradeTip(t)
-  GameTooltip:SetText("Trade with " .. t.who, 1, 1, 1)
+-- One side of a trade for the list: the money, and how many items.
+local function Offer(copper, items)
+  local n = #items
+  if n == 0 then return Coins(copper) end
+  return copper > 0 and Coins(copper) .. " +" .. n or n .. (n == 1 and " item" or " items")
+end
+
+local function TradeDetail(t, Add)
+  Add("When", Stamp(t.t))
+  Add("Character", Character(t.me))
   local function Side(label, copper, items)
-    if copper == 0 and not items[1] then return end
-    GameTooltip:AddLine(label)
-    if copper > 0 then GameTooltip:AddLine(Coins(copper), 1, 1, 1) end
-    for _, item in ipairs(items) do GameTooltip:AddLine(item, 1, 1, 1) end
+    Add(GOLD .. label .. "|r")
+    if copper > 0 or not items[1] then Add(copper > 0 and Coins(copper) or "Nothing") end
+    for _, item in ipairs(items) do Add(item) end
   end
   Side("You gave", t.gave, t.itemsOut)
   Side("You got", t.got, t.itemsIn)
-  GameTooltip:AddLine(GREY .. "Right-click to delete.|r")
 end
 
 local function TradeRows()
@@ -577,8 +599,9 @@ local function TradeRows()
     if not db.itMine or t.me == ns.me then
       gave, got = gave + t.gave, got + t.got
       rows[#rows + 1] = {
-        Stamp(t.t), t.who, Character(t.me), Coins(t.gave), Number(#t.itemsOut), Coins(t.got), Number(#t.itemsIn),
-        tip = function() TradeTip(t) end,
+        Stamp(t.t), t.who, FirstName(t.me), Offer(t.gave, t.itemsOut), Offer(t.got, t.itemsIn),
+        id = t, title = "Trade with " .. t.who,
+        detail = function(Add) TradeDetail(t, Add) end,
         menu = function(root)
           root:CreateTitle("Trade with " .. t.who)
           root:CreateButton(DELETE, function()
@@ -593,79 +616,126 @@ local function TradeRows()
 end
 
 local TABS = {
-  { label = "Runs", Rows = RunRows, columns = { { "Entered", 95 }, { "Instance", 170 }, { "Character", 130 },
-    { "Time", 60, true }, { "Kills", 50, true }, { "XP", 70, true }, { "Looted", 105, true },
-    { "Slot free in", 75, true } } },
-  { label = "Characters", Rows = CharacterRows, columns = { { "Character", 170 }, { "Level", 50, true },
-    { "XP", 50, true }, { "Rested", 60, true }, { "Money", 150, true }, { "Free bag slots", 100, true },
-    { "Durability", 80, true }, { "Saved raids", 90, true } } },
-  { label = "Trades", Rows = TradeRows, columns = { { "When", 95 }, { "With", 150 }, { "Character", 150 },
-    { "Gave", 130, true }, { "Items", 50, true }, { "Got", 130, true }, { "Items", 50, true } } },
+  { label = "Runs", Rows = RunRows, columns = { { "Entered", 78 }, { "Instance", 125 }, { "Character", 65 },
+    { "Time", 46, true }, { "Kills", 32, true }, { "XP", 46, true }, { "Slot", 36, true } } },
+  { label = "Characters", Rows = CharacterRows, columns = { { "Character", 140 }, { "Level", 36, true },
+    { "XP", 36, true }, { "Rested", 44, true }, { "Money", 120, true }, { "Raids", 36, true } } },
+  { label = "Trades", Rows = TradeRows, columns = { { "When", 78 }, { "With", 100 }, { "Character", 65 },
+    { "Gave", 95, true }, { "Got", 95, true } } },
 }
 
--- Gives parent a font string per column, in font, made once; places and
--- fills them from texts.
-local function SetCells(parent, font, texts)
-  if not parent.cells then
-    parent.cells = {}
-    for i = 1, MAX_COLS do
-      local fs = parent:CreateFontString(nil, "OVERLAY", font)
+-- Shows texts in parent, one font string in font per column (see TABS),
+-- which are made as needed and reused.
+local function SetCells(parent, font, columns, texts)
+  parent.cells = parent.cells or {}
+  local x = 4
+  for i, col in ipairs(columns) do
+    local fs = parent.cells[i]
+    if not fs then
+      fs = parent:CreateFontString(nil, "OVERLAY", font)
       fs:SetWordWrap(false)
       parent.cells[i] = fs
     end
+    fs:SetPoint("LEFT", x, 0)
+    fs:SetWidth(col[2])
+    fs:SetJustifyH(col[3] and "RIGHT" or "LEFT")
+    fs:SetText(texts[i] or "")
+    fs:Show()
+    x = x + col[2] + GAP
   end
-  local x = 4
-  for i, fs in ipairs(parent.cells) do
-    local col = tab.columns[i]
-    fs:SetShown(col ~= nil)
-    if col then
-      fs:SetPoint("LEFT", x, 0)
-      fs:SetWidth(col[2])
-      fs:SetJustifyH(col[3] and "RIGHT" or "LEFT")
-      fs:SetText(texts[i])
-      x = x + col[2] + GAP
-    end
-  end
+  for i = #columns + 1, #parent.cells do parent.cells[i]:Hide() end
 end
 
--- Fills a list row from its data (see TABS); sets it up the first time.
-local function InitRow(row, data)
-  row.data = data
-  if not row.cells then
-    row:RegisterForClicks("RightButtonUp")
-    row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
-    row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
-    row:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
-      self.data.tip()
-      GameTooltip:Show()
-    end)
-    row:SetScript("OnLeave", GameTooltip_Hide)
-    row:SetScript("OnClick", function(self)
-      MenuUtil.CreateContextMenu(self, function(_, root) self.data.menu(root) end)
-    end)
+-- Fills the details window from row data (see TABS) and shows it, on the
+-- side of the list that has room.
+local function ShowSide(data)
+  local rows = {}
+  data.detail(function(label, value)
+    rows[#rows + 1] = { value and GREY .. label .. "|r" or label, value }
+  end)
+  side.title:SetText(data.title)
+  side.list:SetDataProvider(CreateDataProvider(rows), side.id == data.id) -- a new subject starts at the top
+  side.id = data.id
+  side:ClearAllPoints()
+  if win:GetRight() + SIDE_W > UIParent:GetRight() then
+    side:SetPoint("TOPRIGHT", win, "TOPLEFT", 8, 0)
+  else
+    side:SetPoint("TOPLEFT", win, "TOPRIGHT", -8, 0)
   end
-  SetCells(row, "GameFontHighlightSmall", data)
+  side:Show()
 end
 
 local function Draw()
   local headers = {}
   for i, col in ipairs(tab.columns) do headers[i] = col[1] end
-  SetCells(win.header, "GameFontNormalSmall", headers)
+  SetCells(win.header, "GameFontNormalSmall", tab.columns, headers)
   for _, t in ipairs(TABS) do t.button:SetEnabled(t ~= tab) end
   local rows, footer = tab.Rows()
   win.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
   win.empty:SetShown(rows[1] == nil)
   win.footer:SetText(footer)
   win.mine:SetShown(tab.Rows ~= CharacterRows)
+  for _, data in ipairs(rows) do
+    if data.id == selected then
+      ShowSide(data)
+      return
+    end
+  end
+  selected = nil
+  side:Hide()
 end
 
 Redraw = function()
   if win and win:IsShown() then Draw() end
 end
 
+-- Fills a list row from its data (see TABS); sets it up the first time.
+local function InitRow(row, data)
+  row.data = data
+  if not row.mark then
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+    row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+    row.mark = row:CreateTexture(nil, "BACKGROUND") -- marks the row whose details are open
+    row.mark:SetAllPoints()
+    row.mark:SetColorTexture(1, 0.82, 0, 0.18)
+    row:SetScript("OnClick", function(self, mouse)
+      if mouse == "RightButton" then
+        MenuUtil.CreateContextMenu(self, function(_, root) self.data.menu(root) end)
+        return
+      end
+      selected = selected ~= self.data.id and self.data.id or nil
+      Draw()
+    end)
+  end
+  row.mark:SetShown(data.id == selected)
+  SetCells(row, "GameFontHighlightSmall", tab.columns, data)
+end
+
+-- Fills a details row: a label and its value, or a label over both columns.
+local function InitSideRow(row, data)
+  SetCells(row, "GameFontHighlightSmall", SIDE_COLUMNS, data)
+  if not data[2] then row.cells[1]:SetWidth(SIDE_COLUMNS[1][2] + GAP + SIDE_COLUMNS[2][2]) end
+end
+
+-- A scrolling list filling parent from top px below its top edge to bottom
+-- px above its bottom edge. Init(row, data) fills a row of type kind.
+local function List(parent, top, bottom, kind, Init)
+  local list = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+  list:SetPoint("TOPLEFT", 18, -top)
+  list:SetPoint("BOTTOMRIGHT", -34, bottom)
+  local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
+  bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
+  local view = CreateScrollBoxListLinearView()
+  view:SetElementExtent(ROW_H)
+  view:SetElementInitializer(kind, Init)
+  ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
+  return list
+end
+
 local function BuildWindow()
-  win = ns.Window("FAATrackerFrame", 890, 480, "Instance Tracker")
+  win = ns.Window("FAATrackerFrame", 520, 368, "Instance Tracker")
   -- Tabs: the open one is disabled, which shows it in gold.
   local x = 18
   for _, t in ipairs(TABS) do
@@ -674,57 +744,59 @@ local function BuildWindow()
     b:SetHighlightFontObject("GameFontHighlight")
     b:SetDisabledFontObject("GameFontNormal")
     b:SetText(t.label)
-    b:SetSize(b:GetTextWidth() + 8, 22)
-    b:SetPoint("TOPLEFT", x, -38)
+    b:SetSize(b:GetTextWidth() + 8, 18)
+    b:SetPoint("TOPLEFT", x, -36)
     b:SetScript("OnClick", function()
       tab = t
       Draw()
     end)
-    x = x + b:GetWidth() + 14
+    x = x + b:GetWidth() + 10
     t.button = b
   end
   tab = TABS[1]
 
   win.header = CreateFrame("Frame", nil, win)
-  win.header:SetPoint("TOPLEFT", 18, -64)
-  win.header:SetPoint("RIGHT", -38, 0)
-  win.header:SetHeight(18)
+  win.header:SetPoint("TOPLEFT", 18, -57)
+  win.header:SetPoint("RIGHT", -34, 0)
+  win.header:SetHeight(16)
   local rule = win:CreateTexture(nil, "ARTWORK")
   rule:SetPoint("TOPLEFT", win.header, "BOTTOMLEFT")
   rule:SetPoint("TOPRIGHT", win.header, "BOTTOMRIGHT")
   rule:SetHeight(1)
   rule:SetColorTexture(1, 0.82, 0, 0.35)
 
-  win.list = CreateFrame("Frame", nil, win, "WowScrollBoxList")
-  win.list:SetPoint("TOPLEFT", 18, -86)
-  win.list:SetPoint("BOTTOMRIGHT", -38, 46)
-  local bar = CreateFrame("EventFrame", nil, win, "MinimalScrollBar")
-  bar:SetPoint("TOPLEFT", win.list, "TOPRIGHT", 6, 0)
-  bar:SetPoint("BOTTOMLEFT", win.list, "BOTTOMRIGHT", 6, 0)
-  local view = CreateScrollBoxListLinearView()
-  view:SetElementExtent(ROW_H)
-  view:SetElementInitializer("Button", InitRow)
-  ScrollUtil.InitScrollBoxListWithScrollBar(win.list, bar, view)
+  win.list = List(win, 76, 36, "Button", InitRow)
   win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   win.empty:SetPoint("CENTER", win.list)
   win.empty:SetText("Nothing here yet.")
+  win.footer = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  win.footer:SetPoint("BOTTOMLEFT", 22, 18)
+  win.footer:SetPoint("RIGHT", -22, 0)
+  win.footer:SetJustifyH("LEFT")
+  win.footer:SetWordWrap(false)
 
   win.mine = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
-  win.mine:SetSize(24, 24)
-  win.mine:SetPoint("BOTTOMRIGHT", -150, 15)
+  win.mine:SetSize(20, 20)
   win.mine:SetChecked(db.itMine)
   win.mine:SetScript("OnClick", function(self)
     db.itMine = self:GetChecked()
     Draw()
   end)
   local label = win.mine:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  label:SetPoint("LEFT", win.mine, "RIGHT", 2, 0)
+  label:SetPoint("TOPRIGHT", win, "TOPRIGHT", -36, -40)
   label:SetText("This character only")
-  win.footer = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  win.footer:SetPoint("BOTTOMLEFT", 22, 22)
-  win.footer:SetPoint("RIGHT", win.mine, "LEFT", -10, 0)
-  win.footer:SetJustifyH("LEFT")
-  win.footer:SetWordWrap(false)
+  win.mine:SetPoint("RIGHT", label, "LEFT", -2, 0)
+
+  -- The details window is part of the list's: it moves and closes with it.
+  side = ns.Window(nil, SIDE_W, 368, "")
+  side:SetParent(win)
+  side:SetScript("OnDragStart", function() win:StartMoving() end)
+  side:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
+  side.close:SetScript("OnClick", function()
+    selected = nil
+    Draw()
+  end)
+  side.list = List(side, 40, 18, "Frame", InitSideRow)
 
   -- The times left count down while it is open.
   local ticker
