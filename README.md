@@ -87,7 +87,7 @@ Both share one window as two tabs, and their settings are on the **Inspection** 
 
 Only buffs that matter are counted. If your raid doesn't need food, flasks, elixirs or weapon enhancements, untick them under **Required consumables** on the **Inspection** tab. Tick **Flask or Elixirs** there to pass anyone with a flask, or with 2 elixirs (you can change the number) and no flask. Buffs that do nothing for a class (like Intellect on a Warrior) are ignored, and only buffs your group can give count: no Intellect without a mage, and only as many Blessings as you have Paladins.
 
-**With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Sanctuary only counts when it's assigned in PallyPower.
+**With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Sanctuary only counts when it's assigned in PallyPower. The **Inspection** tab says whether PallyPower was found.
 
 The ring around the inside of the window is **green** when everyone has every buff that counts and **red** when anyone is missing one. No ring means someone can't be checked (offline, out of range or in combat) and no one else is missing anything.
 

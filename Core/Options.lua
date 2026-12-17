@@ -1126,8 +1126,21 @@ function ns.BuildOptions()
     Heading("Buff Inspection")
     Text("A row per player: ready answer, food, flask, elixirs, weapon stones or oils, the class buffs your"
       .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing."
-      .. " The window's edge lights up green when everyone has everything, red when anyone is missing a buff."
-      .. " Blessings follow PallyPower's assignments if you use it.")
+      .. " The window's edge lights up green when everyone has everything, red when anyone is missing a buff.")
+    -- Whether PallyPower is there to read assignments from (see BuffCheck.lua),
+    -- checked each time the page shows.
+    Heading("PallyPower")
+    local pally = Text("")
+    pages.inspection:SetScript("OnShow", function()
+      if not PallyPower then
+        pally:SetText("|cffff6b6bNot found.|r Blessings are counted by how many paladins are in your group.")
+      elseif not (PallyPower.opt and PallyPower.opt.enabled) then
+        pally:SetText("|cffff6b6bFound, but turned off in its options.|r Blessings are counted by how many paladins"
+          .. " are in your group.")
+      else
+        pally:SetText("|cff6fd46fFound.|r Blessings follow its assignments once a paladin in your group has one.")
+      end
+    end)
     Heading("Gear Inspection")
     Text("Everyone's gear with item levels. Enchantable pieces are outlined green (enchanted), red (not) or"
       .. " orange (an enchant that likely doesn't suit the class).")

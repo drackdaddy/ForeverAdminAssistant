@@ -13,6 +13,7 @@ ns.CHANGELOG = {
   { version = "2.0.0", date = "2026-12-16",
     added = {
       "Buff Inspection works with the PallyPower addon. When you have PallyPower and blessings are assigned in it, each player is checked for exactly the blessings assigned to them, including single-player assignments. FAA only reads the assignments, and checks them again every time it checks buffs.",
+      "PallyPower status (Inspection tab): says whether the addon was found, so you know if FAA can check its assignments.",
       "Required consumables (Inspection tab): untick Food, Flask, Elixirs or Weapon enhancement if your raid doesn't need it, and Buff Inspection never counts it as missing.",
       "Flask or Elixirs (Inspection tab, off by default): a raider passes with a flask, or with 2 elixirs and no flask. You can change how many elixirs it takes.",
       "Buff Inspection: a ring around the inside of the window is green when everyone has every buff that counts, and red when anyone is missing one. No ring means someone can't be checked (offline, out of range or in combat) and no one else is missing anything.",
