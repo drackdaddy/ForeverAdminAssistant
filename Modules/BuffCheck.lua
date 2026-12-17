@@ -29,7 +29,7 @@ local db = ns.db
 --     never changed. Without assignments, only as many blessings count as
 --     there are paladins, since each gives a player one (no more than the
 --     blessings that do that player good), and Sanctuary never does.
---     With "A flask or enough elixirs" ticked there, the two are one check: a
+--     With "Flask or Elixirs" ticked there, the two are one check: a
 --     flask passes, and so do buffElixirs elixirs without one.
 --   Compact: a bar of how many of those buffs each member has and, in words,
 --     only the missing ones, each in the giving class's color. A blessing
@@ -426,7 +426,7 @@ local function Draw()
           counts, has = need > 0, need > 0 and done == need
           if done > 0 and not has then label = label .. (" (%d of %d)"):format(done, need) end
         elseif either and col.kind == "flask" then
-          has, label = passes, ("Flask or elixirs (%d of %d)"):format(#kinds.elixir, db.buffElixirs)
+          has, label = passes, ("Flask or Elixirs (%d of %d)"):format(#kinds.elixir, db.buffElixirs)
         elseif either and col.kind == "elixir" then
           counts = false -- checked with the flask
         end
