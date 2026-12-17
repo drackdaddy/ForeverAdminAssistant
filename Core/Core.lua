@@ -76,6 +76,7 @@ local defaults = {
   buffWindow = true, buffOpen = false, buffCompact = false, -- buffCompact: compact view
   buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
   buffFood = true, buffFlask = true, buffElixir = true, buffWeapon = true, -- the consumables the raid requires
+  buffEither = false, buffElixirs = 2, -- a flask, or this many elixirs without one, is enough
   -- Raid cooldowns: tracker window, its spot, and the spells tracked ([key] = true, see Cooldowns.lua)
   cdOn = false, cdGroupOnly = true, cdLocked = false, cdCompact = false, -- cdCompact: one line per spell
   cdPos = { point = "CENTER", x = -360, y = 80 },

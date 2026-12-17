@@ -23,7 +23,7 @@ local db = ns.db
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
---   buffWeapon, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
+--   buffWeapon, buffEither, buffElixirs, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
 --   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
 --------------------------------------------------------------------------------
@@ -1113,6 +1113,12 @@ function ns.BuildOptions()
     Toggle("Food", "buffFood", ns.RefreshBuffCheck)
     Toggle("Flask", "buffFlask", ns.RefreshBuffCheck)
     Toggle("Elixirs", "buffElixir", ns.RefreshBuffCheck)
+    Toggle("A flask or enough elixirs", "buffEither", ns.RefreshBuffCheck, function()
+      return not (db.buffFlask and db.buffElixir)
+    end)
+    Stepper("Elixirs needed", "buffElixirs", 1, 5, 1, ns.RefreshBuffCheck, function()
+      return not (db.buffEither and db.buffFlask and db.buffElixir)
+    end, 190)
     Toggle("Weapon enhancement", "buffWeapon", ns.RefreshBuffCheck)
     Note("Untick what your raid doesn't need: Buff Inspection then never counts it as missing.")
 
@@ -1120,6 +1126,7 @@ function ns.BuildOptions()
     Heading("Buff Inspection")
     Text("A row per player: ready answer, food, flask, elixirs, weapon stones or oils, the class buffs your"
       .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing."
+      .. " The window's edge lights up green when everyone has everything, red when anyone is missing a buff."
       .. " Blessings follow PallyPower's assignments if you use it.")
     Heading("Gear Inspection")
     Text("Everyone's gear with item levels. Enchantable pieces are outlined green (enchanted), red (not) or"

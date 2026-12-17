@@ -29,6 +29,8 @@ local db = ns.db
 --     never changed. Without assignments, only as many blessings count as
 --     there are paladins, since each gives a player one (no more than the
 --     blessings that do that player good), and Sanctuary never does.
+--     With "A flask or enough elixirs" ticked there, the two are one check: a
+--     flask passes, and so do buffElixirs elixirs without one.
 --   Compact: a bar of how many of those buffs each member has and, in words,
 --     only the missing ones, each in the giving class's color. A blessing
 --     assigned in PallyPower is followed by its paladin's first name.
@@ -36,6 +38,10 @@ local db = ns.db
 -- "missing", not counted; the icon still shows when they have one):
 -- Intellect, Wisdom and Spirit for Warriors and Rogues, Might for Mages,
 -- Priests and Warlocks. A blessing assigned in PallyPower always counts.
+-- A ring inside the window's edge, in both views: red while anyone is missing
+-- a buff that counts, green when everyone has them all, none when no one is
+-- known to miss any but someone can't be checked (offline, out of range or
+-- hidden in combat).
 -- Members out of range say so; buffs the game keeps secret (in combat) count
 -- as unknown, never as missing. It updates while open, and Refresh reads
 -- everything again. /faa buffs opens it.
@@ -61,7 +67,7 @@ local db = ns.db
 --   GROUP_ROSTER_UPDATE, UNIT_AURA (only while the tab shows: it fires
 --   constantly in raids)
 -- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose, buffFood,
---   buffFlask, buffElixir, buffWeapon
+--   buffFlask, buffElixir, buffWeapon, buffEither, buffElixirs
 -- Read from PallyPower: PallyPower_Assignments, PallyPower_NormalAssignments
 --------------------------------------------------------------------------------
 -- Flask buffs: any name with "Flask" in it, and these (named after their
@@ -130,7 +136,7 @@ local ppColumn = {} -- [PallyPower's blessing number] = its column's index
 local assigned
 local headIcons = {} -- the header icon of each column
 local GRID_W, ROW_W
-local page, body, toggle -- page: the Buff Inspection tab (see Inspection.lua)
+local page, body, toggle, ring -- page: the Buff Inspection tab (see Inspection.lua)
 local rows, expandedOnly, compactOnly = {}, {}, {}
 local durability = {} -- [name key] = percent, as each FAA user reported it
 -- [name key] = { main hand, off hand }: the GetTime() each weapon enhancement
@@ -319,8 +325,8 @@ local function Draw()
   for _, r in ipairs(compactOnly) do r:SetShown(compact) end
   toggle:SetChecked(compact)
 
-  local list = {}
-  for _, unit in ipairs(ns.GroupUnits()) do
+  local list, units = {}, ns.GroupUnits()
+  for _, unit in ipairs(units) do
     local name = ns.FullName(unit)
     if name then list[#list + 1] = { unit = unit, name = name, class = select(2, UnitClass(unit)) } end
   end
@@ -345,6 +351,12 @@ local function Draw()
     headIcons[c]:SetAlpha(Possible(c, col) and 1 or 0.35)
   end
 
+  -- Whether a flask or enough elixirs is one check instead of two.
+  local either = db.buffEither and db.buffFlask and db.buffElixir
+  -- For the ring: whether anyone misses a buff, and whether anyone can't be
+  -- checked (the game keeps some names secret in combat, which leaves them out
+  -- of list).
+  local lacking, unsure = false, #list < #units
   for i, row in ipairs(rows) do
     local e = list[i]
     row:SetShown(e ~= nil)
@@ -358,6 +370,7 @@ local function Draw()
       local w = weapons[ns.Key(e.name)]
       row.note:SetText(inRange and "" or "out of range")
 
+      local passes = either and (kinds.flask[1] ~= nil or #kinds.elixir >= db.buffElixirs)
       -- Whether this member should have column c's buff.
       local function Counts(c, col)
         if col.pp and assigned then return e.want[c] ~= nil end
@@ -384,6 +397,7 @@ local function Draw()
       for c, col in ipairs(columns) do
         local g = col.group
         local enough = g.perGiver and not assigned and (blessed[g] or 0) >= (blessings[g] or 0)
+        if passes and (col.kind == "flask" or col.kind == "elixir") then enough = true end
         local counts = Counts(c, col) and not enough
         if col.kind == "weapon" then
           local need, done, aura = 0, 0, nil
@@ -411,6 +425,10 @@ local function Draw()
           if w then need, done = WeaponState(w, col.icon) end
           counts, has = need > 0, need > 0 and done == need
           if done > 0 and not has then label = label .. (" (%d of %d)"):format(done, need) end
+        elseif either and col.kind == "flask" then
+          has, label = passes, ("Flask or elixirs (%d of %d)"):format(#kinds.elixir, db.buffElixirs)
+        elseif either and col.kind == "elixir" then
+          counts = false -- checked with the flask
         end
         if counts and Counts(c, col) and (assigned or not col.group.perGiver) then
           count = count + 1
@@ -429,6 +447,11 @@ local function Draw()
         if got < n and known then
           missing[#missing + 1] = GroupColor(g):WrapTextInColorCode(("Blessings (%d of %d)"):format(got, n))
         end
+      end
+      if not known then
+        unsure = true
+      elseif missing[1] then
+        lacking = true
       end
       row.summary:SetShown(compact and inRange)
       row.fill:SetShown(had > 0)
@@ -455,6 +478,8 @@ local function Draw()
     end
   end
   body:SetHeight(math.max(1, math.min(#list, MAX_ROWS) * ROW_H))
+  ring:SetShown(lacking or not unsure)
+  ring:SetBackdropBorderColor(lacking and 1 or 0.1, lacking and 0.1 or 1, 0.1)
 end
 
 -- Redraws the window if it is showing, after a change to what it shows.
@@ -542,6 +567,13 @@ end
 
 function ns.BuildBuffCheck()
   page = ns.InspectionPage("buffs", "Buff Inspection", ROW_W + 54, 560, ns.OpenBuffCheck)
+  -- The red or green ring just inside the window's border, under its X.
+  ring = CreateFrame("Frame", nil, page, "BackdropTemplate")
+  ring:SetPoint("TOPLEFT", 11, -11)
+  ring:SetPoint("BOTTOMRIGHT", -11, 11)
+  ring:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 3 })
+  local close = page:GetParent().close
+  close:SetFrameLevel(ring:GetFrameLevel() + 1)
   -- "Compact view" checkbox at the top right: ticked shows the compact view.
   local toggleLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   toggleLabel:SetPoint("TOPRIGHT", -34, -18)
