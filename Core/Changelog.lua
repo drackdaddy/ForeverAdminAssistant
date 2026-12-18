@@ -10,6 +10,19 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.0.0", date = "2026-12-17",
+    added = {
+      "Buff Inspection works with the PallyPower addon. When you have PallyPower and blessings are assigned in it, each player is checked for exactly the blessings assigned to them, including single-player assignments. FAA only reads the assignments, and checks them again every time it checks buffs.",
+      "PallyPower status (Inspection tab): says whether the addon was found, so you know if FAA can check its assignments.",
+      "Required consumables (Inspection tab): untick Food, Flask, Elixirs or Weapon enhancement if your raid doesn't need it, and Buff Inspection never counts it as missing.",
+      "Flask or Elixirs (Inspection tab, off by default): a raider passes with a flask, or with 2 elixirs and no flask. You can change how many elixirs it takes.",
+      "Buff Inspection: a ring around the inside of the window is green when everyone has every buff that counts, and red when anyone is missing one. No ring means someone can't be checked (offline, out of range or in combat) and no one else is missing anything.",
+      "Buff Inspection: a Blessing of Sanctuary column. It only counts for players assigned it in PallyPower.",
+    },
+    changed = {
+      "With PallyPower assignments, the compact view names each missing blessing and the paladin assigned to it, like \"Kings (Uther)\", instead of a count. Long lists wrap onto more lines. Without PallyPower, or with nothing assigned, blessings are counted as before: one per paladin in the group.",
+    },
+  },
   { version = "1.0.7", date = "2026-12-16",
     added = {
       "Instance Tracker (new tab, off by default; open it with /faa runs or Shift + right-click on the minimap icon). Logs your last 50 dungeon, raid and battleground runs across all characters. You can change how many it keeps.",

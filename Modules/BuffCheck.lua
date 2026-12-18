@@ -10,7 +10,7 @@ local db = ns.db
 -- remembered:
 --   Expanded: a grid with a column for Food, Flask, Elixirs and each class
 --     buff kept on all raid long: Intellect, Fortitude, Spirit, Shadow
---     Protection, Mark of the Wild and the five Blessings. Columns are grouped
+--     Protection, Mark of the Wild and the six Blessings. Columns are grouped
 --     under the giving class's icon, with a class-colored underline and a
 --     faint band of that color behind them, and each column is headed by its
 --     buff's icon (hover it for the buff's name). Until someone in the group
@@ -19,16 +19,29 @@ local db = ns.db
 --     when under 5 minutes; hover for its tooltip); a missing one a dim red x.
 --     The Flask and Elixirs cells show the first one with "+n" for more;
 --     hovering lists every flask or elixir that member has.
---   What counts: a class's buffs only when someone of that class is in the
---     group (the other headers are greyed out, their cells never a red x),
---     and blessings only as many as there are paladins, since each gives a
---     player one (no more than the blessings that do that player good).
+--   What counts: Food, Flask, Elixirs and Weapon only while ticked as required
+--     on the Inspection options tab, and a class's buffs only when someone of
+--     that class is in the group (the other headers are greyed out, their
+--     cells never a red x).
+--     Blessings follow PallyPower's assignments when that addon is loaded and
+--     a paladin in the group has one: each member should have exactly what's
+--     assigned to them. Its saved tables are read again on every redraw and
+--     never changed. Without assignments, only as many blessings count as
+--     there are paladins, since each gives a player one (no more than the
+--     blessings that do that player good), and Sanctuary never does.
+--     With "Flask or Elixirs" ticked there, the two are one check: a
+--     flask passes, and so do buffElixirs elixirs without one.
 --   Compact: a bar of how many of those buffs each member has and, in words,
---     only the missing ones, each in the giving class's color.
+--     only the missing ones, each in the giving class's color. A blessing
+--     assigned in PallyPower is followed by its paladin's first name.
 -- Buffs that do nothing for a member's class are ignored for them (never
 -- "missing", not counted; the icon still shows when they have one):
 -- Intellect, Wisdom and Spirit for Warriors and Rogues, Might for Mages,
--- Priests and Warlocks.
+-- Priests and Warlocks. A blessing assigned in PallyPower always counts.
+-- A ring inside the window's edge, in both views: red while anyone is missing
+-- a buff that counts, green when everyone has them all, none when no one is
+-- known to miss any but someone can't be checked (offline, out of range or
+-- hidden in combat).
 -- Members out of range say so; buffs the game keeps secret (in combat) count
 -- as unknown, never as missing. It updates while open, and Refresh reads
 -- everything again. /faa buffs opens it.
@@ -53,7 +66,9 @@ local db = ns.db
 -- Events: READY_CHECK, READY_CHECK_CONFIRM, READY_CHECK_FINISHED,
 --   GROUP_ROSTER_UPDATE, UNIT_AURA (only while the tab shows: it fires
 --   constantly in raids)
--- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose
+-- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose, buffFood,
+--   buffFlask, buffElixir, buffWeapon, buffEither, buffElixirs
+-- Read from PallyPower: PallyPower_Assignments, PallyPower_NormalAssignments
 --------------------------------------------------------------------------------
 -- Flask buffs: any name with "Flask" in it, and these (named after their
 -- effect). Elixir buffs: any name with "Elixir" in it, and these.
@@ -69,12 +84,16 @@ local I = "Interface\\Icons\\"
 -- for consumables) and its columns: short label (the compact view's word),
 -- the buff names that fill it (or kind "flask"/"elixir"), the classes it is
 -- ignored for and the header icon (the game's usual icon for the buff).
+-- Consumables also have need, the setting that says the raid requires them.
+-- Blessings also have pp, PallyPower's number for them; with assignedOnly, one
+-- counts only when assigned there.
 local GROUPS = {
   { cols = {
-    { label = "Food", names = { "Well Fed" }, icon = I .. "Spell_Misc_Food" },
-    { label = "Flask", kind = "flask", icon = I .. "INV_Potion_62" },
-    { label = "Elixirs", kind = "elixir", icon = I .. "INV_Potion_32" },
-    { label = "Weapon", kind = "weapon", icon = I .. "INV_Stone_SharpeningStone_05" } } },
+    { label = "Food", need = "buffFood", names = { "Well Fed" }, icon = I .. "Spell_Misc_Food" },
+    { label = "Flask", need = "buffFlask", kind = "flask", icon = I .. "INV_Potion_62" },
+    { label = "Elixirs", need = "buffElixir", kind = "elixir", icon = I .. "INV_Potion_32" },
+    { label = "Weapon", need = "buffWeapon", kind = "weapon",
+      icon = I .. "INV_Stone_SharpeningStone_05" } } },
   { class = "MAGE", icon = "mage", cols = {
     { label = "Int", names = { "Arcane Intellect", "Arcane Brilliance" }, skip = NO_MANA,
       icon = I .. "Spell_Holy_MagicalSentry" } } },
@@ -88,15 +107,18 @@ local GROUPS = {
     { label = "Mark", names = { "Mark of the Wild", "Gift of the Wild" }, icon = I .. "Spell_Nature_Regeneration" } } },
   -- Each paladin gives each player one blessing (perGiver).
   { class = "PALADIN", icon = "paladin", perGiver = true, cols = {
-    { label = "Kings", names = { "Blessing of Kings", "Greater Blessing of Kings" }, icon = I .. "Spell_Magic_MageArmor" },
-    { label = "Might", names = { "Blessing of Might", "Greater Blessing of Might" }, skip = CASTERS,
+    { label = "Kings", pp = 3, names = { "Blessing of Kings", "Greater Blessing of Kings" },
+      icon = I .. "Spell_Magic_MageArmor" },
+    { label = "Might", pp = 2, names = { "Blessing of Might", "Greater Blessing of Might" }, skip = CASTERS,
       icon = I .. "Spell_Holy_FistOfJustice" },
-    { label = "Wisdom", names = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }, skip = NO_MANA,
+    { label = "Wisdom", pp = 1, names = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }, skip = NO_MANA,
       icon = I .. "Spell_Holy_SealOfWisdom" },
-    { label = "Light", names = { "Blessing of Light", "Greater Blessing of Light" },
+    { label = "Light", pp = 5, names = { "Blessing of Light", "Greater Blessing of Light" },
       icon = I .. "Spell_Holy_PrayerOfHealing02" },
-    { label = "Salv", names = { "Blessing of Salvation", "Greater Blessing of Salvation" },
-      icon = I .. "Spell_Holy_SealOfSalvation" } } },
+    { label = "Salv", pp = 4, names = { "Blessing of Salvation", "Greater Blessing of Salvation" },
+      icon = I .. "Spell_Holy_SealOfSalvation" },
+    { label = "Sanc", pp = 6, names = { "Blessing of Sanctuary", "Greater Blessing of Sanctuary" }, assignedOnly = true,
+      icon = I .. "Spell_Nature_LightningShield" } } },
 }
 local STATUS = {
   ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
@@ -108,9 +130,13 @@ local ICON, COL, GROUP_GAP, ROW_H, MAX_ROWS = 28, 34, 10, 38, 40 -- icons and ro
 local NAME_X, READY_X, GRID_X = 4, 160, 192 -- row positions, px from its left
 local BAR_W = 120 -- compact view's buff bar
 local columns = {} -- every column in order (GROUPS' entries), with its x and group
+local ppColumn = {} -- [PallyPower's blessing number] = its column's index
+-- The blessing columns PallyPower assigns to anyone ([column index] = true), as
+-- of the last redraw; nil while blessings go by the number of paladins.
+local assigned
 local headIcons = {} -- the header icon of each column
 local GRID_W, ROW_W
-local page, body, toggle -- page: the Buff Inspection tab (see Inspection.lua)
+local page, body, toggle, ring -- page: the Buff Inspection tab (see Inspection.lua)
 local rows, expandedOnly, compactOnly = {}, {}, {}
 local durability = {} -- [name key] = percent, as each FAA user reported it
 -- [name key] = { main hand, off hand }: the GetTime() each weapon enhancement
@@ -126,6 +152,7 @@ do -- lay out the columns once
     for _, col in ipairs(g.cols) do
       col.skip, col.group, col.x = col.skip or {}, g, x
       columns[#columns + 1] = col
+      if col.pp then ppColumn[col.pp] = #columns end
       x = x + COL
     end
     g.w = x - g.x
@@ -259,14 +286,47 @@ local function Fill(b, unit, aura, known, list)
   b.x:SetShown(not aura and known)
 end
 
+-- Reads PallyPower's assignments. Sets want on every entry of list (the group's
+-- members, as Draw lists them): [column index] = the first name of the paladin
+-- who should give it ("A/B" when several are) for each blessing they should
+-- have. What a paladin is assigned for one player replaces what they are
+-- assigned for that player's class. Only paladins in the group count:
+-- PallyPower keeps old assignments of guild paladins. Blessing of Sacrifice (a
+-- short one, with no column) is nothing to wait for.
+-- Returns the columns assigned to anyone, or nil when PallyPower isn't loaded,
+-- is turned off in its options, or has nothing assigned to these paladins.
+local function ReadAssignments(list)
+  if not (PallyPower and PallyPower.opt and PallyPower.opt.enabled) then return end
+  local used, configured = {}, false
+  for _, e in ipairs(list) do e.want = {} end
+  for _, pally in ipairs(list) do
+    if pally.class == "PALADIN" then
+      local byClass = PallyPower_Assignments[pally.name] or {}
+      local byPlayer = PallyPower_NormalAssignments[pally.name] or {}
+      -- Assigned to a class no one here plays still means PallyPower is in use.
+      for _, blessing in pairs(byClass) do configured = configured or blessing > 0 end
+      local first = pally.name:match("^%S+")
+      for _, e in ipairs(list) do
+        local class = PallyPower.ClassToID[e.class]
+        local c = ppColumn[byPlayer[class] and byPlayer[class][e.name] or byClass[class]]
+        if c then
+          e.want[c] = e.want[c] and e.want[c] .. "/" .. first or first
+          used[c], configured = true, true
+        end
+      end
+    end
+  end
+  return configured and used or nil
+end
+
 local function Draw()
   local compact = db.buffCompact
   for _, r in ipairs(expandedOnly) do r:SetShown(not compact) end
   for _, r in ipairs(compactOnly) do r:SetShown(compact) end
   toggle:SetChecked(compact)
 
-  local list = {}
-  for _, unit in ipairs(ns.GroupUnits()) do
+  local list, units = {}, ns.GroupUnits()
+  for _, unit in ipairs(units) do
     local name = ns.FullName(unit)
     if name then list[#list + 1] = { unit = unit, name = name, class = select(2, UnitClass(unit)) } end
   end
@@ -274,18 +334,29 @@ local function Draw()
   durability[ns.Key(ns.me)] = ns.MyDurability()
   SaveWeapons(ns.Key(ns.me), MyWeapons())
 
-  -- Class buffs only count when someone of that class is in the group; the
-  -- headers of the others are greyed out.
+  -- Consumables only count while required, class buffs when someone of that
+  -- class is in the group; the headers of the others are greyed out.
   local givers = {} -- [class] = how many are in the group
   for _, e in ipairs(list) do
     if e.class then givers[e.class] = (givers[e.class] or 0) + 1 end
   end
-  local function Possible(col) return not col.group.class or givers[col.group.class] ~= nil end
+  assigned = ReadAssignments(list)
+  local function Possible(c, col)
+    if col.need then return db[col.need] end
+    if col.pp and assigned then return assigned[c] == true end
+    return not col.group.class or givers[col.group.class] ~= nil and not col.assignedOnly
+  end
   for c, col in ipairs(columns) do
-    headIcons[c]:SetDesaturated(not Possible(col))
-    headIcons[c]:SetAlpha(Possible(col) and 1 or 0.35)
+    headIcons[c]:SetDesaturated(not Possible(c, col))
+    headIcons[c]:SetAlpha(Possible(c, col) and 1 or 0.35)
   end
 
+  -- Whether a flask or enough elixirs is one check instead of two.
+  local either = db.buffEither and db.buffFlask and db.buffElixir
+  -- For the ring: whether anyone misses a buff, and whether anyone can't be
+  -- checked (the game keeps some names secret in combat, which leaves them out
+  -- of list).
+  local lacking, unsure = false, #list < #units
   for i, row in ipairs(rows) do
     local e = list[i]
     row:SetShown(e ~= nil)
@@ -299,38 +370,47 @@ local function Draw()
       local w = weapons[ns.Key(e.name)]
       row.note:SetText(inRange and "" or "out of range")
 
-      -- Blessings this member can get: one per paladin in the group, at most
-      -- one per blessing that does them good; and how many they have.
+      local passes = either and (kinds.flask[1] ~= nil or #kinds.elixir >= db.buffElixirs)
+      -- Whether this member should have column c's buff.
+      local function Counts(c, col)
+        if col.pp and assigned then return e.want[c] ~= nil end
+        return Possible(c, col) and not col.skip[e.class]
+      end
+
+      -- Without assignments, the blessings this member can get: one per paladin
+      -- in the group, at most one per blessing that does them good; and how many
+      -- they have.
       local blessings, blessed = {}, {}
       for c, col in ipairs(columns) do
         local g = col.group
-        if g.perGiver and not col.skip[e.class] then
+        if g.perGiver and not assigned and Counts(c, col) then
           blessings[g] = (blessings[g] or 0) + 1
           if found[c] then blessed[g] = (blessed[g] or 0) + 1 end
         end
       end
-      for g, n in pairs(blessings) do blessings[g] = math.min(n, givers[g.class] or 0) end
+      for g, n in pairs(blessings) do blessings[g] = math.min(n, givers[g.class]) end
 
       -- Expanded: one cell per column.
       row.grid:SetShown(not compact and inRange)
-      -- Buffs that do nothing for this member's class show only when they have
-      -- them, never as missing. So do buffs no one in the group can give and,
-      -- for blessings, ones past as many as the paladins can give.
+      -- Buffs this member shouldn't have show only when they have them, never as
+      -- missing. So do blessings past as many as the paladins can give.
       for c, col in ipairs(columns) do
         local g = col.group
-        local enough = g.perGiver and (blessed[g] or 0) >= (blessings[g] or 0)
-        if col.skip[e.class] or not Possible(col) or enough then
-          Fill(row.cells[c], e.unit, found[c], false)
-        elseif col.kind == "weapon" then
+        local enough = g.perGiver and not assigned and (blessed[g] or 0) >= (blessings[g] or 0)
+        if passes and (col.kind == "flask" or col.kind == "elixir") then enough = true end
+        local counts = Counts(c, col) and not enough
+        if col.kind == "weapon" then
           local need, done, aura = 0, 0, nil
           if w then need, done, aura = WeaponState(w, col.icon) end
-          Fill(row.cells[c], e.unit, aura, need > 0)
+          Fill(row.cells[c], e.unit, aura, counts and need > 0)
           row.cells[c].weapon = need > 0 and w or nil
-          if done > 0 and done < need then row.cells[c].more:SetText("|cffff4040" .. done .. "/" .. need .. "|r") end
+          if counts and done > 0 and done < need then
+            row.cells[c].more:SetText("|cffff4040" .. done .. "/" .. need .. "|r")
+          end
         else
-          Fill(row.cells[c], e.unit, found[c], known, col.kind and kinds[col.kind])
+          Fill(row.cells[c], e.unit, found[c], counts and known, col.kind and kinds[col.kind])
           -- Once someone has a buff, its header shows the real icon.
-          if found[c] and not col.kind then headIcons[c]:SetTexture(found[c].icon) end
+          if counts and found[c] and not col.kind then headIcons[c]:SetTexture(found[c].icon) end
         end
       end
 
@@ -345,17 +425,22 @@ local function Draw()
           if w then need, done = WeaponState(w, col.icon) end
           counts, has = need > 0, need > 0 and done == need
           if done > 0 and not has then label = label .. (" (%d of %d)"):format(done, need) end
+        elseif either and col.kind == "flask" then
+          has, label = passes, ("Flask or Elixirs (%d of %d)"):format(#kinds.elixir, db.buffElixirs)
+        elseif either and col.kind == "elixir" then
+          counts = false -- checked with the flask
         end
-        if counts and not col.skip[e.class] and not col.group.perGiver and Possible(col) then
+        if counts and Counts(c, col) and (assigned or not col.group.perGiver) then
           count = count + 1
           if has then
             had = had + 1
           elseif known then
+            if col.pp then label = label .. " (" .. e.want[c] .. ")" end
             missing[#missing + 1] = GroupColor(col.group):WrapTextInColorCode(label)
           end
         end
       end
-      -- Blessings count as many as the paladins can give.
+      -- Without assignments, blessings count as many as the paladins can give.
       for g, n in pairs(blessings) do
         local got = math.min(blessed[g] or 0, n)
         count, had = count + n, had + got
@@ -363,9 +448,14 @@ local function Draw()
           missing[#missing + 1] = GroupColor(g):WrapTextInColorCode(("Blessings (%d of %d)"):format(got, n))
         end
       end
+      if not known then
+        unsure = true
+      elseif missing[1] then
+        lacking = true
+      end
       row.summary:SetShown(compact and inRange)
       row.fill:SetShown(had > 0)
-      row.fill:SetWidth(math.max(1, BAR_W * had / count))
+      row.fill:SetWidth(math.max(1, BAR_W * had / math.max(1, count)))
       row.count:SetText(had .. " / " .. count .. " buffs")
       if not inRange then
         row.missing:SetText("")
@@ -388,6 +478,13 @@ local function Draw()
     end
   end
   body:SetHeight(math.max(1, math.min(#list, MAX_ROWS) * ROW_H))
+  ring:SetShown(lacking or not unsure)
+  ring:SetBackdropBorderColor(lacking and 1 or 0.1, lacking and 0.1 or 1, 0.1)
+end
+
+-- Redraws the window if it is showing, after a change to what it shows.
+function ns.RefreshBuffCheck()
+  if page:IsVisible() then Draw() end
 end
 
 local function Open()
@@ -419,7 +516,7 @@ ns.comm.DU = function(sender, payload)
   local key = ns.Key(sender)
   durability[key] = tonumber(pct)
   SaveWeapons(key, tonumber(main), tonumber(off))
-  if page:IsVisible() then Draw() end
+  ns.RefreshBuffCheck()
 end
 
 -- A group member asked for everyone's durability and weapons.
@@ -470,6 +567,13 @@ end
 
 function ns.BuildBuffCheck()
   page = ns.InspectionPage("buffs", "Buff Inspection", ROW_W + 54, 560, ns.OpenBuffCheck)
+  -- The red or green ring just inside the window's border, under its X.
+  ring = CreateFrame("Frame", nil, page, "BackdropTemplate")
+  ring:SetPoint("TOPLEFT", 11, -11)
+  ring:SetPoint("BOTTOMRIGHT", -11, 11)
+  ring:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 3 })
+  local close = page:GetParent().close
+  close:SetFrameLevel(ring:GetFrameLevel() + 1)
   -- "Compact view" checkbox at the top right: ticked shows the compact view.
   local toggleLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   toggleLabel:SetPoint("TOPRIGHT", -34, -18)
@@ -557,8 +661,15 @@ function ns.BuildBuffCheck()
         GameTooltip:SetText(col.names[1], GroupColor(col.group):GetRGB())
         for i = 2, #col.names do GameTooltip:AddLine("or " .. col.names[i]) end
       end
+      if col.need and not db[col.need] then
+        GameTooltip:AddLine("Not required (Inspection tab in /faa).", 0.6, 0.6, 0.6, true)
+      end
       local skipped = {}
-      for class in pairs(col.skip) do skipped[#skipped + 1] = LOCALIZED_CLASS_NAMES_MALE[class] end
+      if col.pp and assigned then
+        GameTooltip:AddLine("Counted for players assigned it in PallyPower.", 0.6, 0.6, 0.6, true)
+      else
+        for class in pairs(col.skip) do skipped[#skipped + 1] = LOCALIZED_CLASS_NAMES_MALE[class] end
+      end
       if skipped[1] then
         table.sort(skipped)
         GameTooltip:AddLine("Not counted for " .. table.concat(skipped, ", ") .. ".", 0.6, 0.6, 0.6, true)
@@ -640,8 +751,8 @@ function ns.BuildBuffCheck()
     row.missing = row.summary:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.missing:SetPoint("LEFT", GRID_X + BAR_W + 16, 0)
     row.missing:SetPoint("RIGHT", row, "LEFT", GRID_X + GRID_W + 4, 0)
+    row.missing:SetHeight(ROW_H - 2) -- long lists wrap inside the row
     row.missing:SetJustifyH("LEFT")
-    row.missing:SetWordWrap(false)
 
     row.repair = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.repair:SetPoint("LEFT", GRID_X + GRID_W + 12, 0)

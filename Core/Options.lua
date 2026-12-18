@@ -22,8 +22,9 @@ local db = ns.db
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
---   pullSec, pullSound, buffWindow, buffOpen, buffClose, amMarks, amModifier, amEnemies,
---   amResetCombat, amResetIdle, amRules, cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
+--   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
+--   buffWeapon, buffEither, buffElixirs, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
+--   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
 --   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -1108,11 +1109,38 @@ function ns.BuildOptions()
     gearButton:SetPoint("LEFT", buffButton, "RIGHT", 8, 0)
     gearButton:SetText("Gear Inspection")
     gearButton:SetScript("OnClick", ns.OpenInspect)
+    Heading("Required consumables")
+    Toggle("Food", "buffFood", ns.RefreshBuffCheck)
+    Toggle("Flask", "buffFlask", ns.RefreshBuffCheck)
+    Toggle("Elixirs", "buffElixir", ns.RefreshBuffCheck)
+    Toggle("Flask or Elixirs", "buffEither", ns.RefreshBuffCheck, function()
+      return not (db.buffFlask and db.buffElixir)
+    end)
+    Stepper("Elixirs needed", "buffElixirs", 1, 5, 1, ns.RefreshBuffCheck, function()
+      return not (db.buffEither and db.buffFlask and db.buffElixir)
+    end, 190)
+    Toggle("Weapon enhancement", "buffWeapon", ns.RefreshBuffCheck)
+    Note("Untick what your raid doesn't need: Buff Inspection then never counts it as missing.")
 
     Begin(right)
     Heading("Buff Inspection")
     Text("A row per player: ready answer, food, flask, elixirs, weapon stones or oils, the class buffs your"
-      .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing.")
+      .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing."
+      .. " The window's edge lights up green when everyone has everything, red when anyone is missing a buff.")
+    -- Whether PallyPower is there to read assignments from (see BuffCheck.lua),
+    -- checked each time the page shows.
+    Heading("PallyPower")
+    local pally = Text("")
+    pages.inspection:SetScript("OnShow", function()
+      if not PallyPower then
+        pally:SetText("|cffff6b6bNot found.|r Blessings are counted by how many paladins are in your group.")
+      elseif not (PallyPower.opt and PallyPower.opt.enabled) then
+        pally:SetText("|cffff6b6bFound, but turned off in its options.|r Blessings are counted by how many paladins"
+          .. " are in your group.")
+      else
+        pally:SetText("|cff6fd46fFound.|r Blessings follow its assignments once a paladin in your group has one.")
+      end
+    end)
     Heading("Gear Inspection")
     Text("Everyone's gear with item levels. Enchantable pieces are outlined green (enchanted), red (not) or"
       .. " orange (an enchant that likely doesn't suit the class).")
