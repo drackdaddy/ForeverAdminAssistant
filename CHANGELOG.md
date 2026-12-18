@@ -2,7 +2,7 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
-## 2.0.0 (2026-12-16)
+## 2.0.0 (2026-12-17)
 
 ### Added
 - Buff Inspection works with the PallyPower addon. When you have PallyPower and blessings are assigned in it, each player is checked for exactly the blessings assigned to them, including single-player assignments. FAA only reads the assignments, and checks them again every time it checks buffs.

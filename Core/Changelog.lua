@@ -10,7 +10,7 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
-  { version = "2.0.0", date = "2026-12-16",
+  { version = "2.0.0", date = "2026-12-17",
     added = {
       "Buff Inspection works with the PallyPower addon. When you have PallyPower and blessings are assigned in it, each player is checked for exactly the blessings assigned to them, including single-player assignments. FAA only reads the assignments, and checks them again every time it checks buffs.",
       "PallyPower status (Inspection tab): says whether the addon was found, so you know if FAA can check its assignments.",
