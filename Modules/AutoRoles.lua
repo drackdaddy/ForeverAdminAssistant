@@ -122,7 +122,10 @@ function ns.ApplyAutoRoles()
   queued = nil
   if not IsInRaid() then offered = nil end
   if not (IsInRaid() and UnitIsGroupLeader("player")) then
-    if picker then picker:Hide() end
+    -- The window holds secure buttons, so the game only lets it hide out of
+    -- combat. In combat it's already closed; just don't bring it back.
+    reopen = nil
+    if picker and picker:IsShown() and not InCombatLockdown() then picker:Hide() end
     return
   end
   if InCombatLockdown() then

@@ -2,6 +2,18 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.1.0 (2026-12-19)
+
+### Added
+- Raid Cooldowns: under Soulstone, see who in the group has a Soulstone on them and how long it has left, from anyone's stone, FAA or not. It shows in the window (in compact view, in the Soulstone tooltip) and when you click Soulstone to post to chat. In combat the game can hide buffs, so a stone used mid-fight may stay listed until the fight ends.
+
+### Fixed
+- Leaving a raid, or giving away raid lead, during combat no longer causes an "action blocked" error from the Set Main Tanks window. The window also no longer tries to come back after combat if you're no longer leading.
+- Raid Cooldowns: an FAA user's cooldown now shows for the rest of the raid as soon as they use it, even in combat, instead of only after the fight. In boss fights the game holds addon messages until the fight ends, as before.
+- Raid Cooldowns: times are right even when a report had to wait for a boss fight to end. Before, the time left counted from when the report arrived, so it showed longer than it really was.
+- Raid Cooldowns: a player who joins mid-fight, or whose name the game hadn't loaded yet, no longer goes missing from the window until their cooldowns change.
+- Raid Cooldowns: with the window showing before you join a group, you now get everyone's cooldowns when you join.
+
 ## 2.0.0 (2026-12-17)
 
 ### Added
