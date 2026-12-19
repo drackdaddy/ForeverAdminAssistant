@@ -12,12 +12,13 @@ local db = ns.db
 --   FAA users: each FAA reads its own player's cooldowns (talents included),
 --     reagents (seed, Ankh, soulstone, Symbol of Divinity) and soulstone
 --     target, and sends them to the group (addon message CD) when they change
---     and when someone asks (CR, see ns.Ask in Core.lua). Every FAA user sends
---     them, tracker on or not, so the leader sees them. CD also carries the
---     sender's FAA version.
---     To stay light in fights, FAA reads and sends these out of combat only
---     (your own casts still count at once), and doesn't watch cooldowns or
---     bags at all when you know none of the tracked spells.
+--     and when someone asks (CR, see ns.Ask in Core.lua), and asks for
+--     everyone's on joining a group. Every FAA user sends them, tracker on or
+--     not, so the leader sees them. CD also carries the sender's FAA version.
+--     To stay light in fights, FAA reads cooldowns and bags out of combat
+--     only, and not at all when you know none of the tracked spells. A cast
+--     of yours in combat is sent at once with the spell's base cooldown; the
+--     exact time follows when combat ends.
 --   Everyone else: a cast the game shows (UNIT_SPELLCAST_SUCCEEDED; skipped
 --     when the game keeps it secret) starts the spell's base cooldown, marked
 --     "~" because talents can shorten it. Who has a spell is guessed from
@@ -25,7 +26,12 @@ local db = ns.db
 --   The game gives addons no combat log on Forever, so nothing else is read.
 -- Addon messages wait while the game locks chat messaging (boss encounters),
 -- so an FAA user's report from a boss fight arrives when it ends; a cast the
--- game shows counts at once.
+-- game shows counts at once. Each CD carries the server time it was made at,
+-- so a report that waited still shows the right time left.
+-- Soulstones in place: under Soulstone, who in the group has a Soulstone on
+-- them and its time left, read from their buffs while the window draws (only
+-- when Soulstone is tracked). In combat, or out of sight, a buff the game
+-- won't show keeps what was last read; it is only taken off out of combat.
 -- A dead or offline player's cooldowns don't count as ready (Reincarnation
 -- still does while dead). Click a spell's line to post who has it ready to
 -- group chat; right-click the window for its menu. While it shows, it
@@ -85,23 +91,24 @@ local W, W_COMPACT, PAD, HEAD_H, LINE_H, INDENT = 230, 180, 8, 18, 14, 18
 local mine = {} -- [key] = { ends, nr, target }: your known tracked spells (ends: GetTime(), 0 when ready)
 local known = {} -- { e, id }: the tracked spells you know (id: the rank or Create Soulstone you know)
 local reports = {} -- [name key] = { [key] = { ends, nr, target } }, as each FAA user sent them
+local stones = {} -- [name key] = GetTime() the Soulstone on them wears off, as last read
 local seen = {} -- [name key] = { [key] = GetTime() the cooldown ends }, from casts the game showed
-local roster, byUnit, byKey = {}, {}, {} -- group members as last read: { unit, name, key, class, level, race }
+local roster, byUnit = {}, {} -- group members as last read: { unit, name, key, class, level, race }
 local win, lines, lastSig, pendingTarget, wasInGroup, scanSoon, myKey = nil, {}, nil, nil, nil, nil, nil
 local ticker, tickRate -- the window's redraw ticker and its seconds between redraws
 
 -- Reads the group into roster. Keeps the last one when the game keeps a name
 -- or level secret (in combat), so the window doesn't empty mid-fight.
 local function ReadRoster()
-  local list, units, keys = {}, {}, {}
+  local list, units = {}, {}
   for _, unit in ipairs(ns.GroupUnits()) do
     local name, level = ns.FullName(unit), UnitLevel(unit)
     if not name or issecretvalue(level) then return end
     local p = { unit = unit, name = name, key = ns.Key(name), class = select(2, UnitClass(unit)), level = level,
       race = select(2, UnitRace(unit)) }
-    list[#list + 1], units[unit], keys[p.key] = p, p, p
+    list[#list + 1], units[unit] = p, p
   end
-  roster, byUnit, byKey = list, units, keys
+  roster, byUnit = list, units
 end
 
 --------------------------------------------------------------------------------
@@ -143,18 +150,15 @@ local function CooldownEnds(e, id)
   return duration > 2 and start + duration or 0
 end
 
--- Sends your tracked spells to the group (CD): "version;key:seconds
--- left:no reagent (1/0):soulstone target;...". Only when they changed since the
--- last send, unless force (an answer to CR). Players with none send nothing.
--- Never in combat: an answer to CR waits for the scan when combat ends.
+-- Sends your tracked spells to the group (CD): "version;@:server
+-- time:0:;key:seconds left:no reagent (1/0):soulstone target;...". The "@"
+-- entry is shaped like a spell so FAA 2.0.0 and older skip it. Only when they
+-- changed since the last send, unless force (an answer to CR). Players with
+-- none send nothing.
 local function Share(force)
   local channel = ns.GroupChannel()
   if not channel then return end
-  if InCombatLockdown() then
-    if force then lastSig = nil end
-    return
-  end
-  local now, parts, sig = GetTime(), {}, {}
+  local now, parts, sig = GetTime(), { "@:" .. GetServerTime() .. ":0:" }, {}
   for _, e in ipairs(SPELLS) do
     local m = mine[e.key]
     if m then
@@ -165,7 +169,7 @@ local function Share(force)
     end
   end
   sig = table.concat(sig, ";")
-  if not parts[1] or (sig == lastSig and not force) then return end
+  if not parts[2] or (sig == lastSig and not force) then return end
   lastSig = sig
   ns.Send("CD", ns.version .. ";" .. table.concat(parts, ";"), channel)
 end
@@ -218,18 +222,23 @@ local function ScanSoon()
   end)
 end
 
--- A group member's tracked spells (see Share).
+-- A group member's tracked spells (see Share). Kept even when the sender
+-- isn't in roster yet (it isn't read in combat), so it shows once they are.
+-- Seconds left count from when it was sent ("@"), not when it arrived.
 ns.comm.CD = function(sender, payload)
-  local key = ns.Key(sender)
-  if not byKey[key] then return end
   local version, rest = payload:match("^([^;]*);?(.*)$")
   ns.SawVersion(sender, version)
-  local now, list = GetTime(), {}
+  local now, list, waited = GetTime(), {}, 0
   for spell, left, nr, target in rest:gmatch("([^:;]+):(%d+):(%d):([^;]*)") do
     left = tonumber(left)
-    list[spell] = { ends = left > 0 and now + left or 0, nr = nr == "1", target = target ~= "" and target or nil }
+    if spell == "@" then
+      waited = math.max(0, GetServerTime() - left)
+    else
+      left = left - waited
+      list[spell] = { ends = left > 0 and now + left or 0, nr = nr == "1", target = target ~= "" and target or nil }
+    end
   end
-  reports[key] = list
+  reports[ns.Key(sender)] = list
   Redraw()
 end
 
@@ -265,6 +274,38 @@ end
 local function Clock(sec)
   if sec >= 600 then return math.ceil(sec / 60) .. "m" end
   return ("%d:%02d"):format(math.floor(sec / 60), math.floor(sec % 60))
+end
+
+-- Name of the Soulstone buff (every rank's is the same).
+local STONE = C_Spell.GetSpellName(20707)
+
+-- Everyone in the group with a Soulstone on them, soonest to wear off first:
+-- each { p, left (seconds) }. Reads their buffs into stones first: a buff
+-- found sets it, and one found missing clears it, but only out of combat
+-- (in combat the game may hide it rather than show it gone).
+local function Stoned()
+  local now, list, canClear = GetTime(), {}, not InCombatLockdown()
+  for _, p in ipairs(roster) do
+    local visible = UnitIsVisible(p.unit)
+    if not issecretvalue(visible) and visible then
+      local aura = C_UnitAuras.GetAuraDataBySpellName(p.unit, STONE, "HELPFUL")
+      if aura and not issecretvalue(aura.expirationTime) then
+        stones[p.key] = aura.expirationTime
+      elseif not aura and canClear then
+        stones[p.key] = nil
+      end
+    end
+    local ends = stones[p.key]
+    if ends and ends > now then list[#list + 1] = { p = p, left = ends - now } end
+  end
+  table.sort(list, function(a, b) return a.left < b.left end)
+  return list
+end
+
+-- p's name in their class color.
+local function ClassName(p)
+  local color = p.class and C_ClassColor.GetClassColor(p.class)
+  return color and color:WrapTextInColorCode(p.name) or p.name
 end
 
 -- Everyone in the group with spell e, ready first, then soonest ready: each
@@ -303,9 +344,10 @@ local function Holders(e)
   return list, ready
 end
 
--- Posts who has spell e ready, and why the others aren't, to group chat (or
--- prints it when not in a group or while the game locks chat). Stops adding
--- names before the game's 255-character limit.
+-- Posts who has spell e ready, and why the others aren't (for Soulstone, also
+-- who has one on them), to group chat (or prints it when not in a group or
+-- while the game locks chat). Stops adding names before the game's
+-- 255-character limit.
 local function Announce(e)
   local list = Holders(e)
   local ready, other = {}, {}
@@ -324,6 +366,11 @@ local function Announce(e)
   end
   for i, entry in ipairs(other) do
     local add = (i == 1 and "; " or ", ") .. entry
+    if #text + #add > 250 then break end
+    text = text .. add
+  end
+  for i, st in ipairs(e.items and Stoned() or {}) do
+    local add = (i == 1 and "; stone on " or ", ") .. st.p.name .. " (" .. Clock(st.left) .. ")"
     if #text + #add > 250 then break end
     text = text .. add
   end
@@ -402,10 +449,9 @@ local function Line()
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(self.spell.label, 1, 1, 1)
     if db.cdCompact then
-      for _, h in ipairs((Holders(self.spell))) do
-        local color = h.p.class and C_ClassColor.GetClassColor(h.p.class)
-        local name = color and color:WrapTextInColorCode(h.p.name) or h.p.name
-        GameTooltip:AddDoubleLine(name, h.status)
+      for _, h in ipairs((Holders(self.spell))) do GameTooltip:AddDoubleLine(ClassName(h.p), h.status) end
+      for _, st in ipairs(self.spell.items and Stoned() or {}) do
+        GameTooltip:AddDoubleLine("|cffb48affStone|r " .. ClassName(st.p), "|cffb48aff" .. Clock(st.left) .. "|r")
       end
     end
     GameTooltip:AddLine("Click to post who has it ready to group chat.")
@@ -429,8 +475,9 @@ local function Line()
 end
 
 -- Draws every tracked spell someone in the group has, with a line per holder
--- (in compact view, none: the spell's line shows the soonest timer when no
--- one is ready), and fits the window's size to them. Then sets how often it
+-- and, under Soulstone, per player with one on them (in compact view, none:
+-- the spell's line shows the soonest timer when no one is ready), and fits
+-- the window's size to them. Then sets how often it
 -- redraws: every second while a timer counts down, else every 5 seconds.
 local function Draw()
   local y, n, counting = PAD + HEAD_H, 0, false
@@ -458,18 +505,22 @@ local function Draw()
     if db.cdTrack[e.key] then
       tracking = true
       local list, ready = Holders(e)
+      local stoned = e.items and Stoned() or {}
       for _, h in ipairs(list) do
         if h.left > 0 then counting = true end
       end
-      if list[1] then
+      if stoned[1] then counting = true end
+      if list[1] or stoned[1] then
         local count = (ready > 0 and "|cff40ff40" or "|cffff5050") .. ready .. "/" .. #list .. "|r"
-        if db.cdCompact and ready == 0 and list[1].rank == 1 then count = list[1].status .. " " .. count end
+        if db.cdCompact and ready == 0 and list[1] and list[1].rank == 1 then count = list[1].status .. " " .. count end
         Put(e, Icon(e), "|cffffd100" .. e.label .. "|r", count, HEAD_H, INDENT)
         for _, h in ipairs(db.cdCompact and {} or list) do
-          local color = h.p.class and C_ClassColor.GetClassColor(h.p.class)
-          local name = color and color:WrapTextInColorCode(h.p.name) or h.p.name
+          local name = ClassName(h.p)
           if h.target then name = name .. " |cff9d9d9d> " .. h.target:match("^%S+") .. "|r" end
           Put(nil, nil, name, h.status, LINE_H, INDENT)
+        end
+        for _, st in ipairs(db.cdCompact and {} or stoned) do
+          Put(nil, nil, "|cffb48affStone|r " .. ClassName(st.p), "|cffb48aff" .. Clock(st.left) .. "|r", LINE_H, INDENT)
         end
       end
     end
@@ -543,9 +594,13 @@ function ns.BuildCooldowns()
     if not inGroup then
       wipe(reports)
       wipe(seen)
+      wipe(stones)
     elseif not wasInGroup then
-      lastSig = nil -- just joined: tell the group
+      -- Just joined: tell the group, and ask for theirs if the window was
+      -- already showing (RefreshCooldowns asks when it opens).
+      lastSig = nil
       ScanSoon()
+      if win:IsShown() then ns.Ask("CR") end
     end
     wasInGroup = inGroup
     ns.RefreshCooldowns()
@@ -573,15 +628,16 @@ function ns.BuildCooldowns()
     local e = BY_ID[spellID]
     if not e then return end
     if unit == "player" then
-      -- Counts at once, even while your cooldowns are secret; Scan puts the
-      -- exact time in when it can read it.
+      -- Counts at once, even while your cooldowns are secret. Out of combat
+      -- the scan a second from now reads and sends the exact time; in combat
+      -- it can't, so this estimate goes to the group now.
       local m = mine[e.key]
       if m then
         m.ends = math.max(m.ends, GetTime() + e.cd)
         if e.items then m.target = pendingTarget end
       end
       Redraw()
-      ScanSoon()
+      if InCombatLockdown() then Share() else ScanSoon() end
       return
     end
     local p = byUnit[unit]
