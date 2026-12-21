@@ -2,6 +2,21 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.2.0 (2026-12-20)
+
+### Added
+- **Import/Export** (new tab under Raid Tools in `/faa`): tick notes and click Export to get them as text you can copy and share, or paste notes in and click Import. An imported note replaces your note with the same title. You can also delete many notes at once, with Select all or just the ones you tick.
+
+### Changed
+- Notes: "Share with group" is now **Push to Raid**.
+- Notes: a pushed note now pops up in everyone's notes window, and so does every update you push after editing it. Before, only a new note opened, and only for raiders who had it turned on.
+
+### Removed
+- The "Open when the leader shares a note" option in the notes window's menu. Pushed notes always open.
+
+### Fixed
+- Buff Inspection no longer causes a stream of "Auras cannot be accessed when secret" errors when the window is open in combat. Buffs the game hides in combat show as unknown, as before.
+
 ## 2.1.0 (2026-12-19)
 
 ### Added

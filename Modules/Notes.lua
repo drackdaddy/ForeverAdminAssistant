@@ -5,9 +5,9 @@ local db = ns.db
 -- Notes
 -- Raid notes written in Markdown (see Markdown.lua), each filed under a raid.
 -- Notes are written on the options page's Notes tab and shared from there:
---   to the group: the group leader or a raid assistant sends a note to every
---     FAA user in the group, who gets it at once (and, with "Open when the
---     leader shares a note", sees it in the notes window).
+--   Push to Raid: the group leader or a raid assistant sends a note to every
+--     FAA user in the group, who gets it at once and sees it pop up in their
+--     notes window.
 --   to one player: any player, in the group or not, can be sent a note; they
 --     are asked whether to keep it.
 -- Updates: a note's id starts with its author's full name, and sharing it
@@ -18,18 +18,21 @@ local db = ns.db
 -- the group (taken by everyone who already has the note) or to a player who
 -- already kept it (taken without asking again). A new note from someone who
 -- isn't a leader is ignored, and a note you wrote is only replaced by a
--- leader's or assistant's shared changes.
+-- leader's or assistant's shared changes. Every note or update taken from a
+-- push to the group opens in the notes window.
 -- The notes window shows one note at a time. It can be moved, resized and
 -- locked, its background made more or less see-through, its text size picked, and its menu (top
 -- right) lists your notes by raid to switch between them.
 -- Names of group members are shown in their class color (see Markdown.lua);
 -- the window is redrawn when the group changes so new members get theirs.
+-- Import and export: notes as plain text (see ns.ExportNotes), for the
+-- Import/Export tab on the options page.
 -- Sample notes: four notes filed under the raid "Sample", added once
 -- (noteSamples) so players have examples to copy from. Deleted ones stay
 -- deleted.
 -- Events: GROUP_ROSTER_UPDATE (addon messages N and W, see Core.lua)
--- SavedVariables: notes, noteSeq, noteShown, noteAutoOpen, noteAlpha,
---   noteLocked, noteWin, noteFontSize, noteSamples
+-- SavedVariables: notes, noteSeq, noteShown, noteAlpha, noteLocked, noteWin,
+--   noteFontSize, noteSamples
 --------------------------------------------------------------------------------
 -- Raids offered when filing a note: WoW Forever's raids. A note can also use
 -- any other name (type it in the Raid box), so raids added later need no
@@ -222,14 +225,14 @@ function ns.SendNote(id, target)
   local channel = ns.GroupChannel()
   local lead = channel and ns.IsLead("player")
   if not lead and not (channel and IsAuthor(id, ns.me)) then
-    ns.Print("Only the group leader, a raid assistant or the note's author can share notes with the group.")
+    ns.Print("Only the group leader, a raid assistant or the note's author can push notes to the raid.")
     return
   end
   ns.Send("N", payload, channel)
   if lead then
-    ns.Print(('Sharing "%s" with the group.'):format(n.title))
+    ns.Print(('Pushing "%s" to the raid.'):format(n.title))
   else
-    ns.Print(('Sending your update of "%s" to everyone in the group who already has it.'):format(n.title))
+    ns.Print(('Pushing your update of "%s" to everyone in the group who already has it.'):format(n.title))
   end
 end
 
@@ -257,12 +260,8 @@ ns.comm.N = function(sender, payload, channel)
   if not (byLead or (update and IsAuthor(noteId, sender))) then return end
   local id, title = Store(payload, sender, byLead)
   if not id then return end
-  if update then
-    ns.Print(('%s updated the note "%s".'):format(sender, title))
-  else
-    ns.Print(('%s shared the note "%s".'):format(sender, title))
-    if db.noteAutoOpen then ns.ShowNote(id) end
-  end
+  ns.Print(('%s %s the note "%s".'):format(sender, update and "updated" or "pushed", title))
+  ns.ShowNote(id)
 end
 
 ns.comm.W = function(sender, payload, channel)
@@ -277,6 +276,65 @@ ns.comm.W = function(sender, payload, channel)
       if id then ns.ShowNote(id) end
     end)
   end
+end
+
+--------------------------------------------------------------------------------
+-- Import and export
+-- Plain text anyone can read and edit: each note starts with the line MARK,
+-- then a "Raid: " line and a "Title: " line, then its Markdown.
+--------------------------------------------------------------------------------
+local MARK = "@@ FAA note"
+
+-- The notes with ids (a list) as text to copy.
+function ns.ExportNotes(ids)
+  local parts = {}
+  for _, id in ipairs(ids) do
+    local n = db.notes[id]
+    parts[#parts + 1] = MARK .. "\nRaid: " .. Field(n.raid) .. "\nTitle: " .. Field(n.title) .. "\n" .. n.text
+  end
+  return table.concat(parts, "\n")
+end
+
+-- Saves the notes in text (as ns.ExportNotes writes them). One with the same
+-- title as a note you have (upper or lower case alike) replaces that note's
+-- raid and text, keeping who shared it, so a later push of it still updates
+-- it. Returns how many notes were added and how many replaced.
+function ns.ImportNotes(text)
+  local found, cur = {}, nil
+  for line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("(.-)\n") do
+    if line == MARK then
+      cur = {}
+      found[#found + 1] = cur
+    elseif cur and cur.raid == nil then
+      cur.raid = line:match("^Raid: (.*)$") or false
+    elseif cur and cur.title == nil then
+      cur.title = line:match("^Title: (.*)$") or false
+    elseif cur then
+      cur[#cur + 1] = line
+    end
+  end
+  local byTitle = {}
+  for id, n in pairs(db.notes) do byTitle[n.title:lower()] = id end
+  local added, replaced = 0, 0
+  for _, f in ipairs(found) do
+    if f.raid and f.title then
+      local title = strtrim(f.title)
+      if title == "" then title = "Untitled" end
+      local raid = strtrim(f.raid)
+      if raid == "" then raid = ns.RAIDS[1] end
+      local id = byTitle[title:lower()]
+      if id then
+        replaced = replaced + 1
+      else
+        id, added = ns.NewNote(raid), added + 1
+        byTitle[title:lower()] = id
+      end
+      db.notes[id] = { title = title, raid = raid, text = (table.concat(f, "\n"):gsub("%s+$", "")),
+        from = db.notes[id].from, time = time() }
+    end
+  end
+  ns.DrawNotes()
+  return added, replaced
 end
 
 --------------------------------------------------------------------------------
@@ -328,9 +386,6 @@ local function Menu(_, root)
   root:CreateCheckbox("Lock window", function() return db.noteLocked end, function()
     db.noteLocked = not db.noteLocked
     Look()
-  end)
-  root:CreateCheckbox("Open when the leader shares a note", function() return db.noteAutoOpen end, function()
-    db.noteAutoOpen = not db.noteAutoOpen
   end)
   root:CreateButton("Edit notes...", function() ns.OpenOptions("notes") end)
 end
