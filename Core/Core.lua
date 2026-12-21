@@ -52,7 +52,7 @@ local defaults = {
   asstOn = false, asstRanks = {}, asstList = {},
   tankOn = false, -- open the main tank window when a raid you lead has none
   -- Notes: notes[id] = { title, raid, text, from (sender, nil for your own), time }
-  notes = {}, noteSeq = 0, noteShown = "", noteAutoOpen = true,
+  notes = {}, noteSeq = 0, noteShown = "",
   noteSamples = false, -- the sample notes were added (see Notes.lua)
   noteAlpha = 0.85, noteLocked = false, noteFontSize = 12, -- noteFontSize: notes text size
   noteWin = { point = "CENTER", x = 320, y = 60, w = 340, h = 320 },
@@ -98,6 +98,7 @@ local defaults = {
 ns.TABS = {
   { "general", "General" },
   { "invites", "Invites", true }, { "loot", "Auto Set", true }, { "notes", "Notes", true },
+  { "noteio", "Import/Export", true },
   { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
   { "versions", "FAA Versions", true },
   { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" },

@@ -10,7 +10,8 @@ local db = ns.db
 -- settings). Tabs: General (what FAA does, slash commands, the minimap icon
 -- and its clicks, the Discord link); under Raid Tools, a group that folds up:
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the
--- note editor, with a Help panel for Markdown), Inspection (Buff and Gear
+-- note editor, with a Help panel for Markdown), Import/Export (copy notes out
+-- as text, paste them in, delete many at once), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
 -- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
 -- marking and its settings) and Instance Tracker. It is its own window, opened
@@ -439,6 +440,7 @@ function ns.BuildOptions()
     Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
+    Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
@@ -869,7 +871,7 @@ function ns.BuildOptions()
     return b
   end
   local showButton = Button("Show in window", 130, "BOTTOMLEFT", X, 36)
-  local shareButton = Button("Share with group", 140, "BOTTOMLEFT", X + 136, 36)
+  local shareButton = Button("Push to Raid", 140, "BOTTOMLEFT", X + 136, 36)
   local deleteButton = Button("Delete", 80, "BOTTOMLEFT", X + 282, 36)
   local sendLabel = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   sendLabel:SetPoint("BOTTOMLEFT", X, 10)
@@ -1024,6 +1026,126 @@ function ns.BuildOptions()
     LoadNote()
     DrawList()
   end)
+
+  ------------------------------------------------------------------------------
+  -- Import/Export: every note with a checkbox on the left, to export or delete
+  -- the ticked ones; a text box on the right that Export fills (to copy) and
+  -- Import reads (see ns.ExportNotes and ns.ImportNotes in Notes.lua).
+  ------------------------------------------------------------------------------
+  do
+    local IO = pages.noteio
+    local IO_W, ROW = 250, 22 -- the list's width; its rows' height
+    local picked = {} -- [note id] = true for each ticked note
+    local pickRows = {}
+
+    local hint = IO:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    hint:SetPoint("TOPLEFT", 4, -4)
+    hint:SetPoint("RIGHT", -4, 0)
+    hint:SetJustifyH("LEFT")
+    hint:SetSpacing(4)
+    hint:SetText("Tick notes to export or delete them. " .. Key("Export") .. " puts them in the box on the right:"
+      .. " press Ctrl+C to copy them. To import, paste exported notes into the box and click " .. Key("Import")
+      .. ". An imported note replaces the note you have with the same title.")
+
+    local listBox = CreateFrame("Frame", nil, IO, "BackdropTemplate")
+    listBox:SetBackdrop(BOX)
+    listBox:SetBackdropColor(0, 0, 0, 0.5)
+    listBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+    listBox:SetPoint("TOPLEFT", 0, -70)
+    listBox:SetPoint("BOTTOMLEFT", 0, 62)
+    listBox:SetWidth(IO_W)
+    local listScroll = CreateFrame("ScrollFrame", nil, listBox, "UIPanelScrollFrameTemplate")
+    listScroll:SetPoint("TOPLEFT", 6, -6)
+    listScroll:SetPoint("BOTTOMRIGHT", -26, 6)
+    local listBody = CreateFrame("Frame", nil, listScroll)
+    listBody:SetSize(IO_W - 32, 1)
+    listScroll:SetScrollChild(listBody)
+
+    local textBox, text = MultiEdit(IO, Nothing)
+    textBox:SetPoint("TOPLEFT", IO_W + 16, -70)
+    textBox:SetPoint("BOTTOMRIGHT", 0, 34)
+
+    -- Lists every note, ticked as picked says; drops deleted notes from picked.
+    local function DrawPicks()
+      local ids, still = ns.SortedNotes(), {}
+      for i, id in ipairs(ids) do
+        local r = pickRows[i]
+        if not r then
+          r = CreateFrame("CheckButton", nil, listBody, "UICheckButtonTemplate")
+          r:SetSize(ROW, ROW)
+          r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
+          r:SetHitRectInsets(0, -(IO_W - 32 - ROW), 0, 0) -- the note's name is clickable too
+          r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+          r.label:SetPoint("LEFT", r, "RIGHT", 2, 0)
+          r.label:SetWidth(IO_W - 32 - ROW - 4)
+          r.label:SetJustifyH("LEFT")
+          r.label:SetWordWrap(false)
+          r:SetScript("OnClick", function(self) picked[self.id] = self:GetChecked() or nil end)
+          pickRows[i] = r
+        end
+        local n = db.notes[id]
+        r.id = id
+        r.label:SetText(n.title .. "  |cff808080" .. n.raid .. "|r")
+        r:SetChecked(picked[id] == true)
+        still[id] = picked[id]
+        r:Show()
+      end
+      for i = #ids + 1, #pickRows do pickRows[i]:Hide() end
+      listBody:SetHeight(math.max(1, #ids * ROW))
+      picked = still
+    end
+
+    -- The ticked notes' ids, in list order.
+    local function Picked()
+      local ids = {}
+      for _, id in ipairs(ns.SortedNotes()) do
+        if picked[id] then ids[#ids + 1] = id end
+      end
+      return ids
+    end
+
+    -- "1 note", "3 notes".
+    local function Count(n) return n .. (n == 1 and " note" or " notes") end
+
+    local function IOButton(label, point, x, y, onClick)
+      local b = CreateFrame("Button", nil, IO, "UIPanelButtonTemplate")
+      b:SetSize(122, 22)
+      b:SetPoint(point, x, y)
+      b:SetText(label)
+      b:SetScript("OnClick", onClick)
+    end
+    local function PickAll(on)
+      for _, id in ipairs(ns.SortedNotes()) do picked[id] = on or nil end
+      DrawPicks()
+    end
+    IOButton("Select all", "BOTTOMLEFT", 0, 34, function() PickAll(true) end)
+    IOButton("Select none", "BOTTOMLEFT", 128, 34, function() PickAll(false) end)
+    IOButton("Export", "BOTTOMLEFT", 0, 4, function()
+      local ids = Picked()
+      if not ids[1] then return ns.Print("Tick the notes to export first.") end
+      text:SetText(ns.ExportNotes(ids))
+      text:SetFocus()
+      text:HighlightText()
+      ns.Print(("Exported %s. Press Ctrl+C to copy them."):format(Count(#ids)))
+    end)
+    IOButton("Delete", "BOTTOMLEFT", 128, 4, function()
+      local ids = Picked()
+      if not ids[1] then return ns.Print("Tick the notes to delete first.") end
+      ns.Confirm(("Delete %s? This can't be undone."):format(Count(#ids)), DELETE, CANCEL, function()
+        for _, id in ipairs(ids) do ns.DeleteNote(id) end
+        DrawPicks()
+      end)
+    end)
+    IOButton("Import", "BOTTOMRIGHT", 0, 4, function()
+      local added, replaced = ns.ImportNotes(text:GetText())
+      if added + replaced == 0 then
+        return ns.Print("No notes found. Paste notes exported from FAA's Import/Export tab.")
+      end
+      ns.Print(("Imported %s: %d new, %d replaced."):format(Count(added + replaced), added, replaced))
+      DrawPicks()
+    end)
+    IO:SetScript("OnShow", DrawPicks)
+  end
 
   ------------------------------------------------------------------------------
   -- Mark Bar

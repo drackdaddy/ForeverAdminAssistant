@@ -249,19 +249,22 @@ end
 -- unit's buffs: the aura filling each column (by column index), whether they
 -- could all be read (in range and none secret), and their flasks and elixirs
 -- (lists of auras, by kind).
+-- Each index is checked before it is read: the game raises an error when an
+-- addon reads an aura that is secret (in combat), so a secret one stops the
+-- read and leaves the rest unknown.
 local function ReadBuffs(unit)
   local byName, kinds, known = {}, { flask = {}, elixir = {} }, UnitIsConnected(unit) and UnitIsVisible(unit)
   if known then
     for index = 1, 40 do
+      if C_Secrets.ShouldUnitAuraIndexBeSecret(unit, index, "HELPFUL") then
+        known = false
+        break
+      end
       local aura = C_UnitAuras.GetAuraDataByIndex(unit, index, "HELPFUL")
       if not aura then break end
-      if issecretvalue(aura.name) or issecretvalue(aura.icon) or issecretvalue(aura.auraInstanceID) then
-        known = false
-      else
-        byName[aura.name] = aura
-        local kind = Kind(aura.name)
-        if kind then table.insert(kinds[kind], aura) end
-      end
+      byName[aura.name] = aura
+      local kind = Kind(aura.name)
+      if kind then table.insert(kinds[kind], aura) end
     end
   end
   local found = {}

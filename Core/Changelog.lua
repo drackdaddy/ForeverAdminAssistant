@@ -10,6 +10,21 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.2.0", date = "2026-12-20",
+    added = {
+      "Import/Export (new tab under Raid Tools in /faa): tick notes and click Export to get them as text you can copy and share, or paste notes in and click Import. An imported note replaces your note with the same title. You can also delete many notes at once, with Select all or just the ones you tick.",
+    },
+    changed = {
+      "Notes: \"Share with group\" is now Push to Raid.",
+      "Notes: a pushed note now pops up in everyone's notes window, and so does every update you push after editing it. Before, only a new note opened, and only for raiders who had it turned on.",
+    },
+    removed = {
+      "The \"Open when the leader shares a note\" option in the notes window's menu. Pushed notes always open.",
+    },
+    fixed = {
+      "Buff Inspection no longer causes a stream of \"Auras cannot be accessed when secret\" errors when the window is open in combat. Buffs the game hides in combat show as unknown, as before.",
+    },
+  },
   { version = "2.1.0", date = "2026-12-19",
     added = {
       "Raid Cooldowns: under Soulstone, see who in the group has a Soulstone on them and how long it has left, from anyone's stone, FAA or not. It shows in the window (in compact view, in the Soulstone tooltip) and when you click Soulstone to post to chat. In combat the game can hide buffs, so a stone used mid-fight may stay listed until the fight ends.",
