@@ -2,6 +2,14 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.3.0 (2026-12-21)
+
+### Added
+- Looter (new tab in /faa): see how much gold you make in a session. It counts looted coins, quest gold and the value of the items you loot, and shows the total and gold per hour. Start, pause or reset a session in its window, which also lists your loot, most valuable first.
+- Looter: items count at their vendor price, or at their Auctionator price when that's higher (if you have Auctionator).
+- Looter: "Start and end with each instance" (needs the Instance Tracker on) starts a fresh session when you enter an instance and ends it when you leave. Each run in the Instance Tracker then shows its looted gold, item value, total and gold per hour.
+- The minimap icon's clicks can open the Looter window.
+
 ## 2.2.1 (2026-12-21)
 
 ### Added

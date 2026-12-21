@@ -17,6 +17,7 @@ The minimap icon has four clicks, and you pick what each one opens on the **Gene
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
 - [FAA Versions](#faa-versions): who in your group has FAA, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
+- [Looter](#looter): how much gold you make in a session
 - [Combat logging](#combat-logging): turns on and off by itself
 
 ## Invites
@@ -158,6 +159,17 @@ Good to know:
 - FAA keeps your last 50 instances, all characters together. Change it with **Instances to keep** on the tab (10 to 500); the oldest are deleted when you next enter an instance. It also keeps your last 300 trades.
 - Loot lists what players got while you were inside, and items everyone passed on. When the raid uses **Gargul** to award loot and you have Gargul installed, each item shows who Gargul awarded it to; other items show who looted them, as before. Hover an item for its tooltip.
 
+## Looter
+
+Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` and click **Open Looter**, or pick it for a minimap click. In the window, **Start** begins a session, **Pause** stops it, and **Reset** empties it. A session lasts through `/reload` and logging out.
+
+- **Looted gold:** coins you loot (your share in a group) and quest gold. Money from vendors, mail, trades and the auction house isn't counted.
+- **Item value:** what the items you loot or get from quests are worth, at the vendor price or, with Auctionator installed, the Auctionator price when it's higher. Items that bind when picked up always count at the vendor price. Crafted items don't count.
+- **Per hour:** the total over the time counted. Paused time doesn't count.
+- The window lists every item looted, most valuable first. Hover one for its tooltip.
+- Items aren't counted while a vendor, mail, bank, guild bank or auction house window is open, since what you buy or take out isn't loot.
+- **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item value, total and gold per hour.
+
 ## Combat logging
 
 Logging turns on in raids (and in dungeons, if you choose) and off when you leave. It also turns on the game's Advanced Combat Logging, which log sites need.
@@ -216,6 +228,8 @@ Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also on the Gen
 ## Credits
 
 Auto Mark is adapted from *Auto Marker by Felix - Mouseover Raid Marks for Tanks* by Felix Helleckes, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, Felix!
+
+The Looter counts gold the way *MoneyLooter* by Will0w7 does (MIT License). FAA's code is its own, written from how MoneyLooter works. Thank you, Will0w7!
 
 ## Disclaimer
 

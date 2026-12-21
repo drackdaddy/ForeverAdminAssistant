@@ -9,7 +9,8 @@
   and Gear Inspection with enchants (Inspect) as tabs of one window
   (Inspection), a list of the group's FAA versions (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
-  minimap icon (Minimap) and the options window (Options).
+  session gold tracker (Looter), a minimap icon (Minimap) and the options
+  window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -89,6 +90,10 @@ local defaults = {
   itReset = true, itTradeMsg = true, -- tell the group about resets; print money traded
   itMine = false, -- the window lists only this character's runs and trades
   itRuns = {}, itTrades = {}, itChars = {},
+  -- Looter (see Looter.lua for what lootSes holds)
+  lootAH = true, -- value items at their Auctionator price when it is higher than the vendor's
+  lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
+  lootSes = { on = false, secs = 0, money = 0, value = 0, items = {} },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
@@ -101,7 +106,7 @@ ns.TABS = {
   { "noteio", "Import/Export", true },
   { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
   { "versions", "FAA Versions", true },
-  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" },
+  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" }, { "looter", "Looter" },
 }
 
 -- What a click on the minimap icon can open: key, name, and the ns function
@@ -110,7 +115,7 @@ ns.WINDOWS = {
   { "options", "Options", "ToggleOptions" }, { "notes", "Notes", "ToggleNotes" },
   { "buffs", "Buff Inspection", "OpenBuffCheck" }, { "gear", "Gear Inspection", "OpenInspect" },
   { "cooldowns", "Cooldowns", "ToggleCooldowns" }, { "tracker", "Instance Tracker", "ToggleTracker" },
-  { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
+  { "looter", "Looter", "ToggleLooter" }, { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
 }
 -- The clicks: setting, name.
 ns.MINIMAP_CLICKS = {
@@ -157,6 +162,44 @@ ns.ACCENT = "8f7bff" -- the logo's violet, for chat output
 -- Prints msg to chat with the addon's tag.
 function ns.Print(msg)
   print("|cff" .. ns.ACCENT .. "FAA|r: " .. msg)
+end
+
+-- A Lua pattern for the start of one of the game's texts, such as "%s dies,
+-- you gain %d experience.", capturing each %s and %d. Grammar codes ("|4hour:
+-- hours;") match anything.
+function ns.Pattern(text)
+  text = text:gsub("|%d.-;", "\1"):gsub("[%^%$%(%)%.%[%]%*%+%-%?%%]", "%%%0")
+  text = text:gsub("%%%%%d?%%?%$?([sd])", function(kind) return kind == "d" and "(%d+)" or "(.+)" end)
+  return "^" .. text:gsub("\1", ".-")
+end
+
+local LOOT_MONEY = { ns.Pattern(YOU_LOOT_MONEY), ns.Pattern(LOOT_MONEY_SPLIT) }
+-- Coin name patterns (not only at the start of the text) and their copper value.
+local COINS = { [ns.Pattern(GOLD_AMOUNT):sub(2)] = 10000, [ns.Pattern(SILVER_AMOUNT):sub(2)] = 100,
+  [ns.Pattern(COPPER_AMOUNT):sub(2)] = 1 }
+
+-- The copper you looted, from a CHAT_MSG_MONEY text (0 when it isn't loot).
+-- What went to the guild bank, or came as a bonus, is in parentheses.
+function ns.LootedMoney(text)
+  text = text:gsub("%b()", "")
+  local money = text:match(LOOT_MONEY[1]) or text:match(LOOT_MONEY[2])
+  local sum = 0
+  if not money then return sum end
+  for pattern, value in pairs(COINS) do sum = sum + (tonumber(money:match(pattern)) or 0) * value end
+  return sum
+end
+
+-- Seconds as "45s", "23m" or "1h 05m".
+function ns.Duration(sec)
+  sec = math.floor(sec)
+  if sec < 60 then return sec .. "s" end
+  local m = math.floor(sec / 60)
+  return m < 60 and m .. "m" or ("%dh %02dm"):format(math.floor(m / 60), m % 60)
+end
+
+-- Copper as text with coin icons, or "-" when there is none.
+function ns.Coins(copper)
+  return copper > 0 and C_CurrencyInfo.GetCoinTextureString(copper, 11) or "-"
 end
 
 local SEPARATOR = Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
@@ -463,9 +506,16 @@ ns.On("PLAYER_REGEN_ENABLED", ResumeSoon)
 
 local ev = CreateFrame("Frame")
 
--- Turns delivery of a manual event (see ns.On) on or off.
-function ns.Listen(event, on)
-  if on then ev:RegisterEvent(event) else ev:UnregisterEvent(event) end
+local wanted = {} -- [event] = { [owner] = true } for manual events turned on
+
+-- Turns delivery of a manual event (see ns.On) on or off for owner (a name,
+-- for events two features share; nil otherwise). It stays on while any owner
+-- wants it.
+function ns.Listen(event, on, owner)
+  local w = wanted[event] or {}
+  wanted[event] = w
+  w[owner or true] = on or nil
+  if next(w) then ev:RegisterEvent(event) else ev:UnregisterEvent(event) end
 end
 
 ev:RegisterEvent("ADDON_LOADED")
@@ -486,6 +536,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
     ns.BuildBuffCheck()
     ns.BuildInspect()
     ns.BuildCooldowns()
+    ns.BuildLooter()
     ns.BuildTracker()
     ns.BuildOptions()
     ns.BuildMinimap()

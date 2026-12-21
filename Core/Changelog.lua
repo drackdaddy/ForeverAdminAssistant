@@ -10,6 +10,14 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.3.0", date = "2026-12-21",
+    added = {
+      "Looter (new tab in /faa): see how much gold you make in a session. It counts looted coins, quest gold and the value of the items you loot, and shows the total and gold per hour. Start, pause or reset a session in its window, which also lists your loot, most valuable first.",
+      "Looter: items count at their vendor price, or at their Auctionator price when that's higher (if you have Auctionator).",
+      "Looter: \"Start and end with each instance\" (needs the Instance Tracker on) starts a fresh session when you enter an instance and ends it when you leave. Each run in the Instance Tracker then shows its looted gold, item value, total and gold per hour.",
+      "The minimap icon's clicks can open the Looter window.",
+    },
+  },
   { version = "2.2.1", date = "2026-12-21",
     added = {
       "Instance Tracker: if your raid awards loot with Gargul and you have Gargul installed, each item in a run's loot shows who Gargul awarded it to, even when the master looter looted it and traded it on. Changing or undoing an award in Gargul updates it too. Items Gargul didn't award show who looted them, as before.",

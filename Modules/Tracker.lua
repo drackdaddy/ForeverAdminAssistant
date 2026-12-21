@@ -31,6 +31,10 @@ local db = ns.db
 --   GL.ITEM_AWARD_EDITED and GL.ITEM_UNAWARDED events), never changed. An
 --   award made under 30 minutes after leaving goes on that run. Hovering an
 --   item in the details shows its tooltip.
+-- Looter: with "Start and end with each instance" (lootAuto), each new visit
+--   starts a fresh Looter session and leaving ends it (see Looter.lua). Its
+--   totals are copied to the visit as they change, and the run's details
+--   show them added up.
 -- Kept: the last itKeep runs of all your characters. Older ones are deleted
 --   when you go into an instance, except any that still count this hour.
 -- Resets: when you lead a group and reset instances, FAA tells the group in
@@ -46,7 +50,7 @@ local db = ns.db
 --   CHAT_MSG_COMBAT_XP_GAIN, CHAT_MSG_COMBAT_FACTION_CHANGE,
 --   CHAT_MSG_COMBAT_HONOR_GAIN, CHAT_MSG_LOOT, LOOT_HISTORY_UPDATE_DROP
 -- SavedVariables: itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset,
---   itTradeMsg, itMine, and
+--   itTradeMsg, itMine, lootAuto (read only), and
 --   itRuns: visits, oldest first: { me (character), name, map (instance ID),
 --     kind ("party", "raid", "pvp"), t (entered), left (last left), secs
 --     (inside), l1, l2 (your level in, out), xpKills, partyKills, xp, gold
@@ -56,7 +60,8 @@ local db = ns.db
 --     (nil for none) = list of { item (link), who (nil: everyone passed),
 --     class, drop (its key in the roll history, if it came from there),
 --     award, awardClass (who Gargul awarded it to), gl (that award's Gargul
---     checksum) } }
+--     checksum) }, looter (nil for none) = { money, value } (the Looter's
+--     looted gold and item value, in copper) }
 --   itTrades: trades, oldest first: { me, t, who, gave, got (copper),
 --     itemsOut, itemsIn (lists of item text) }
 --   itChars: [character] = its record (see ReadCharacter)
@@ -89,53 +94,24 @@ local win, Redraw
 --------------------------------------------------------------------------------
 -- Reading the game's messages
 --------------------------------------------------------------------------------
--- A Lua pattern for the start of one of the game's texts, such as "%s dies,
--- you gain %d experience.", capturing each %s and %d. Grammar codes ("|4hour:
--- hours;") match anything.
-local function Pattern(text)
-  text = text:gsub("|%d.-;", "\1"):gsub("[%^%$%(%)%.%[%]%*%+%-%?%%]", "%%%0")
-  text = text:gsub("%%%%%d?%%?%$?([sd])", function(kind) return kind == "d" and "(%d+)" or "(.+)" end)
-  return "^" .. text:gsub("\1", ".-")
-end
-
+local Pattern = ns.Pattern
 local XP_KILL, XP_OTHER = Pattern(COMBATLOG_XPGAIN_FIRSTPERSON), Pattern(COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED)
-local LOOT, LOOT_SHARE = Pattern(YOU_LOOT_MONEY), Pattern(LOOT_MONEY_SPLIT)
 local REP_UP, REP_DOWN = Pattern(FACTION_STANDING_INCREASED), Pattern(FACTION_STANDING_DECREASED)
 local RESET = Pattern(INSTANCE_RESET_SUCCESS)
 local HONOR = { Pattern(COMBATLOG_HONORGAIN), Pattern(COMBATLOG_HONORGAIN_NO_RANK), Pattern(COMBATLOG_HONORAWARD) }
 -- Getting an item: from a corpse or a roll, or put straight into the bags.
 local GOT_SELF = { Pattern(LOOT_ITEM_SELF), Pattern(LOOT_ITEM_PUSHED_SELF) }
 local GOT = { Pattern(LOOT_ITEM), Pattern(LOOT_ITEM_MULTIPLE), Pattern(LOOT_ITEM_PUSHED) }
--- Coin name patterns (not only at the start of the text) and their copper value.
-local COINS = { [Pattern(GOLD_AMOUNT):sub(2)] = 10000, [Pattern(SILVER_AMOUNT):sub(2)] = 100,
-  [Pattern(COPPER_AMOUNT):sub(2)] = 1 }
-
--- The copper in a text like "1 Gold, 20 Silver".
-local function Copper(text)
-  local sum = 0
-  for pattern, value in pairs(COINS) do sum = sum + (tonumber(text:match(pattern)) or 0) * value end
-  return sum
-end
 
 --------------------------------------------------------------------------------
 -- Formatting
 --------------------------------------------------------------------------------
--- Seconds as "45s", "23m" or "1h 05m".
-local function Duration(sec)
-  if sec < 60 then return sec .. "s" end
-  local m = math.floor(sec / 60)
-  return m < 60 and m .. "m" or ("%dh %02dm"):format(math.floor(m / 60), m % 60)
-end
+local Duration, Coins = ns.Duration, ns.Coins
 
 -- Seconds left on a raid save as "2d 5h", or Duration's form under a day.
 local function TimeLeft(sec)
   if sec < 86400 then return Duration(sec) end
   return ("%dd %dh"):format(math.floor(sec / 86400), math.floor(sec % 86400 / HOUR))
-end
-
--- Copper as text with coin icons for the window, or "-" when there is none.
-local function Coins(copper)
-  return copper > 0 and C_CurrencyInfo.GetCoinTextureString(copper, 11) or "-"
 end
 
 local function Number(n) return n > 0 and BreakUpLargeNumbers(n) or "-" end
@@ -158,17 +134,19 @@ end
 --------------------------------------------------------------------------------
 local SUMS = { "secs", "xp", "gold", "honor" }
 
--- Adds the time since the last call to the visit you are in.
+-- Adds the time since the last call to the visit you are in, and copies the
+-- Looter session's totals to it when the session started with it.
 local function AddTime()
   if not since then return end
   local now = GetServerTime()
   cur.secs = cur.secs + now - since
   since = now
+  if db.lootAuto then cur.looter = ns.LooterRun() or cur.looter end
 end
 
 -- Every run, oldest first, added up from its visits: { visits, first, last
 -- (visit), before (the character's run of that instance before it), kills,
--- rep, and the SUMS }.
+-- rep, looter = { money, value } (nil without Looter totals), and the SUMS }.
 local function Runs()
   AddTime()
   local runs, latest = {}, {}
@@ -185,6 +163,10 @@ local function Runs()
     r.kills = r.kills + math.max(v.xpKills, v.partyKills)
     for _, k in ipairs(SUMS) do r[k] = r[k] + v[k] end
     for faction, n in pairs(v.rep) do r.rep[faction] = (r.rep[faction] or 0) + n end
+    if v.looter then
+      r.looter = r.looter or { money = 0, value = 0 }
+      r.looter.money, r.looter.value = r.looter.money + v.looter.money, r.looter.value + v.looter.value
+    end
   end
   return runs
 end
@@ -392,6 +374,7 @@ local function Arrive(again)
     Pause()
     cur = nil
     Watch(false)
+    if db.lootAuto then ns.EndLooterRun() end
     if v.kind == "raid" then RequestRaidInfo() end
     local runs = Runs()
     local r
@@ -423,6 +406,7 @@ local function Arrive(again)
         xpKills = 0, partyKills = 0, xp = 0, gold = 0, honor = 0, rep = {}, people = 1, group = {}, same = same }
       db.itRuns[#db.itRuns + 1] = cur
       Trim()
+      if db.lootAuto then ns.StartLooter(true) end
       if db.itMsg and kind == "party" then SayHour() end
     end
     since = GetServerTime()
@@ -598,6 +582,14 @@ local function RunDetail(r, Add)
         Add(GREY .. "   Everyone passed|r")
       end
     end
+  end
+  if r.looter then
+    local total = r.looter.money + r.looter.value
+    Add(GOLD .. "Looter|r")
+    Add("Looted gold", Coins(r.looter.money))
+    Add("Item value", Coins(r.looter.value))
+    Add("Total", Coins(total))
+    if r.secs >= 60 then Add("Per hour", Coins(math.floor(total / r.secs * HOUR))) end
   end
   if next(r.rep) then
     Add(GOLD .. "Reputation|r")
@@ -1062,11 +1054,9 @@ function ns.BuildTracker()
     if xp then cur.xpKills = cur.xpKills + 1 end
     cur.xp = cur.xp + (tonumber(xp or text:match(XP_OTHER)) or 0)
   end)
-  -- What went to the guild bank, or came as a bonus, is in parentheses.
+  -- The Looter also turns this and CHAT_MSG_LOOT on, outside instances too.
   OnText("CHAT_MSG_MONEY", function(text)
-    text = text:gsub("%b()", "")
-    local money = text:match(LOOT) or text:match(LOOT_SHARE)
-    if money then cur.gold = cur.gold + Copper(money) end
+    if cur then cur.gold = cur.gold + ns.LootedMoney(text) end
   end)
   OnText("CHAT_MSG_COMBAT_FACTION_CHANGE", function(text)
     local faction, n = text:match(REP_UP)
@@ -1088,7 +1078,7 @@ function ns.BuildTracker()
   end)
 
   OnText("CHAT_MSG_LOOT", function(text)
-    local item = text:match("|c[^|]*|Hitem:.-|h.-|h|r")
+    local item = cur and text:match("|c[^|]*|Hitem:.-|h.-|h|r")
     if not item then return end
     for _, pattern in ipairs(GOT_SELF) do
       if text:match(pattern) then
