@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: FAA - Forever Admin Assistant
-## Notes: Raid admin tools for WoW: Forever: keyword auto-invite and auto-accept, master looter by priority list, shared Markdown raid notes with a movable notes window, a marks bar with pull timer and ready check, Gear Inspection, a ready-check buff window, a raid cooldown tracker, an instance tracker, automatic combat logging and a minimap icon.
+## Notes: Raid admin tools for WoW: Forever: keyword auto-invite and auto-accept, master looter by priority list, shared Markdown raid notes with a movable notes window, a marks bar with pull timer and ready check, Gear Inspection, a ready-check buff window, a raid cooldown tracker, an instance tracker, a session gold tracker (Looter), automatic combat logging and a minimap icon.
 ## Author: Drackus
-## Version: 2.2.1
+## Version: 2.3.0
 ## IconTexture: Interface\AddOns\FAA\Assets\icon
 ## SavedVariables: FAADB
 
@@ -21,6 +21,7 @@ Modules\Versions.lua
 Modules\BuffCheck.lua
 Modules\Cooldowns.lua
 Modules\Tracker.lua
+Modules\Looter.lua
 Core\Minimap.lua
 Core\Changelog.lua
 Core\Options.lua

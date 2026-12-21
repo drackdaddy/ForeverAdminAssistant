@@ -14,7 +14,8 @@ local db = ns.db
 -- as text, paste them in, delete many at once), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
 -- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
--- marking and its settings) and Instance Tracker. It is its own window, opened
+-- marking and its settings), Instance Tracker and Looter (session gold
+-- tracker, see Looter.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
@@ -26,7 +27,8 @@ local db = ns.db
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
 --   buffWeapon, buffEither, buffElixirs, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
---   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, logOn, logDungeons
+--   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, logOn,
+--   logDungeons
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -449,6 +451,7 @@ function ns.BuildOptions()
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
+    Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
   })
   -- Slash commands (left) and the minimap icon (right) share a strip.
   do
@@ -1579,6 +1582,39 @@ function ns.BuildOptions()
       Key("Hourly limit") .. ": counts runs on all your characters together, from when each started.",
       Key("Kills") .. ": ones that gave XP or that the game credits to your party.",
     })
+  end
+
+  ------------------------------------------------------------------------------
+  -- Looter: its settings (left); what it counts (right).
+  ------------------------------------------------------------------------------
+  do
+    left, right = Columns(pages.looter)
+    Begin(left)
+    Heading("Looter")
+    Text("Counts the gold you make in a session: looted coins, quest gold, and what the items you loot are"
+      .. " worth. Open the window to start, pause or reset a session.")
+    Action("Open Looter", ns.ToggleLooter)
+    Heading("Settings")
+    Toggle("Value items at Auctionator prices", "lootAH", Nothing)
+    Note("Counts an item at its Auctionator price when that's higher than the vendor price. Needs Auctionator."
+      .. " Items that bind when picked up always count at the vendor price.")
+    Toggle("Start and end with each instance", "lootAuto", Nothing, function() return not db.itOn end)
+    Note("Needs Instance Tracker on. Entering an instance starts a fresh session, replacing the one you had, and"
+      .. " leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
+
+    Begin(right)
+    Heading("What it counts")
+    Bullets({
+      Key("Looted gold") .. ": coins you loot (your share in a group) and quest gold. Money from vendors, mail,"
+        .. " trades and the auction house isn't counted.",
+      Key("Item value") .. ": items you loot or get from quests, valued when first looted. Crafted items don't"
+        .. " count.",
+      Key("Paused windows") .. ": items aren't counted while a vendor, mail, bank, guild bank or auction house"
+        .. " window is open, since what you buy or take out isn't loot.",
+      Key("Per hour") .. ": the total over the time counted. Paused time doesn't count.",
+    })
+    Heading("Credits")
+    Text("Counts the way MoneyLooter by Will0w7 does (MIT license).")
   end
 
   ------------------------------------------------------------------------------
