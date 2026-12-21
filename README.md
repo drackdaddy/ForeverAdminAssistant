@@ -83,7 +83,7 @@ Both share one window as two tabs, and their settings are on the **Inspection** 
 - their ready answer
 - food, flask and elixirs (hover to list them)
 - weapon stones or oils (from FAA users; both hands when dual wielding)
-- class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and the six Blessings
+- class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and five Blessings (Kings, Might, Wisdom, Light and Sanctuary)
 - durability (from FAA users; others show a dash)
 
 Only buffs that matter are counted. If your raid doesn't need food, flasks, elixirs or weapon enhancements, untick them under **Required consumables** on the **Inspection** tab. Tick **Flask or Elixirs** there to pass anyone with a flask, or with 2 elixirs (you can change the number) and no flask. Buffs that do nothing for a class (like Intellect on a Warrior) are ignored, and only buffs your group can give count: no Intellect without a mage, and only as many Blessings as you have Paladins.
@@ -156,7 +156,7 @@ Good to know:
 - The hourly count adds up all your characters. Blizzard hasn't said whether its limit is per character or per account, so this is the safe reading.
 - Kills are the ones that gave you XP or that the game credits to your party, whichever is more.
 - FAA keeps your last 50 instances, all characters together. Change it with **Instances to keep** on the tab (10 to 500); the oldest are deleted when you next enter an instance. It also keeps your last 300 trades.
-- Loot lists what players got while you were inside, and items everyone passed on.
+- Loot lists what players got while you were inside, and items everyone passed on. When the raid uses **Gargul** to award loot and you have Gargul installed, each item shows who Gargul awarded it to; other items show who looted them, as before. Hover an item for its tooltip.
 
 ## Combat logging
 

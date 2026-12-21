@@ -10,6 +10,15 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.2.1", date = "2026-12-21",
+    added = {
+      "Instance Tracker: if your raid awards loot with Gargul and you have Gargul installed, each item in a run's loot shows who Gargul awarded it to, even when the master looter looted it and traded it on. Changing or undoing an award in Gargul updates it too. Items Gargul didn't award show who looted them, as before.",
+      "Instance Tracker: hover an item in a run's loot (or a trade) to see its tooltip.",
+    },
+    removed = {
+      "Buff Inspection: the Blessing of Salvation column. Salvation no longer counts as missing, even when PallyPower assigns it.",
+    },
+  },
   { version = "2.2.0", date = "2026-12-20",
     added = {
       "Import/Export (new tab under Raid Tools in /faa): tick notes and click Export to get them as text you can copy and share, or paste notes in and click Import. An imported note replaces your note with the same title. You can also delete many notes at once, with Select all or just the ones you tick.",

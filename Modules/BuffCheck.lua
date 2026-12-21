@@ -10,9 +10,10 @@ local db = ns.db
 -- remembered:
 --   Expanded: a grid with a column for Food, Flask, Elixirs and each class
 --     buff kept on all raid long: Intellect, Fortitude, Spirit, Shadow
---     Protection, Mark of the Wild and the six Blessings. Columns are grouped
---     under the giving class's icon, with a class-colored underline and a
---     faint band of that color behind them, and each column is headed by its
+--     Protection, Mark of the Wild and five Blessings (not Salvation).
+--     Columns are grouped under the giving class's icon, with a
+--     class-colored underline and a faint band of that color behind them,
+--     and each column is headed by its
 --     buff's icon (hover it for the buff's name). Until someone in the group
 --     has a buff, its header shows the game's usual icon for it; then it shows
 --     the real one. A buff a member has shows its icon (with the time left
@@ -115,8 +116,6 @@ local GROUPS = {
       icon = I .. "Spell_Holy_SealOfWisdom" },
     { label = "Light", pp = 5, names = { "Blessing of Light", "Greater Blessing of Light" },
       icon = I .. "Spell_Holy_PrayerOfHealing02" },
-    { label = "Salv", pp = 4, names = { "Blessing of Salvation", "Greater Blessing of Salvation" },
-      icon = I .. "Spell_Holy_SealOfSalvation" },
     { label = "Sanc", pp = 6, names = { "Blessing of Sanctuary", "Greater Blessing of Sanctuary" }, assignedOnly = true,
       icon = I .. "Spell_Nature_LightningShield" } } },
 }
@@ -294,8 +293,8 @@ end
 -- who should give it ("A/B" when several are) for each blessing they should
 -- have. What a paladin is assigned for one player replaces what they are
 -- assigned for that player's class. Only paladins in the group count:
--- PallyPower keeps old assignments of guild paladins. Blessing of Sacrifice (a
--- short one, with no column) is nothing to wait for.
+-- PallyPower keeps old assignments of guild paladins. Blessings with no column
+-- (Salvation, and Sacrifice, a short one) are nothing to wait for.
 -- Returns the columns assigned to anyone, or nil when PallyPower isn't loaded,
 -- is turned off in its options, or has nothing assigned to these paladins.
 local function ReadAssignments(list)

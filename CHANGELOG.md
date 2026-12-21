@@ -2,6 +2,15 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.2.1 (2026-12-21)
+
+### Added
+- Instance Tracker: if your raid awards loot with Gargul and you have Gargul installed, each item in a run's loot shows who Gargul awarded it to, even when the master looter looted it and traded it on. Changing or undoing an award in Gargul updates it too. Items Gargul didn't award show who looted them, as before.
+- Instance Tracker: hover an item in a run's loot (or a trade) to see its tooltip.
+
+### Removed
+- Buff Inspection: the Blessing of Salvation column. Salvation no longer counts as missing, even when PallyPower assigns it.
+
 ## 2.2.0 (2026-12-20)
 
 ### Added

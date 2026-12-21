@@ -25,6 +25,12 @@ local db = ns.db
 --   all from the game's own messages. The combat log isn't available.
 -- Loot: rare and better items that dropped and who got each one, from the
 --   loot messages; also ones everyone passed on, from the game's roll history.
+--   When Gargul is loaded, who it awards each item to is saved beside that and
+--   shown instead, so the winner shows even when the master looter looted the
+--   item and traded it on. Gargul is only listened to (its GL.ITEM_AWARDED,
+--   GL.ITEM_AWARD_EDITED and GL.ITEM_UNAWARDED events), never changed. An
+--   award made under 30 minutes after leaving goes on that run. Hovering an
+--   item in the details shows its tooltip.
 -- Kept: the last itKeep runs of all your characters. Older ones are deleted
 --   when you go into an instance, except any that still count this hour.
 -- Resets: when you lead a group and reset instances, FAA tells the group in
@@ -48,7 +54,9 @@ local db = ns.db
 --     group = { [name] = { class, level } } (dungeons), same (continues the
 --     run before), over (can't be gone back to), result (battlegrounds), loot
 --     (nil for none) = list of { item (link), who (nil: everyone passed),
---     class, drop (its key in the roll history, if it came from there) } }
+--     class, drop (its key in the roll history, if it came from there),
+--     award, awardClass (who Gargul awarded it to), gl (that award's Gargul
+--     checksum) } }
 --   itTrades: trades, oldest first: { me, t, who, gave, got (copper),
 --     itemsOut, itemsIn (lists of item text) }
 --   itChars: [character] = its record (see ReadCharacter)
@@ -423,9 +431,101 @@ local function Arrive(again)
   Redraw()
 end
 
+--------------------------------------------------------------------------------
+-- Gargul awards (see the header)
+--------------------------------------------------------------------------------
+local GARGUL_IDS = { "FAA.Award", "FAA.AwardEdited", "FAA.Unaward" } -- our names for Gargul's listeners
+
+-- The item ID in an item link.
+local function ItemID(link) return tonumber(link:match("item:(%d+)")) end
+
+-- The loot entry holding Gargul award checksum, and the list it is in.
+local function FindAward(checksum)
+  for i = #db.itRuns, 1, -1 do
+    for _, e in ipairs(db.itRuns[i].loot or {}) do
+      if e.gl == checksum then return e, db.itRuns[i].loot end
+    end
+  end
+end
+
+-- The visit a new award goes in: the one you are in, or your last one if you
+-- left it so recently that loot from it may still be handed out.
+local function AwardVisit()
+  if cur then return cur end
+  for i = #db.itRuns, 1, -1 do
+    local v = db.itRuns[i]
+    if v.me == ns.me then return Recent(v) and v or nil end
+  end
+end
+
+-- Saves Gargul's award record a (read only) on loot entry e. Gargul's class
+-- numbers are the game's class IDs.
+local function SetAward(e, a)
+  local unit = ns.UnitByName(a.awardedTo)
+  local classID = tonumber(a.winnerClass)
+  e.gl = a.checksum
+  e.award = a.awardedTo == (Gargul.Exporter and Gargul.Exporter.disenchantedItemIdentifier) and "Disenchanted"
+    or unit and ns.FullName(unit) or a.awardedTo
+  e.awardClass = unit and select(2, UnitClass(unit)) or classID and select(2, GetClassInfo(classID))
+  Redraw()
+end
+
+-- Gargul awarded an item, or changed who gets it (a: its award record). The
+-- award goes on the oldest entry the loot messages made for that item that
+-- Gargul hasn't awarded yet, or else on a new entry.
+local function OnAward(_, a)
+  if type(a) ~= "table" or not a.checksum or not a.awardedTo then return end
+  local e = FindAward(a.checksum)
+  if e then return SetAward(e, a) end
+  local v = AwardVisit()
+  local id = tonumber(a.itemID) or a.itemLink and ItemID(a.itemLink)
+  if not (v and id) then return end
+  for _, l in ipairs(v.loot or {}) do
+    if not l.gl and ItemID(l.item) == id then return SetAward(l, a) end
+  end
+  -- Awards other raiders' Gargul passes on come with only the item ID, and
+  -- the item may not be loaded yet: its link and quality wait for it.
+  local item = a.itemLink and Item:CreateFromItemLink(a.itemLink) or Item:CreateFromItemID(id)
+  item:ContinueOnItemLoad(function()
+    if item:GetItemQuality() < Enum.ItemQuality.Rare or FindAward(a.checksum) then return end
+    v.loot = v.loot or {}
+    e = { item = item:GetItemLink() }
+    v.loot[#v.loot + 1] = e
+    SetAward(e, a)
+  end)
+end
+
+-- Gargul took back award a: its entry shows the loot messages' winner again,
+-- or is deleted when only the award made it.
+local function OnUnaward(_, a)
+  if type(a) ~= "table" or not a.checksum then return end -- clearing all of Gargul's history passes nothing
+  local e, list = FindAward(a.checksum)
+  if not e then return end
+  if e.who or e.drop then
+    e.gl, e.award, e.awardClass = nil, nil, nil
+  else
+    Remove(list, e)
+  end
+  Redraw()
+end
+
+-- Listens to Gargul's awards, or stops, when Gargul is loaded.
+local function WatchGargul(on)
+  local events = Gargul and Gargul.Events
+  if not events then return end
+  if on then
+    events:register(GARGUL_IDS[1], "GL.ITEM_AWARDED", OnAward)
+    events:register(GARGUL_IDS[2], "GL.ITEM_AWARD_EDITED", OnAward)
+    events:register(GARGUL_IDS[3], "GL.ITEM_UNAWARDED", OnUnaward)
+  else
+    events:unregister(GARGUL_IDS)
+  end
+end
+
 -- Turns the tracker on or off from itOn. Used at login and by the options.
 function ns.RefreshTracker()
   for _, event in ipairs(EVENTS) do ns.Listen(event, db.itOn) end
+  WatchGargul(db.itOn)
   if db.itOn then
     ReadCharacter()
     RequestRaidInfo()
@@ -490,7 +590,9 @@ local function RunDetail(r, Add)
       if not loot then Add(GOLD .. "Loot (rare and better)|r") end
       loot = true
       Add(drop.item)
-      if drop.who then
+      if drop.award then
+        Add("   Awarded to", ClassName(drop.award, drop.awardClass))
+      elseif drop.who then
         Add("   Won by", ClassName(drop.who, drop.class))
       else
         Add(GREY .. "   Everyone passed|r")
@@ -749,9 +851,22 @@ local function InitRow(row, data)
 end
 
 -- Fills a details row: a label and its value, or a label over both columns.
+-- A row whose label holds an item link shows the item's tooltip on hover.
 local function InitSideRow(row, data)
   SetCells(row, "GameFontHighlightSmall", SIDE_COLUMNS, data)
   if not data[2] then row.cells[1]:SetWidth(SIDE_COLUMNS[1][2] + GAP + SIDE_COLUMNS[2][2]) end
+  if not row.tip then
+    row.tip = true
+    row:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetHyperlink(self.link)
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+  end
+  -- Motion only, so clicks still reach the window for dragging.
+  row.link = data[1]:match("|H(item:[^|]+)|h")
+  row:SetMouseMotionEnabled(row.link ~= nil)
 end
 
 local function BuildWindow()
@@ -878,8 +993,8 @@ end
 
 -- Saves that item (a link) dropped, if it is rare or better: won by who (of
 -- class), or passed on by everyone when who is nil (drop: its roll history
--- key). Someone can still take an item everyone passed on; then who is added
--- to its entry instead.
+-- key). Someone can still take an item everyone passed on, or loot one Gargul
+-- already awarded; then who is added to its entry instead.
 local function AddLoot(item, who, class, drop)
   if (C_Item.GetItemQualityByID(item) or 0) < Enum.ItemQuality.Rare then return end
   cur.loot = cur.loot or {}
