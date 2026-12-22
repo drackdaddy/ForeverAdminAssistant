@@ -24,11 +24,15 @@ local db = ns.db
 --   until it is reset.
 -- Window: "Looter" (the button on its options tab, or a minimap click): the
 --   totals, Start/Pause and Reset, and the items looted, most valuable first
---   (hover one for its tooltip). Built when first opened.
+--   (hover one for its tooltip). It can be moved, resized and locked, its
+--   background made more or less see-through and its text size picked (see
+--   ns.Adjustable). Its menu puts the items below, right or left of the
+--   totals, or hides them (lootItems). Built when first opened.
 -- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT
 --   (shared with the Tracker), QUEST_TURNED_IN,
 --   PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PLAYER_INTERACTION_MANAGER_FRAME_HIDE
--- SavedVariables: lootAH, lootAuto, and lootSes, the session: { on
+-- SavedVariables: lootAH, lootAuto, lootAlpha, lootLocked, lootFontSize,
+--   lootItems, lootWin, and lootSes, the session: { on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
 --   copper), value (items, copper), items = { [link] = { count, worth (each,
 --   copper) } } }
@@ -47,7 +51,10 @@ local PAUSE = {
 }
 local STATS = { "Time", "Looted gold", "Item value", "Total", "Per hour" }
 local GREY = "|cff9d9d9d"
-local ROW_H = 18
+local ROW_GAP = 6 -- a line is this much higher than its text
+-- The window's size (width, height) when the items move to each place.
+local SIDE = { 560, 260 }
+local SIZES = { below = { 340, 420 }, right = SIDE, left = SIDE, hide = { 340, 212 } }
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
@@ -68,9 +75,9 @@ end
 local function Draw()
   local s = db.lootSes
   AddTime()
-  local total = s.money + s.value
-  local values = { ns.Duration(s.secs), ns.Coins(s.money), ns.Coins(s.value), ns.Coins(total),
-    s.secs >= 60 and ns.Coins(math.floor(total / s.secs * 3600)) or "-" }
+  local total, coin = s.money + s.value, db.lootFontSize - 1
+  local values = { ns.Duration(s.secs), ns.Coins(s.money, coin), ns.Coins(s.value, coin), ns.Coins(total, coin),
+    s.secs >= 60 and ns.Coins(math.floor(total / s.secs * 3600), coin) or "-" }
   for i, fs in ipairs(win.stats) do fs:SetText(values[i]) end
   win.toggle:SetText(s.on and "Pause" or s.secs > 0 and "Resume" or "Start")
   win.status:SetText(not s.on and GREY .. "Not counting.|r"
@@ -80,6 +87,7 @@ end
 
 -- Fills the window's list of items, most valuable first.
 local function DrawList()
+  if db.lootItems == "hide" then return end
   local rows = {}
   for link, e in pairs(db.lootSes.items) do rows[#rows + 1] = { link = link, n = e[1], worth = e[1] * e[2] } end
   table.sort(rows, function(a, b) return a.worth > b.worth end)
@@ -162,13 +170,13 @@ end
 -- shows the item's tooltip.
 local function InitRow(row, data)
   if not row.item then
-    row.item = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.worth = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.worth:SetPoint("RIGHT", -4, 0)
+    row.item = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.item:SetPoint("LEFT", 4, 0)
-    row.item:SetPoint("RIGHT", -96, 0)
+    row.item:SetPoint("RIGHT", row.worth, "LEFT", -6, 0)
     row.item:SetJustifyH("LEFT")
     row.item:SetWordWrap(false)
-    row.worth = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.worth:SetPoint("RIGHT", -4, 0)
     row:SetMouseMotionEnabled(true)
     row:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -178,33 +186,105 @@ local function InitRow(row, data)
     row:SetScript("OnLeave", GameTooltip_Hide)
   end
   row.link = data.link
+  local px, file = db.lootFontSize, GameFontHighlight:GetFont()
+  row.item:SetFont(file, px, "")
+  row.worth:SetFont(file, px, "")
   local icon = C_Item.GetItemIconByID(data.link) or 134400
-  row.item:SetText(("|T%s:14|t %s%s"):format(icon, data.link, data.n > 1 and " x" .. data.n or ""))
-  row.worth:SetText(ns.Coins(data.worth))
+  row.item:SetText(("|T%s:%d|t %s%s"):format(icon, px + 2, data.link, data.n > 1 and " x" .. data.n or ""))
+  row.worth:SetText(ns.Coins(data.worth, px - 1))
+end
+
+-- Applies the text size and the items' place: fonts, line spacing, where the
+-- totals and the items go, and the smallest window that still fits them
+-- (growing it if needed).
+local function Arrange()
+  local px, file = db.lootFontSize, GameFontHighlight:GetFont()
+  for i, value in ipairs(win.stats) do
+    local y = -42 - (i - 1) * (px + ROW_GAP)
+    value:SetFont(file, px, "")
+    value:SetPoint("TOPRIGHT", -24, y)
+    value.label:SetFont(file, px, "")
+    value.label:SetPoint("TOPLEFT", 22, y)
+  end
+  win.status:SetFont(file, px, "")
+  win.empty:SetFont(file, px, "")
+  win.list:GetView():SetElementExtent(px + ROW_GAP)
+
+  local place, totals, items = db.lootItems, win.totals, win.items
+  local totalsW = math.max(250, px * 16)
+  local w, h = totalsW, 104 + px * 9
+  totals:ClearAllPoints()
+  items:ClearAllPoints()
+  if place == "right" then
+    totals:SetPoint("TOPLEFT")
+    totals:SetPoint("BOTTOMLEFT")
+    items:SetPoint("TOPLEFT", totals, "TOPRIGHT", 0, -42)
+    items:SetPoint("BOTTOMRIGHT", win, -34, 26)
+  elseif place == "left" then
+    totals:SetPoint("TOPRIGHT")
+    totals:SetPoint("BOTTOMRIGHT")
+    items:SetPoint("TOPLEFT", win, 18, -42)
+    items:SetPoint("BOTTOMRIGHT", totals, "BOTTOMLEFT", -16, 26)
+  else
+    totals:SetAllPoints()
+    items:SetPoint("TOPLEFT", win.toggle, "BOTTOMLEFT", 0, -14)
+    items:SetPoint("BOTTOMRIGHT", win, -34, 26)
+  end
+  if place == "right" or place == "left" then
+    totals:SetWidth(totalsW)
+    w = totalsW + px * 16
+  elseif place == "below" then
+    h = 164 + px * 8
+  end
+  items:SetShown(place ~= "hide")
+  win.rule:SetShown(place == "below")
+  win:SetResizeBounds(w, h, 1200, 1200)
+  win:SetSize(math.max(w, win:GetWidth()), math.max(h, win:GetHeight()))
+  win.SavePlace()
+end
+
+-- The window's menu: where the items go, opacity, text size and lock.
+local function Menu(_, root)
+  root:CreateTitle("Looter")
+  local items = root:CreateButton("Items looted")
+  for _, o in ipairs(ns.LISTS.lootItems) do
+    items:CreateRadio(o[2], function() return db.lootItems == o[1] end, function()
+      local size = SIZES[o[1]]
+      -- Right and left share a size, so swapping them keeps the player's own.
+      if size ~= SIZES[db.lootItems] then win:SetSize(size[1], size[2]) end
+      db.lootItems = o[1]
+      Arrange()
+      Redraw(true)
+    end)
+  end
+  ns.LookMenu(root, win, "loot", function()
+    Arrange()
+    Redraw(true)
+  end)
 end
 
 local function BuildWindow()
-  win = ns.Window("FAALooterFrame", 340, 420, "Looter")
+  win = ns.Window("FAALooterFrame", db.lootWin.w, db.lootWin.h, "Looter")
+  ns.Adjustable(win, "loot", Menu)
+  local totals = CreateFrame("Frame", nil, win)
+  win.totals = totals
   win.stats = {}
   for i, name in ipairs(STATS) do
-    local y = -42 - (i - 1) * 18
-    local label = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", 22, y)
-    label:SetText(GREY .. name .. "|r")
-    local value = win:CreateFontString(nil, "OVERLAY", i == 4 and "GameFontNormal" or "GameFontHighlight")
-    value:SetPoint("TOPRIGHT", -24, y)
+    local value = totals:CreateFontString(nil, "OVERLAY", i == 4 and "GameFontNormal" or "GameFontHighlight")
+    value.label = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    value.label:SetText(GREY .. name .. "|r")
     win.stats[i] = value
   end
-  win.status = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  win.status:SetPoint("TOPLEFT", 22, -136)
+  win.status = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  win.status:SetPoint("TOPLEFT", win.stats[#STATS].label, "BOTTOMLEFT", 0, -10)
   win.status:SetPoint("RIGHT", -22, 0)
   win.status:SetJustifyH("LEFT")
 
-  win.toggle = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  win.toggle = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
   win.toggle:SetSize(100, 22)
-  win.toggle:SetPoint("TOPLEFT", 18, -154)
+  win.toggle:SetPoint("TOPLEFT", win.status, "BOTTOMLEFT", -4, -6)
   win.toggle:SetScript("OnClick", function() Count(not db.lootSes.on) end)
-  local reset = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  local reset = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
   reset:SetSize(100, 22)
   reset:SetPoint("LEFT", win.toggle, "RIGHT", 8, 0)
   reset:SetText(RESET)
@@ -212,17 +292,18 @@ local function BuildWindow()
     ns.Confirm("Empty this Looter session?", RESET, CANCEL, function() Clear(nil) end)
   end)
 
-  local rule = win:CreateTexture(nil, "ARTWORK")
-  rule:SetPoint("TOPLEFT", 18, -184)
-  rule:SetPoint("TOPRIGHT", -18, -184)
-  rule:SetHeight(1)
-  rule:SetColorTexture(1, 0.82, 0, 0.35)
-  win.list = ns.List(win, ROW_H, "Frame", InitRow)
-  win.list:SetPoint("TOPLEFT", 18, -190)
-  win.list:SetPoint("BOTTOMRIGHT", -34, 18)
-  win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  win.empty:SetPoint("CENTER", win.list)
+  win.items = CreateFrame("Frame", nil, win)
+  win.list = ns.List(win.items, db.lootFontSize + ROW_GAP, "Frame", InitRow)
+  win.list:SetAllPoints()
+  win.rule = win.items:CreateTexture(nil, "ARTWORK")
+  win.rule:SetPoint("BOTTOMLEFT", win.items, "TOPLEFT", 0, 5)
+  win.rule:SetPoint("BOTTOMRIGHT", win.items, "TOPRIGHT", 16, 5)
+  win.rule:SetHeight(1)
+  win.rule:SetColorTexture(1, 0.82, 0, 0.35)
+  win.empty = win.items:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  win.empty:SetPoint("CENTER")
   win.empty:SetText("No items looted yet.")
+  Arrange()
 
   -- The time counts up while it is open.
   local ticker

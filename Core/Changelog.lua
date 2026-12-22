@@ -10,6 +10,13 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.3.1", date = "2026-12-21",
+    added = {
+      "Looter: the window can now be resized by dragging its bottom right corner, like the notes window. It remembers its size and place.",
+      "Looter: a Menu button in the window sets its opacity and text size, and locks it in place.",
+      "Looter: the window's Menu can move the list of items looted to the right or left of the totals, or hide it.",
+    },
+  },
   { version = "2.3.0", date = "2026-12-21",
     added = {
       "Looter (new tab in /faa): see how much gold you make in a session. It counts looted coins, quest gold and the value of the items you loot, and shows the total and gold per hour. Start, pause or reset a session in its window, which also lists your loot, most valuable first.",

@@ -2,6 +2,13 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.3.1 (2026-12-21)
+
+### Added
+- Looter: the window can now be resized by dragging its bottom right corner, like the notes window. It remembers its size and place.
+- Looter: a Menu button in the window sets its opacity and text size, and locks it in place.
+- Looter: the window's Menu can move the list of items looted to the right or left of the totals, or hide it.
+
 ## 2.3.0 (2026-12-21)
 
 ### Added

@@ -21,8 +21,9 @@ local db = ns.db
 -- leader's or assistant's shared changes. Every note or update taken from a
 -- push to the group opens in the notes window.
 -- The notes window shows one note at a time. It can be moved, resized and
--- locked, its background made more or less see-through, its text size picked, and its menu (top
--- right) lists your notes by raid to switch between them.
+-- locked, its background made more or less see-through and its text size
+-- picked (see ns.Adjustable), and its menu (top right) lists your notes by
+-- raid to switch between them.
 -- Names of group members are shown in their class color (see Markdown.lua);
 -- the window is redrawn when the group changes so new members get theirs.
 -- Import and export: notes as plain text (see ns.ExportNotes), for the
@@ -126,7 +127,7 @@ Kill in this order. Tanks pick up the marks below.
 ]] },
 }
 
-local win, scroll, body, grip
+local win, scroll, body
 local redrawSoon -- a redraw is waiting (group changes come in bursts)
 
 -- Ids of the notes filed under raid (every note when raid is nil), sorted by
@@ -340,18 +341,6 @@ end
 --------------------------------------------------------------------------------
 -- Notes window
 --------------------------------------------------------------------------------
--- Applies the opacity and lock settings.
-local function Look()
-  win:SetBackdropColor(1, 1, 1, db.noteAlpha)
-  win:SetBackdropBorderColor(1, 1, 1, db.noteAlpha)
-  grip:SetShown(not db.noteLocked)
-end
-
-local function SavePlace()
-  local point, _, _, x, y = win:GetPoint()
-  db.noteWin = { point = point, x = x, y = y, w = win:GetWidth(), h = win:GetHeight() }
-end
-
 -- The window's menu: notes by raid, opacity, text size, lock and the editor.
 local function Menu(_, root)
   root:CreateTitle("Notes")
@@ -368,24 +357,9 @@ local function Menu(_, root)
   end
   if not any then root:CreateTitle("No notes yet") end
   root:CreateDivider()
-  local opacity = root:CreateButton("Opacity")
-  for pct = 100, 10, -10 do
-    opacity:CreateRadio(pct .. "%", function() return math.floor(db.noteAlpha * 100 + 0.5) == pct end, function()
-      db.noteAlpha = pct / 100
-      Look()
-    end)
-  end
-  local size = root:CreateButton("Text size")
-  for px = 10, 24, 2 do
-    size:CreateRadio(tostring(px), function() return db.noteFontSize == px end, function()
-      db.noteFontSize = px
-      ns.DrawNotes()
-      if ns.RefreshEditor then ns.RefreshEditor() end
-    end)
-  end
-  root:CreateCheckbox("Lock window", function() return db.noteLocked end, function()
-    db.noteLocked = not db.noteLocked
-    Look()
+  ns.LookMenu(root, win, "note", function()
+    ns.DrawNotes()
+    if ns.RefreshEditor then ns.RefreshEditor() end
   end)
   root:CreateButton("Edit notes...", function() ns.OpenOptions("notes") end)
 end
@@ -402,30 +376,11 @@ function ns.BuildNotes()
   end
   -- Unnamed, so Escape doesn't close it in the middle of a fight.
   win = ns.Window(nil, db.noteWin.w, db.noteWin.h, "Notes")
-  win:ClearAllPoints()
-  win:SetPoint(db.noteWin.point, UIParent, db.noteWin.point, db.noteWin.x, db.noteWin.y)
+  ns.Adjustable(win, "note", Menu)
   win:SetFrameStrata("MEDIUM")
-  win:SetScript("OnDragStart", function(self)
-    if not db.noteLocked then self:StartMoving() end
-  end)
-  win:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    SavePlace()
-  end)
-  win:SetResizable(true)
   win:SetResizeBounds(220, 140, 1200, 1200)
-  win:SetScript("OnShow", function()
-    Look()
-    ns.DrawNotes()
-  end)
+  win:SetScript("OnShow", ns.DrawNotes)
   win:SetScript("OnSizeChanged", ns.DrawNotes)
-
-  local menu = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-  menu:SetSize(56, 20)
-  menu:SetPoint("TOPRIGHT", -32, -12)
-  menu:SetText("Menu")
-  menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
-  win.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
 
   scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 18, -40)
@@ -433,19 +388,6 @@ function ns.BuildNotes()
   body = CreateFrame("Frame", nil, scroll)
   body:SetSize(1, 1)
   scroll:SetScrollChild(body)
-
-  -- Drag the corner to resize (hidden while locked).
-  grip = CreateFrame("Button", nil, win)
-  grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", -8, 8)
-  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  grip:SetScript("OnMouseDown", function() win:StartSizing("BOTTOMRIGHT") end)
-  grip:SetScript("OnMouseUp", function()
-    win:StopMovingOrSizing()
-    SavePlace()
-  end)
 
   ns.On("GROUP_ROSTER_UPDATE", function()
     if redrawSoon or not win:IsShown() then return end

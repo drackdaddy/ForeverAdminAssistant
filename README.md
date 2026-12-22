@@ -167,6 +167,7 @@ Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` 
 - **Item value:** what the items you loot or get from quests are worth, at the vendor price or, with Auctionator installed, the Auctionator price when it's higher. Items that bind when picked up always count at the vendor price. Crafted items don't count.
 - **Per hour:** the total over the time counted. Paused time doesn't count.
 - The window lists every item looted, most valuable first. Hover one for its tooltip.
+- **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals (or hide them).
 - Items aren't counted while a vendor, mail, bank, guild bank or auction house window is open, since what you buy or take out isn't loot.
 - **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item value, total and gold per hour.
 
