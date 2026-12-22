@@ -8,6 +8,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - Looter: the window can now be resized by dragging its bottom right corner, like the notes window. It remembers its size and place.
 - Looter: a Menu button in the window sets its opacity and text size, and locks it in place.
 - Looter: the window's Menu can move the list of items looted to the right or left of the totals, or hide it.
+- Instance Tracker: a raid run's details now show its instance ID, once you're saved to that raid. Visits with the same ID are merged into one run. The game doesn't give addons an ID for dungeons.
 
 ## 2.3.0 (2026-12-21)
 

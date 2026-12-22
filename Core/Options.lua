@@ -1578,6 +1578,8 @@ function ns.BuildOptions()
       Key("Same run or new one") .. ": going back in within 30 minutes counts as the same run, unless the"
         .. " instance was reset or you left your group. The game doesn't tell addons, so right-click a run to"
         .. " correct it.",
+      Key("Instance ID") .. ": shown for raids you're saved to. Your visits with the same ID are one run. The game"
+        .. " doesn't give one for dungeons.",
       Key("Resets") .. ": FAA only sees a reset if you did it, or your group leader runs FAA with this on.",
       Key("Hourly limit") .. ": counts runs on all your characters together, from when each started.",
       Key("Kills") .. ": ones that gave XP or that the game credits to your party.",

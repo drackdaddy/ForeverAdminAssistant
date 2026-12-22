@@ -153,6 +153,7 @@ A log of what you do in instances, on every character. It's off by default: turn
 Good to know:
 
 - **Same run or a new one?** Forever hides from addons which copy of a dungeon you're in. Going back in within 30 minutes counts as the same run, unless the instance was reset or you left your group. A raid you're saved to is one run for the week. Right-click a run to merge it with the one before, split it or delete it.
+- **Instance ID:** a raid run's details show its ID once you're saved to it, and a character's visits with the same ID are always one run (so it can't be split). The game doesn't give addons an ID for dungeons.
 - FAA only sees a reset if you did it, or if your group leader runs FAA with the tracker on.
 - The hourly count adds up all your characters. Blizzard hasn't said whether its limit is per character or per account, so this is the safe reading.
 - Kills are the ones that gave you XP or that the game credits to your party, whichever is more.
