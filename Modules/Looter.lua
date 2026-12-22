@@ -10,31 +10,42 @@ local db = ns.db
 --   empties it. Only time while counting goes into gold per hour. A session
 --   lasts through /reload and logging out.
 -- Gold: looted coins (your share in a group) from the loot money messages,
---   and quest gold from QUEST_TURNED_IN. Money from vendors, mail, trades or
---   the auction house isn't counted.
+--   and quest gold from QUEST_TURNED_IN. Money from vendors, mail or the
+--   auction house isn't counted.
 -- Items: everything that goes into your bags from looting or a quest reward,
 --   valued when first looted at its vendor price or, with lootAH on and
 --   Auctionator loaded, its Auctionator price when that is higher (never for
 --   items that bind when picked up). Crafted items don't count. While a
 --   vendor, mail, bank, guild bank or auction house window is open, items
---   aren't counted, as what you buy or take out isn't loot.
+--   aren't counted, as what you buy or take out isn't loot. The window shows
+--   what they are worth at the vendor above what they count for with
+--   Auctionator's prices (the one in the total).
+-- Trades: with lootTrades on, the money and items you get in a trade add to
+--   the total and those you give subtract from it. The Tracker reads the
+--   trades (see Tracker.lua).
 -- Instances: with lootAuto on and the Instance Tracker on, each new visit to
 --   an instance starts a fresh session and leaving ends it; the Tracker saves
 --   its totals on the run (see Tracker.lua). Such a session is marked auto
 --   until it is reset.
 -- Window: "Looter" (the button on its options tab, or a minimap click): the
 --   totals, Start/Pause and Reset, and the items looted, most valuable first
---   (hover one for its tooltip). Built when first opened.
--- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT
---   (shared with the Tracker), QUEST_TURNED_IN,
+--   (hover one for its tooltip). It can be moved, resized and locked, its
+--   background made more or less see-through and its text size picked (see
+--   ns.Adjustable). Its menu puts the items below, right or left of the
+--   totals, or hides them (lootItems). Built when first opened.
+-- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT,
+--   TRADE_SHOW, TRADE_ACCEPT_UPDATE, UI_INFO_MESSAGE (shared with the
+--   Tracker, which handles the trade ones), QUEST_TURNED_IN,
 --   PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PLAYER_INTERACTION_MANAGER_FRAME_HIDE
--- SavedVariables: lootAH, lootAuto, and lootSes, the session: { on
+-- SavedVariables: lootAH, lootAuto, lootTrades, lootAlpha, lootLocked, lootFontSize,
+--   lootItems, lootWin, and lootSes, the session: { on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
---   copper), value (items, copper), items = { [link] = { count, worth (each,
+--   copper), value (items, copper), vendor (the same items at vendor prices),
+--   trades (got minus given, copper), items = { [link] = { count, worth (each,
 --   copper) } } }
 --------------------------------------------------------------------------------
 local EVENTS = { "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "QUEST_TURNED_IN", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
-  "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "PLAYER_LOGOUT" }
+  "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "PLAYER_LOGOUT", "TRADE_SHOW", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE" }
 -- Items you get, as loot or pushed into your bags (quest rewards): the link
 -- and, for the first two, how many.
 local GOT = { ns.Pattern(LOOT_ITEM_SELF_MULTIPLE), ns.Pattern(LOOT_ITEM_PUSHED_SELF_MULTIPLE),
@@ -45,9 +56,13 @@ local PAUSE = {
   [Enum.PlayerInteractionType.Banker] = true, [Enum.PlayerInteractionType.GuildBanker] = true,
   [Enum.PlayerInteractionType.Auctioneer] = true,
 }
-local STATS = { "Time", "Looted gold", "Item value", "Total", "Per hour" }
+local STATS = { "Time", "Looted gold", "Vendor price", "Auctionator price", "Trades", "Total", "Per hour" }
+local TOTAL = 6 -- the total's place in STATS
 local GREY = "|cff9d9d9d"
-local ROW_H = 18
+local ROW_GAP = 6 -- a line is this much higher than its text
+-- The window's size (width, height) when the items move to each place.
+local SIDE = { 560, 260 }
+local SIZES = { below = { 340, 456 }, right = SIDE, left = SIDE, hide = { 340, 248 } }
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
@@ -64,13 +79,20 @@ local function AddTime()
   since = now
 end
 
+-- Auctionator's functions for other addons, or nil when it isn't loaded or
+-- its prices aren't wanted.
+local function Auction()
+  return db.lootAH and Auctionator and Auctionator.API and Auctionator.API.v1
+end
+
 -- Fills the window's totals and its buttons from the session.
 local function Draw()
   local s = db.lootSes
   AddTime()
-  local total = s.money + s.value
-  local values = { ns.Duration(s.secs), ns.Coins(s.money), ns.Coins(s.value), ns.Coins(total),
-    s.secs >= 60 and ns.Coins(math.floor(total / s.secs * 3600)) or "-" }
+  local total, coin = s.money + s.value + s.trades, db.lootFontSize - 1
+  local values = { ns.Duration(s.secs), ns.Coins(s.money, coin), ns.Coins(s.vendor, coin),
+    Auction() and ns.Coins(s.value, coin) or "-", ns.Coins(s.trades, coin), ns.Coins(total, coin),
+    s.secs >= 60 and ns.Coins(math.floor(total / s.secs * 3600), coin) or "-" }
   for i, fs in ipairs(win.stats) do fs:SetText(values[i]) end
   win.toggle:SetText(s.on and "Pause" or s.secs > 0 and "Resume" or "Start")
   win.status:SetText(not s.on and GREY .. "Not counting.|r"
@@ -80,6 +102,7 @@ end
 
 -- Fills the window's list of items, most valuable first.
 local function DrawList()
+  if db.lootItems == "hide" then return end
   local rows = {}
   for link, e in pairs(db.lootSes.items) do rows[#rows + 1] = { link = link, n = e[1], worth = e[1] * e[2] } end
   table.sort(rows, function(a, b) return a.worth > b.worth end)
@@ -105,7 +128,7 @@ end
 -- Empties the session; auto: it starts with an instance.
 local function Clear(auto)
   local s = db.lootSes
-  s.secs, s.money, s.value, s.items, s.auto = 0, 0, 0, {}, auto
+  s.secs, s.money, s.value, s.vendor, s.trades, s.items, s.auto = 0, 0, 0, 0, 0, {}, auto
   Redraw(true)
 end
 
@@ -122,21 +145,22 @@ function ns.EndLooterRun()
   if db.lootSes.auto and db.lootSes.on then Count(false) end
 end
 
--- The totals of a session that started with an instance, { money, value }
--- (copper), or nil for any other session.
+-- The totals of a session that started with an instance, { money, value,
+-- vendor, trades } (copper), or nil for any other session.
 function ns.LooterRun()
   local s = db.lootSes
-  if s.auto then return { money = s.money, value = s.value } end
+  if s.auto then return { money = s.money, value = s.value, vendor = s.vendor, trades = s.trades } end
 end
 
 -- What one of the item at link is worth, in copper: its vendor price, or
--- its Auctionator price when that is higher and it can be sold there.
+-- its Auctionator price when that is higher and it can be sold there. Also
+-- returns the vendor price.
 local function Worth(link)
   local sell, _, _, bind = select(11, C_Item.GetItemInfo(link))
-  local api = db.lootAH and bind ~= Enum.ItemBind.OnAcquire and Auctionator and Auctionator.API
-    and Auctionator.API.v1
+  local api = bind ~= Enum.ItemBind.OnAcquire and Auction()
   local auction = api and api.GetAuctionPriceByItemLink(addonName, link)
-  return math.max(auction or 0, sell or 0)
+  sell = sell or 0
+  return math.max(auction or 0, sell), sell
 end
 
 -- Adds n of the item at link to the session, once the game has its details.
@@ -145,14 +169,39 @@ local function AddItem(link, n)
   item:ContinueOnItemLoad(function()
     local s = db.lootSes
     local e = s.items[link]
+    local worth, sell = Worth(link)
     if not e then
-      e = { 0, Worth(link) }
+      e = { 0, worth }
       s.items[link] = e
     end
     e[1] = e[1] + n
-    s.value = s.value + n * e[2]
+    s.value, s.vendor = s.value + n * e[2], s.vendor + n * sell
     Redraw(true)
   end)
+end
+
+-- Counts completed trade t (see itTrades in Tracker.lua; used by the
+-- Tracker). An item looted this session counts for what it did then, so
+-- giving it away cancels it out.
+function ns.LooterTrade(t)
+  local s = db.lootSes
+  if not (db.lootTrades and s.on) then return end
+  s.trades = s.trades + t.got - t.gave
+  local function AddItems(items, sign)
+    for _, text in ipairs(items) do -- "link" or "link x2"
+      local link, n = text:match("(|c[^|]*|Hitem:.-|h.-|h|r)"), tonumber(text:match("|r x(%d+)$")) or 1
+      if link then
+        Item:CreateFromItemLink(link):ContinueOnItemLoad(function()
+          local e = s.items[link]
+          s.trades = s.trades + sign * n * (e and e[2] or (Worth(link)))
+          Redraw()
+        end)
+      end
+    end
+  end
+  AddItems(t.itemsIn, 1)
+  AddItems(t.itemsOut, -1)
+  Redraw()
 end
 
 --------------------------------------------------------------------------------
@@ -162,13 +211,13 @@ end
 -- shows the item's tooltip.
 local function InitRow(row, data)
   if not row.item then
-    row.item = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.worth = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.worth:SetPoint("RIGHT", -4, 0)
+    row.item = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.item:SetPoint("LEFT", 4, 0)
-    row.item:SetPoint("RIGHT", -96, 0)
+    row.item:SetPoint("RIGHT", row.worth, "LEFT", -6, 0)
     row.item:SetJustifyH("LEFT")
     row.item:SetWordWrap(false)
-    row.worth = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.worth:SetPoint("RIGHT", -4, 0)
     row:SetMouseMotionEnabled(true)
     row:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -178,33 +227,105 @@ local function InitRow(row, data)
     row:SetScript("OnLeave", GameTooltip_Hide)
   end
   row.link = data.link
+  local px, file = db.lootFontSize, GameFontHighlight:GetFont()
+  row.item:SetFont(file, px, "")
+  row.worth:SetFont(file, px, "")
   local icon = C_Item.GetItemIconByID(data.link) or 134400
-  row.item:SetText(("|T%s:14|t %s%s"):format(icon, data.link, data.n > 1 and " x" .. data.n or ""))
-  row.worth:SetText(ns.Coins(data.worth))
+  row.item:SetText(("|T%s:%d|t %s%s"):format(icon, px + 2, data.link, data.n > 1 and " x" .. data.n or ""))
+  row.worth:SetText(ns.Coins(data.worth, px - 1))
+end
+
+-- Applies the text size and the items' place: fonts, line spacing, where the
+-- totals and the items go, and the smallest window that still fits them
+-- (growing it if needed).
+local function Arrange()
+  local px, file = db.lootFontSize, GameFontHighlight:GetFont()
+  for i, value in ipairs(win.stats) do
+    local y = -42 - (i - 1) * (px + ROW_GAP)
+    value:SetFont(file, px, "")
+    value:SetPoint("TOPRIGHT", -24, y)
+    value.label:SetFont(file, px, "")
+    value.label:SetPoint("TOPLEFT", 22, y)
+  end
+  win.status:SetFont(file, px, "")
+  win.empty:SetFont(file, px, "")
+  win.list:GetView():SetElementExtent(px + ROW_GAP)
+
+  local place, totals, items = db.lootItems, win.totals, win.items
+  local totalsW = math.max(250, px * 18)
+  local w, h = totalsW, 116 + px * 11
+  totals:ClearAllPoints()
+  items:ClearAllPoints()
+  if place == "right" then
+    totals:SetPoint("TOPLEFT")
+    totals:SetPoint("BOTTOMLEFT")
+    items:SetPoint("TOPLEFT", totals, "TOPRIGHT", 0, -42)
+    items:SetPoint("BOTTOMRIGHT", win, -34, 26)
+  elseif place == "left" then
+    totals:SetPoint("TOPRIGHT")
+    totals:SetPoint("BOTTOMRIGHT")
+    items:SetPoint("TOPLEFT", win, 18, -42)
+    items:SetPoint("BOTTOMRIGHT", totals, "BOTTOMLEFT", -16, 26)
+  else
+    totals:SetAllPoints()
+    items:SetPoint("TOPLEFT", win.toggle, "BOTTOMLEFT", 0, -14)
+    items:SetPoint("BOTTOMRIGHT", win, -34, 26)
+  end
+  if place == "right" or place == "left" then
+    totals:SetWidth(totalsW)
+    w = totalsW + px * 16
+  elseif place == "below" then
+    h = 176 + px * 10
+  end
+  items:SetShown(place ~= "hide")
+  win.rule:SetShown(place == "below")
+  win:SetResizeBounds(w, h, 1200, 1200)
+  win:SetSize(math.max(w, win:GetWidth()), math.max(h, win:GetHeight()))
+  win.SavePlace()
+end
+
+-- The window's menu: where the items go, opacity, text size and lock.
+local function Menu(_, root)
+  root:CreateTitle("Looter")
+  local items = root:CreateButton("Items looted")
+  for _, o in ipairs(ns.LISTS.lootItems) do
+    items:CreateRadio(o[2], function() return db.lootItems == o[1] end, function()
+      local size = SIZES[o[1]]
+      -- Right and left share a size, so swapping them keeps the player's own.
+      if size ~= SIZES[db.lootItems] then win:SetSize(size[1], size[2]) end
+      db.lootItems = o[1]
+      Arrange()
+      Redraw(true)
+    end)
+  end
+  ns.LookMenu(root, win, "loot", function()
+    Arrange()
+    Redraw(true)
+  end)
 end
 
 local function BuildWindow()
-  win = ns.Window("FAALooterFrame", 340, 420, "Looter")
+  win = ns.Window("FAALooterFrame", db.lootWin.w, db.lootWin.h, "Looter")
+  ns.Adjustable(win, "loot", Menu)
+  local totals = CreateFrame("Frame", nil, win)
+  win.totals = totals
   win.stats = {}
   for i, name in ipairs(STATS) do
-    local y = -42 - (i - 1) * 18
-    local label = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", 22, y)
-    label:SetText(GREY .. name .. "|r")
-    local value = win:CreateFontString(nil, "OVERLAY", i == 4 and "GameFontNormal" or "GameFontHighlight")
-    value:SetPoint("TOPRIGHT", -24, y)
+    local value = totals:CreateFontString(nil, "OVERLAY", i == TOTAL and "GameFontNormal" or "GameFontHighlight")
+    value.label = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    value.label:SetText(GREY .. name .. "|r")
     win.stats[i] = value
   end
-  win.status = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  win.status:SetPoint("TOPLEFT", 22, -136)
+  win.status = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  win.status:SetPoint("TOPLEFT", win.stats[#STATS].label, "BOTTOMLEFT", 0, -10)
   win.status:SetPoint("RIGHT", -22, 0)
   win.status:SetJustifyH("LEFT")
 
-  win.toggle = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  win.toggle = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
   win.toggle:SetSize(100, 22)
-  win.toggle:SetPoint("TOPLEFT", 18, -154)
+  win.toggle:SetPoint("TOPLEFT", win.status, "BOTTOMLEFT", -4, -6)
   win.toggle:SetScript("OnClick", function() Count(not db.lootSes.on) end)
-  local reset = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  local reset = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
   reset:SetSize(100, 22)
   reset:SetPoint("LEFT", win.toggle, "RIGHT", 8, 0)
   reset:SetText(RESET)
@@ -212,17 +333,18 @@ local function BuildWindow()
     ns.Confirm("Empty this Looter session?", RESET, CANCEL, function() Clear(nil) end)
   end)
 
-  local rule = win:CreateTexture(nil, "ARTWORK")
-  rule:SetPoint("TOPLEFT", 18, -184)
-  rule:SetPoint("TOPRIGHT", -18, -184)
-  rule:SetHeight(1)
-  rule:SetColorTexture(1, 0.82, 0, 0.35)
-  win.list = ns.List(win, ROW_H, "Frame", InitRow)
-  win.list:SetPoint("TOPLEFT", 18, -190)
-  win.list:SetPoint("BOTTOMRIGHT", -34, 18)
-  win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  win.empty:SetPoint("CENTER", win.list)
+  win.items = CreateFrame("Frame", nil, win)
+  win.list = ns.List(win.items, db.lootFontSize + ROW_GAP, "Frame", InitRow)
+  win.list:SetAllPoints()
+  win.rule = win.items:CreateTexture(nil, "ARTWORK")
+  win.rule:SetPoint("BOTTOMLEFT", win.items, "TOPLEFT", 0, 5)
+  win.rule:SetPoint("BOTTOMRIGHT", win.items, "TOPRIGHT", 16, 5)
+  win.rule:SetHeight(1)
+  win.rule:SetColorTexture(1, 0.82, 0, 0.35)
+  win.empty = win.items:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  win.empty:SetPoint("CENTER")
   win.empty:SetText("No items looted yet.")
+  Arrange()
 
   -- The time counts up while it is open.
   local ticker

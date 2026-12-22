@@ -16,6 +16,9 @@ local db = ns.db
 --   under 30 minutes ago and since then it wasn't reset and you didn't leave
 --   your group, or when you are saved to that raid. Right-click a run to
 --   correct it.
+-- Instance ID: the game gives one only for raids you are saved to (its raid
+--   info list). It is put on your latest visit there, shown in the run's
+--   details, and a character's visits with the same ID are always one run.
 -- Hourly limit: the game lets you reset and enter each dungeon itLimit times
 --   an hour (5 since November 20, 2026). Runs are counted from when they
 --   started, on all your characters together. The game doesn't say whether
@@ -41,6 +44,8 @@ local db = ns.db
 --   chat (itReset) and tells other FAA users (addon message IR: the instance
 --   names, one per line), so their next visit counts as a new run.
 -- Trades: who, the money and the items each way, saved when a trade completes.
+--   Each is also handed to the Looter, which turns the trade events on while
+--   it is counting, even with the tracker off.
 -- Characters: level, XP, money, bags, durability, professions, class reagents
 --   and saved raids, read when you log in, change zone or log out.
 -- Events (only while on): PLAYER_ENTERING_WORLD, PLAYER_LEAVING_WORLD,
@@ -53,20 +58,20 @@ local db = ns.db
 --   itTradeMsg, itMine, lootAuto (read only), and
 --   itRuns: visits, oldest first: { me (character), name, map (instance ID),
 --     kind ("party", "raid", "pvp"), t (entered), left (last left), secs
---     (inside), l1, l2 (your level in, out), xpKills, partyKills, xp, gold
---     (copper), honor, rep = { [faction] = amount }, people (group size),
+--     (inside), id (instance ID, nil when unknown), l1, l2 (your level in,
+--     out), xpKills, partyKills, xp, gold (copper), honor, rep = { [faction] = amount }, people (group size),
 --     group = { [name] = { class, level } } (dungeons), same (continues the
 --     run before), over (can't be gone back to), result (battlegrounds), loot
 --     (nil for none) = list of { item (link), who (nil: everyone passed),
 --     class, drop (its key in the roll history, if it came from there),
 --     award, awardClass (who Gargul awarded it to), gl (that award's Gargul
---     checksum) }, looter (nil for none) = { money, value } (the Looter's
---     looted gold and item value, in copper) }
+--     checksum) }, looter (nil for none) = { money, value, vendor, trades }
+--     (the Looter's totals, in copper; see Looter.lua) }
 --   itTrades: trades, oldest first: { me, t, who, gave, got (copper),
 --     itemsOut, itemsIn (lists of item text) }
 --   itChars: [character] = its record (see ReadCharacter)
 --------------------------------------------------------------------------------
-local HOUR, EMPTY = 3600, 1800 -- EMPTY: seconds the game keeps an empty instance
+local HOUR, WEEK, EMPTY = 3600, 7 * 86400, 1800 -- EMPTY: seconds the game keeps an empty instance
 local MAX_TRADES, TRADE_SLOTS = 300, 6
 local KINDS = { party = true, raid = true, pvp = true }
 local EVENTS = { "PLAYER_LEAVING_WORLD", "PLAYER_LOGOUT", "GROUP_LEFT", "UPDATE_INSTANCE_INFO", "CHAT_MSG_SYSTEM",
@@ -133,6 +138,7 @@ end
 -- Runs
 --------------------------------------------------------------------------------
 local SUMS = { "secs", "xp", "gold", "honor" }
+local LOOTER_SUMS = { "money", "value", "vendor", "trades" } -- the last two are missing before 2.3.1
 
 -- Adds the time since the last call to the visit you are in, and copies the
 -- Looter session's totals to it when the session started with it.
@@ -145,27 +151,32 @@ local function AddTime()
 end
 
 -- Every run, oldest first, added up from its visits: { visits, first, last
--- (visit), before (the character's run of that instance before it), kills,
--- rep, looter = { money, value } (nil without Looter totals), and the SUMS }.
+-- (visit), before (the character's run of that instance before it), id
+-- (instance ID, nil when unknown), kills, rep, looter = its LOOTER_SUMS (nil
+-- without Looter totals), and the SUMS }.
 local function Runs()
   AddTime()
-  local runs, latest = {}, {}
+  local runs, latest, byID = {}, {}, {}
   for _, v in ipairs(db.itRuns) do
     local key = v.me .. v.map
     local r = latest[key]
-    if not (r and v.same) then
+    local known = v.id and byID[key .. ":" .. v.id]
+    if known then
+      r = known
+    elseif not (r and v.same) or v.id and r.id and v.id ~= r.id then
       r = { first = v, before = r, visits = {}, rep = {}, kills = 0 }
       for _, k in ipairs(SUMS) do r[k] = 0 end
-      runs[#runs + 1], latest[key] = r, r
+      runs[#runs + 1] = r
     end
-    r.last = v
+    latest[key], r.last = r, v
+    if v.id then r.id, byID[key .. ":" .. v.id] = v.id, r end
     r.visits[#r.visits + 1] = v
     r.kills = r.kills + math.max(v.xpKills, v.partyKills)
     for _, k in ipairs(SUMS) do r[k] = r[k] + v[k] end
     for faction, n in pairs(v.rep) do r.rep[faction] = (r.rep[faction] or 0) + n end
     if v.looter then
-      r.looter = r.looter or { money = 0, value = 0 }
-      r.looter.money, r.looter.value = r.looter.money + v.looter.money, r.looter.value + v.looter.value
+      r.looter = r.looter or {}
+      for _, k in ipairs(LOOTER_SUMS) do r.looter[k] = (r.looter[k] or 0) + (v.looter[k] or 0) end
     end
   end
   return runs
@@ -178,6 +189,14 @@ local function Remove(list, value)
       table.remove(list, i)
       return
     end
+  end
+end
+
+-- This character's latest visit to instance map, or nil.
+local function LastVisit(map)
+  for i = #db.itRuns, 1, -1 do
+    local v = db.itRuns[i]
+    if v.me == ns.me and v.map == map then return v end
   end
 end
 
@@ -272,15 +291,19 @@ local function ReadCharacter()
   if ammo then c.items[ammo] = C_Item.GetItemCount(ammo) end
 end
 
--- Saves the raids this character is saved to.
+-- Saves the raids this character is saved to, and their instance IDs on its
+-- latest visit to each (being saved, it can only have been in that copy).
 local function ReadRaids()
   local c = db.itChars[ns.me]
   if not c then return end
   c.raids = {}
   for i = 1, GetNumSavedInstances() do
-    local name, _, reset, _, locked, _, _, _, _, _, total, done, _, map = GetSavedInstanceInfo(i)
+    local name, id, reset, _, locked, _, _, _, _, _, total, done, _, map = GetSavedInstanceInfo(i)
     if locked then
-      c.raids[#c.raids + 1] = { name = name, map = map, ends = GetServerTime() + reset, done = done, total = total }
+      local ends = GetServerTime() + reset
+      c.raids[#c.raids + 1] = { name = name, map = map, ends = ends, done = done, total = total }
+      local v = LastVisit(map)
+      if v and (v == cur or v.left > ends - WEEK) then v.id = id end
     end
   end
   Redraw()
@@ -308,7 +331,7 @@ end
 -- v was since that save's week began.
 local function SavedSince(v, map)
   for _, raid in ipairs(v and db.itChars[ns.me] and SavedRaids(db.itChars[ns.me]) or {}) do
-    if raid.map == map and v.left > raid.ends - 7 * 86400 then return true end
+    if raid.map == map and v.left > raid.ends - WEEK then return true end
   end
   return false
 end
@@ -392,11 +415,7 @@ local function Arrive(again)
     end
   end
   if inside then
-    local before
-    for i = #db.itRuns, 1, -1 do
-      local v = db.itRuns[i]
-      if v.me == ns.me and v.map == map then before = v break end
-    end
+    local before = LastVisit(map)
     if again and Recent(before) then
       cur = before
     else
@@ -411,6 +430,7 @@ local function Arrive(again)
     end
     since = GetServerTime()
     Watch(true)
+    if kind == "raid" then RequestRaidInfo() end -- for the instance ID
   end
   Redraw()
 end
@@ -558,6 +578,7 @@ local function RunDetail(r, Add)
   Add("Character", Character(r.first.me))
   Add("Entered", Stamp(r.first.t))
   Add("Left", r.last == cur and GREEN .. "Still inside|r" or Stamp(r.last.left))
+  if r.id or r.first.kind == "raid" then Add("Instance ID", r.id or GREY .. "Unknown|r") end
   if r.visits[2] then Add("Times entered", #r.visits) end
   Add("Time inside", Duration(r.secs))
   if HourLeft(r) > 0 then Add("Hourly slot frees in", Duration(HourLeft(r))) end
@@ -584,10 +605,12 @@ local function RunDetail(r, Add)
     end
   end
   if r.looter then
-    local total = r.looter.money + r.looter.value
+    local total = r.looter.money + r.looter.value + r.looter.trades
     Add(GOLD .. "Looter|r")
     Add("Looted gold", Coins(r.looter.money))
-    Add("Item value", Coins(r.looter.value))
+    Add("Vendor price", Coins(r.looter.vendor))
+    if r.looter.value ~= r.looter.vendor then Add("Auctionator price", Coins(r.looter.value)) end
+    if r.looter.trades ~= 0 then Add("Trades", Coins(r.looter.trades)) end
     Add("Total", Coins(total))
     if r.secs >= 60 then Add("Per hour", Coins(math.floor(total / r.secs * HOUR))) end
   end
@@ -612,14 +635,14 @@ end
 
 local function RunMenu(r, root)
   root:CreateTitle(r.first.name)
-  if r.before then
+  if r.before and not (r.id and r.before.id and r.id ~= r.before.id) then
     root:CreateButton("Same run as the one before", function()
       r.first.same = true
       if selected == r.first then selected = r.before.first end
       Redraw()
     end)
   end
-  if r.visits[2] then
+  if r.visits[2] and not r.id then
     root:CreateButton(("Split into %d runs (one per entry)"):format(#r.visits), function()
       for _, v in ipairs(r.visits) do v.same = false end
       Redraw()
@@ -1116,6 +1139,8 @@ function ns.BuildTracker()
     local t = trade
     trade = nil
     if t.gave + t.got == 0 and not t.itemsOut[1] and not t.itemsIn[1] then return end
+    ns.LooterTrade(t)
+    if not db.itOn then return end
     t.t = GetServerTime()
     db.itTrades[#db.itTrades + 1] = t
     if #db.itTrades > MAX_TRADES then table.remove(db.itTrades, 1) end

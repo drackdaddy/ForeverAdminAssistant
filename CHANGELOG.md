@@ -2,6 +2,18 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.3.1 (2026-12-22)
+
+### Added
+- Looter: the window can now be resized by dragging its bottom right corner, like the notes window. It remembers its size and place.
+- Looter: a Menu button in the window sets its opacity and text size, and locks it in place.
+- Looter: the window's Menu can move the list of items looted to the right or left of the totals, or hide it.
+- Looter: "Count trades" (new option, off by default) adds what you get in trades to the session's total and subtracts what you give away.
+- Instance Tracker: a raid run's details now show its instance ID, once you're saved to that raid. Visits with the same ID are merged into one run. The game doesn't give addons an ID for dungeons.
+
+### Changed
+- Looter: the vendor price of your loot is now listed above its Auctionator price, in the window and in the Instance Tracker's run details. The total still uses the higher price of each item.
+
 ## 2.3.0 (2026-12-21)
 
 ### Added

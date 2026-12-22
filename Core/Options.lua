@@ -1578,6 +1578,8 @@ function ns.BuildOptions()
       Key("Same run or new one") .. ": going back in within 30 minutes counts as the same run, unless the"
         .. " instance was reset or you left your group. The game doesn't tell addons, so right-click a run to"
         .. " correct it.",
+      Key("Instance ID") .. ": shown for raids you're saved to. Your visits with the same ID are one run. The game"
+        .. " doesn't give one for dungeons.",
       Key("Resets") .. ": FAA only sees a reset if you did it, or your group leader runs FAA with this on.",
       Key("Hourly limit") .. ": counts runs on all your characters together, from when each started.",
       Key("Kills") .. ": ones that gave XP or that the game credits to your party.",
@@ -1598,6 +1600,9 @@ function ns.BuildOptions()
     Toggle("Value items at Auctionator prices", "lootAH", Nothing)
     Note("Counts an item at its Auctionator price when that's higher than the vendor price. Needs Auctionator."
       .. " Items that bind when picked up always count at the vendor price.")
+    Toggle("Count trades", "lootTrades", Nothing)
+    Note("While a session is counting, money and items you get in a trade add to the total, and what you give"
+      .. " away subtracts from it.")
     Toggle("Start and end with each instance", "lootAuto", Nothing, function() return not db.itOn end)
     Note("Needs Instance Tracker on. Entering an instance starts a fresh session, replacing the one you had, and"
       .. " leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
@@ -1605,10 +1610,13 @@ function ns.BuildOptions()
     Begin(right)
     Heading("What it counts")
     Bullets({
-      Key("Looted gold") .. ": coins you loot (your share in a group) and quest gold. Money from vendors, mail,"
-        .. " trades and the auction house isn't counted.",
-      Key("Item value") .. ": items you loot or get from quests, valued when first looted. Crafted items don't"
-        .. " count.",
+      Key("Looted gold") .. ": coins you loot (your share in a group) and quest gold. Money from vendors, mail"
+        .. " and the auction house isn't counted.",
+      Key("Vendor price") .. ": what the items you loot or get from quests sell for at a vendor. Crafted items"
+        .. " don't count.",
+      Key("Auctionator price") .. ": the same items at their Auctionator price, or the vendor price when that's"
+        .. " higher. With Auctionator, the total uses this instead of the vendor price.",
+      Key("Trades") .. ": what you got minus what you gave, with Count trades on.",
       Key("Paused windows") .. ": items aren't counted while a vendor, mail, bank, guild bank or auction house"
         .. " window is open, since what you buy or take out isn't loot.",
       Key("Per hour") .. ": the total over the time counted. Paused time doesn't count.",

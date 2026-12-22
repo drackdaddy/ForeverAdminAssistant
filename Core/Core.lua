@@ -93,7 +93,11 @@ local defaults = {
   -- Looter (see Looter.lua for what lootSes holds)
   lootAH = true, -- value items at their Auctionator price when it is higher than the vendor's
   lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
-  lootSes = { on = false, secs = 0, money = 0, value = 0, items = {} },
+  lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
+  lootItems = "below", -- where the window lists the items: a key of ns.LISTS.lootItems
+  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 456 },
+  lootTrades = false, -- count what you trade away and get in trades
+  lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, items = {} },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
@@ -129,6 +133,7 @@ ns.LISTS = {
   barLogo = ns.TABS,
   inviteFrom = { { "anyone", "Anyone" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
+  lootItems = { { "below", "Below" }, { "right", "Right" }, { "left", "Left" }, { "hide", "Hidden" } },
   itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
   amModifier = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "OFF", "Off" } },
 }
@@ -145,6 +150,10 @@ local function LoadDB(saved)
   end
   for k, v in pairs(defaults) do
     if db[k] == nil then db[k] = type(v) == "table" and CopyTable(v) or v end
+  end
+  -- A session from before 2.3.1 lacks the newer totals.
+  for k, v in pairs(defaults.lootSes) do
+    if db.lootSes[k] == nil then db.lootSes[k] = v end
   end
   for key, list in pairs(ns.LISTS) do
     local valid
@@ -197,9 +206,12 @@ function ns.Duration(sec)
   return m < 60 and m .. "m" or ("%dh %02dm"):format(math.floor(m / 60), m % 60)
 end
 
--- Copper as text with coin icons, or "-" when there is none.
-function ns.Coins(copper)
-  return copper > 0 and C_CurrencyInfo.GetCoinTextureString(copper, 11) or "-"
+-- Copper as text with coin icons size px high (11 when nil), or "-" when
+-- there is none. A loss is red with a minus sign.
+function ns.Coins(copper, size)
+  if copper == 0 then return "-" end
+  local text = C_CurrencyInfo.GetCoinTextureString(math.abs(copper), size or 11)
+  return copper > 0 and text or "|cffff4040-" .. text .. "|r"
 end
 
 local SEPARATOR = Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
@@ -292,6 +304,81 @@ function ns.Window(name, w, h, title)
   f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   f.close:SetPoint("TOPRIGHT", -4, -4)
   return f
+end
+
+-- Applies window f's opacity and lock settings (see ns.Adjustable).
+local function Look(f, key)
+  local alpha = db[key .. "Alpha"]
+  f:SetBackdropColor(1, 1, 1, alpha)
+  f:SetBackdropBorderColor(1, 1, 1, alpha)
+  f.grip:SetShown(not db[key .. "Locked"])
+end
+
+-- Lets the player arrange window f (from ns.Window): drag it to move it, drag
+-- its corner to resize it (the caller sets the resize bounds), and a Menu
+-- button at the top right, filled by Menu(owner, root), which adds the look
+-- settings with ns.LookMenu. key is the start of the window's settings: key ..
+-- "Win" (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace()
+-- saves its place and size after the caller changes them.
+function ns.Adjustable(f, key, Menu)
+  local place = db[key .. "Win"]
+  f:ClearAllPoints()
+  f:SetPoint(place.point, UIParent, place.point, place.x, place.y)
+  function f.SavePlace()
+    local point, _, _, x, y = f:GetPoint()
+    db[key .. "Win"] = { point = point, x = x, y = y, w = f:GetWidth(), h = f:GetHeight() }
+  end
+  local function Stop()
+    f:StopMovingOrSizing()
+    f.SavePlace()
+  end
+  f:SetScript("OnDragStart", function()
+    if not db[key .. "Locked"] then f:StartMoving() end
+  end)
+  f:SetScript("OnDragStop", Stop)
+  f:SetResizable(true)
+
+  local menu = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  menu:SetSize(56, 20)
+  menu:SetPoint("TOPRIGHT", -32, -12)
+  menu:SetText("Menu")
+  menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
+  f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
+
+  -- Hidden while locked.
+  f.grip = CreateFrame("Button", nil, f)
+  f.grip:SetSize(16, 16)
+  f.grip:SetPoint("BOTTOMRIGHT", -8, 8)
+  f.grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  f.grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  f.grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  f.grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
+  f.grip:SetScript("OnMouseUp", Stop)
+  Look(f, key)
+end
+
+-- Adds the look settings of window f (see ns.Adjustable) to its menu root:
+-- opacity, text size (OnTextSize runs after a change) and lock.
+function ns.LookMenu(root, f, key, OnTextSize)
+  local alpha, font, locked = key .. "Alpha", key .. "FontSize", key .. "Locked"
+  local opacity = root:CreateButton("Opacity")
+  for pct = 100, 10, -10 do
+    opacity:CreateRadio(pct .. "%", function() return math.floor(db[alpha] * 100 + 0.5) == pct end, function()
+      db[alpha] = pct / 100
+      Look(f, key)
+    end)
+  end
+  local size = root:CreateButton("Text size")
+  for px = 10, 24, 2 do
+    size:CreateRadio(tostring(px), function() return db[font] == px end, function()
+      db[font] = px
+      OnTextSize()
+    end)
+  end
+  root:CreateCheckbox("Lock window", function() return db[locked] end, function()
+    db[locked] = not db[locked]
+    Look(f, key)
+  end)
 end
 
 -- New scrolling list on parent with its scroll bar to its right (leave 16 px);
