@@ -44,6 +44,8 @@ local db = ns.db
 --   chat (itReset) and tells other FAA users (addon message IR: the instance
 --   names, one per line), so their next visit counts as a new run.
 -- Trades: who, the money and the items each way, saved when a trade completes.
+--   Each is also handed to the Looter, which turns the trade events on while
+--   it is counting, even with the tracker off.
 -- Characters: level, XP, money, bags, durability, professions, class reagents
 --   and saved raids, read when you log in, change zone or log out.
 -- Events (only while on): PLAYER_ENTERING_WORLD, PLAYER_LEAVING_WORLD,
@@ -63,8 +65,8 @@ local db = ns.db
 --     (nil for none) = list of { item (link), who (nil: everyone passed),
 --     class, drop (its key in the roll history, if it came from there),
 --     award, awardClass (who Gargul awarded it to), gl (that award's Gargul
---     checksum) }, looter (nil for none) = { money, value } (the Looter's
---     looted gold and item value, in copper) }
+--     checksum) }, looter (nil for none) = { money, value, vendor, trades }
+--     (the Looter's totals, in copper; see Looter.lua) }
 --   itTrades: trades, oldest first: { me, t, who, gave, got (copper),
 --     itemsOut, itemsIn (lists of item text) }
 --   itChars: [character] = its record (see ReadCharacter)
@@ -136,6 +138,7 @@ end
 -- Runs
 --------------------------------------------------------------------------------
 local SUMS = { "secs", "xp", "gold", "honor" }
+local LOOTER_SUMS = { "money", "value", "vendor", "trades" } -- the last two are missing before 2.3.1
 
 -- Adds the time since the last call to the visit you are in, and copies the
 -- Looter session's totals to it when the session started with it.
@@ -149,7 +152,7 @@ end
 
 -- Every run, oldest first, added up from its visits: { visits, first, last
 -- (visit), before (the character's run of that instance before it), id
--- (instance ID, nil when unknown), kills, rep, looter = { money, value } (nil
+-- (instance ID, nil when unknown), kills, rep, looter = its LOOTER_SUMS (nil
 -- without Looter totals), and the SUMS }.
 local function Runs()
   AddTime()
@@ -172,8 +175,8 @@ local function Runs()
     for _, k in ipairs(SUMS) do r[k] = r[k] + v[k] end
     for faction, n in pairs(v.rep) do r.rep[faction] = (r.rep[faction] or 0) + n end
     if v.looter then
-      r.looter = r.looter or { money = 0, value = 0 }
-      r.looter.money, r.looter.value = r.looter.money + v.looter.money, r.looter.value + v.looter.value
+      r.looter = r.looter or {}
+      for _, k in ipairs(LOOTER_SUMS) do r.looter[k] = (r.looter[k] or 0) + (v.looter[k] or 0) end
     end
   end
   return runs
@@ -602,10 +605,12 @@ local function RunDetail(r, Add)
     end
   end
   if r.looter then
-    local total = r.looter.money + r.looter.value
+    local total = r.looter.money + r.looter.value + r.looter.trades
     Add(GOLD .. "Looter|r")
     Add("Looted gold", Coins(r.looter.money))
-    Add("Item value", Coins(r.looter.value))
+    Add("Vendor price", Coins(r.looter.vendor))
+    if r.looter.value ~= r.looter.vendor then Add("Auctionator price", Coins(r.looter.value)) end
+    if r.looter.trades ~= 0 then Add("Trades", Coins(r.looter.trades)) end
     Add("Total", Coins(total))
     if r.secs >= 60 then Add("Per hour", Coins(math.floor(total / r.secs * HOUR))) end
   end
@@ -1134,6 +1139,8 @@ function ns.BuildTracker()
     local t = trade
     trade = nil
     if t.gave + t.got == 0 and not t.itemsOut[1] and not t.itemsIn[1] then return end
+    ns.LooterTrade(t)
+    if not db.itOn then return end
     t.t = GetServerTime()
     db.itTrades[#db.itTrades + 1] = t
     if #db.itTrades > MAX_TRADES then table.remove(db.itTrades, 1) end

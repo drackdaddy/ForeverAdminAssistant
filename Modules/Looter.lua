@@ -10,14 +10,19 @@ local db = ns.db
 --   empties it. Only time while counting goes into gold per hour. A session
 --   lasts through /reload and logging out.
 -- Gold: looted coins (your share in a group) from the loot money messages,
---   and quest gold from QUEST_TURNED_IN. Money from vendors, mail, trades or
---   the auction house isn't counted.
+--   and quest gold from QUEST_TURNED_IN. Money from vendors, mail or the
+--   auction house isn't counted.
 -- Items: everything that goes into your bags from looting or a quest reward,
 --   valued when first looted at its vendor price or, with lootAH on and
 --   Auctionator loaded, its Auctionator price when that is higher (never for
 --   items that bind when picked up). Crafted items don't count. While a
 --   vendor, mail, bank, guild bank or auction house window is open, items
---   aren't counted, as what you buy or take out isn't loot.
+--   aren't counted, as what you buy or take out isn't loot. The window shows
+--   what they are worth at the vendor above what they count for with
+--   Auctionator's prices (the one in the total).
+-- Trades: with lootTrades on, the money and items you get in a trade add to
+--   the total and those you give subtract from it. The Tracker reads the
+--   trades (see Tracker.lua).
 -- Instances: with lootAuto on and the Instance Tracker on, each new visit to
 --   an instance starts a fresh session and leaving ends it; the Tracker saves
 --   its totals on the run (see Tracker.lua). Such a session is marked auto
@@ -28,17 +33,19 @@ local db = ns.db
 --   background made more or less see-through and its text size picked (see
 --   ns.Adjustable). Its menu puts the items below, right or left of the
 --   totals, or hides them (lootItems). Built when first opened.
--- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT
---   (shared with the Tracker), QUEST_TURNED_IN,
+-- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT,
+--   TRADE_SHOW, TRADE_ACCEPT_UPDATE, UI_INFO_MESSAGE (shared with the
+--   Tracker, which handles the trade ones), QUEST_TURNED_IN,
 --   PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PLAYER_INTERACTION_MANAGER_FRAME_HIDE
--- SavedVariables: lootAH, lootAuto, lootAlpha, lootLocked, lootFontSize,
+-- SavedVariables: lootAH, lootAuto, lootTrades, lootAlpha, lootLocked, lootFontSize,
 --   lootItems, lootWin, and lootSes, the session: { on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
---   copper), value (items, copper), items = { [link] = { count, worth (each,
+--   copper), value (items, copper), vendor (the same items at vendor prices),
+--   trades (got minus given, copper), items = { [link] = { count, worth (each,
 --   copper) } } }
 --------------------------------------------------------------------------------
 local EVENTS = { "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "QUEST_TURNED_IN", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
-  "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "PLAYER_LOGOUT" }
+  "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "PLAYER_LOGOUT", "TRADE_SHOW", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE" }
 -- Items you get, as loot or pushed into your bags (quest rewards): the link
 -- and, for the first two, how many.
 local GOT = { ns.Pattern(LOOT_ITEM_SELF_MULTIPLE), ns.Pattern(LOOT_ITEM_PUSHED_SELF_MULTIPLE),
@@ -49,12 +56,13 @@ local PAUSE = {
   [Enum.PlayerInteractionType.Banker] = true, [Enum.PlayerInteractionType.GuildBanker] = true,
   [Enum.PlayerInteractionType.Auctioneer] = true,
 }
-local STATS = { "Time", "Looted gold", "Item value", "Total", "Per hour" }
+local STATS = { "Time", "Looted gold", "Vendor price", "Auctionator price", "Trades", "Total", "Per hour" }
+local TOTAL = 6 -- the total's place in STATS
 local GREY = "|cff9d9d9d"
 local ROW_GAP = 6 -- a line is this much higher than its text
 -- The window's size (width, height) when the items move to each place.
 local SIDE = { 560, 260 }
-local SIZES = { below = { 340, 420 }, right = SIDE, left = SIDE, hide = { 340, 212 } }
+local SIZES = { below = { 340, 456 }, right = SIDE, left = SIDE, hide = { 340, 248 } }
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
@@ -71,12 +79,19 @@ local function AddTime()
   since = now
 end
 
+-- Auctionator's functions for other addons, or nil when it isn't loaded or
+-- its prices aren't wanted.
+local function Auction()
+  return db.lootAH and Auctionator and Auctionator.API and Auctionator.API.v1
+end
+
 -- Fills the window's totals and its buttons from the session.
 local function Draw()
   local s = db.lootSes
   AddTime()
-  local total, coin = s.money + s.value, db.lootFontSize - 1
-  local values = { ns.Duration(s.secs), ns.Coins(s.money, coin), ns.Coins(s.value, coin), ns.Coins(total, coin),
+  local total, coin = s.money + s.value + s.trades, db.lootFontSize - 1
+  local values = { ns.Duration(s.secs), ns.Coins(s.money, coin), ns.Coins(s.vendor, coin),
+    Auction() and ns.Coins(s.value, coin) or "-", ns.Coins(s.trades, coin), ns.Coins(total, coin),
     s.secs >= 60 and ns.Coins(math.floor(total / s.secs * 3600), coin) or "-" }
   for i, fs in ipairs(win.stats) do fs:SetText(values[i]) end
   win.toggle:SetText(s.on and "Pause" or s.secs > 0 and "Resume" or "Start")
@@ -113,7 +128,7 @@ end
 -- Empties the session; auto: it starts with an instance.
 local function Clear(auto)
   local s = db.lootSes
-  s.secs, s.money, s.value, s.items, s.auto = 0, 0, 0, {}, auto
+  s.secs, s.money, s.value, s.vendor, s.trades, s.items, s.auto = 0, 0, 0, 0, 0, {}, auto
   Redraw(true)
 end
 
@@ -130,21 +145,22 @@ function ns.EndLooterRun()
   if db.lootSes.auto and db.lootSes.on then Count(false) end
 end
 
--- The totals of a session that started with an instance, { money, value }
--- (copper), or nil for any other session.
+-- The totals of a session that started with an instance, { money, value,
+-- vendor, trades } (copper), or nil for any other session.
 function ns.LooterRun()
   local s = db.lootSes
-  if s.auto then return { money = s.money, value = s.value } end
+  if s.auto then return { money = s.money, value = s.value, vendor = s.vendor, trades = s.trades } end
 end
 
 -- What one of the item at link is worth, in copper: its vendor price, or
--- its Auctionator price when that is higher and it can be sold there.
+-- its Auctionator price when that is higher and it can be sold there. Also
+-- returns the vendor price.
 local function Worth(link)
   local sell, _, _, bind = select(11, C_Item.GetItemInfo(link))
-  local api = db.lootAH and bind ~= Enum.ItemBind.OnAcquire and Auctionator and Auctionator.API
-    and Auctionator.API.v1
+  local api = bind ~= Enum.ItemBind.OnAcquire and Auction()
   local auction = api and api.GetAuctionPriceByItemLink(addonName, link)
-  return math.max(auction or 0, sell or 0)
+  sell = sell or 0
+  return math.max(auction or 0, sell), sell
 end
 
 -- Adds n of the item at link to the session, once the game has its details.
@@ -153,14 +169,39 @@ local function AddItem(link, n)
   item:ContinueOnItemLoad(function()
     local s = db.lootSes
     local e = s.items[link]
+    local worth, sell = Worth(link)
     if not e then
-      e = { 0, Worth(link) }
+      e = { 0, worth }
       s.items[link] = e
     end
     e[1] = e[1] + n
-    s.value = s.value + n * e[2]
+    s.value, s.vendor = s.value + n * e[2], s.vendor + n * sell
     Redraw(true)
   end)
+end
+
+-- Counts completed trade t (see itTrades in Tracker.lua; used by the
+-- Tracker). An item looted this session counts for what it did then, so
+-- giving it away cancels it out.
+function ns.LooterTrade(t)
+  local s = db.lootSes
+  if not (db.lootTrades and s.on) then return end
+  s.trades = s.trades + t.got - t.gave
+  local function AddItems(items, sign)
+    for _, text in ipairs(items) do -- "link" or "link x2"
+      local link, n = text:match("(|c[^|]*|Hitem:.-|h.-|h|r)"), tonumber(text:match("|r x(%d+)$")) or 1
+      if link then
+        Item:CreateFromItemLink(link):ContinueOnItemLoad(function()
+          local e = s.items[link]
+          s.trades = s.trades + sign * n * (e and e[2] or (Worth(link)))
+          Redraw()
+        end)
+      end
+    end
+  end
+  AddItems(t.itemsIn, 1)
+  AddItems(t.itemsOut, -1)
+  Redraw()
 end
 
 --------------------------------------------------------------------------------
@@ -211,8 +252,8 @@ local function Arrange()
   win.list:GetView():SetElementExtent(px + ROW_GAP)
 
   local place, totals, items = db.lootItems, win.totals, win.items
-  local totalsW = math.max(250, px * 16)
-  local w, h = totalsW, 104 + px * 9
+  local totalsW = math.max(250, px * 18)
+  local w, h = totalsW, 116 + px * 11
   totals:ClearAllPoints()
   items:ClearAllPoints()
   if place == "right" then
@@ -234,7 +275,7 @@ local function Arrange()
     totals:SetWidth(totalsW)
     w = totalsW + px * 16
   elseif place == "below" then
-    h = 164 + px * 8
+    h = 176 + px * 10
   end
   items:SetShown(place ~= "hide")
   win.rule:SetShown(place == "below")
@@ -270,7 +311,7 @@ local function BuildWindow()
   win.totals = totals
   win.stats = {}
   for i, name in ipairs(STATS) do
-    local value = totals:CreateFontString(nil, "OVERLAY", i == 4 and "GameFontNormal" or "GameFontHighlight")
+    local value = totals:CreateFontString(nil, "OVERLAY", i == TOTAL and "GameFontNormal" or "GameFontHighlight")
     value.label = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     value.label:SetText(GREY .. name .. "|r")
     win.stats[i] = value

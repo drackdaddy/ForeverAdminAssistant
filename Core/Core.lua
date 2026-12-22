@@ -95,8 +95,9 @@ local defaults = {
   lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
   lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
   lootItems = "below", -- where the window lists the items: a key of ns.LISTS.lootItems
-  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 420 },
-  lootSes = { on = false, secs = 0, money = 0, value = 0, items = {} },
+  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 456 },
+  lootTrades = false, -- count what you trade away and get in trades
+  lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, items = {} },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
@@ -150,6 +151,10 @@ local function LoadDB(saved)
   for k, v in pairs(defaults) do
     if db[k] == nil then db[k] = type(v) == "table" and CopyTable(v) or v end
   end
+  -- A session from before 2.3.1 lacks the newer totals.
+  for k, v in pairs(defaults.lootSes) do
+    if db.lootSes[k] == nil then db.lootSes[k] = v end
+  end
   for key, list in pairs(ns.LISTS) do
     local valid
     for _, o in ipairs(list) do valid = valid or o[1] == db[key] end
@@ -202,9 +207,11 @@ function ns.Duration(sec)
 end
 
 -- Copper as text with coin icons size px high (11 when nil), or "-" when
--- there is none.
+-- there is none. A loss is red with a minus sign.
 function ns.Coins(copper, size)
-  return copper > 0 and C_CurrencyInfo.GetCoinTextureString(copper, size or 11) or "-"
+  if copper == 0 then return "-" end
+  local text = C_CurrencyInfo.GetCoinTextureString(math.abs(copper), size or 11)
+  return copper > 0 and text or "|cffff4040-" .. text .. "|r"
 end
 
 local SEPARATOR = Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
