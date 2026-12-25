@@ -123,11 +123,10 @@ ns.TABS = {
   { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" }, { "notes", "Notes", "Raid Tools" },
   { "noteio", "Import/Export", "Raid Tools" }, { "inspection", "Inspection", "Raid Tools" },
   { "cooldowns", "Cooldowns", "Raid Tools" }, { "logging", "Logging", "Raid Tools" },
-  { "versions", "FAA Versions", "Raid Tools" },
   { "tools", "Mark Bar" }, { "marking", "Auto Mark" },
   { "enemies", "General", "Enemy Frames", "Enemy Frames" },
   { "enemylook", "Config", "Enemy Frames", "Enemy Frames Config" },
-  { "tracker", "Instance Tracker" }, { "looter", "Looter" },
+  { "tracker", "Instance Tracker" }, { "looter", "Looter" }, { "versions", "FAA Versions" },
 }
 
 -- What a click on the minimap icon can open: key, name, and the ns function

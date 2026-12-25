@@ -13,10 +13,10 @@ local db = ns.db
 -- note editor, with a Help panel for Markdown), Import/Export (copy notes out
 -- as text, paste them in, delete many at once), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
--- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
+-- Logging; then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
 -- marking and its settings), under Enemy Frames, General and Config
--- (enemy health bars); then Instance Tracker and Looter (session gold
--- tracker, see Looter.lua). It is its own window, opened
+-- (enemy health bars); then Instance Tracker, Looter (session gold
+-- tracker, see Looter.lua) and FAA Versions (see Versions.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
@@ -449,12 +449,12 @@ function ns.BuildOptions()
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
-    Key("FAA Versions") .. ": who in your group has FAA, and whose is out of date.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
     Key("Enemy Frames") .. ": a health bar for each enemy you're fighting, colored by who has it.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
+    Key("FAA Versions") .. ": who in your group has FAA, and whose is out of date.",
   })
   -- Slash commands (left) and the minimap icon (right) share a strip.
   do

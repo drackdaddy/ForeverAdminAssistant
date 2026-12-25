@@ -17,6 +17,9 @@ ns.CHANGELOG = {
       "Enemy Frames > Config: pick the size, number and spacing of the bars, the font, texture, colors and labels. \"Show test bars\" on the General page lets you set it up without a fight.",
       "/faa enemies turns Enemy Frames on or off, and the minimap icon's clicks can too.",
     },
+    changed = {
+      "Options: FAA Versions moved out of Raid Tools to the bottom of the sidebar.",
+    },
   },
   { version = "2.3.2", date = "2026-12-25",
     changed = {
