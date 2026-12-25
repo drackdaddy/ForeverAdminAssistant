@@ -7,7 +7,8 @@
   bar with pull timer and ready check (MarksBar), mouseover auto marking
   (AutoMark), Buff Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
-  (Inspection), a list of the group's FAA versions (Versions), a raid cooldown
+  (Inspection), a list of the group's FAA and DBM versions
+  (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
   session gold tracker (Looter), health bars for the enemies you fight
   (EnemyFrames), a minimap icon (Minimap) and the options

@@ -16,7 +16,7 @@ The minimap icon has four clicks, and you pick what each one opens on the **Gene
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
 - [Enemy Frames](#enemy-frames): a health bar for each enemy you're fighting, colored by who has it
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
-- [Version Check](#version-check): who in your group has FAA, and whose is out of date
+- [Version Check](#version-check): who in your group has FAA and DBM, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
 - [Looter](#looter): how much gold you make in a session
 - [Combat logging](#combat-logging): turns on and off by itself
@@ -157,7 +157,12 @@ Good to know:
 
 ## Version Check
 
-The **Version Check** button at the top right of the options lists everyone in your group with the FAA version they run: out-of-date players first, then those without FAA, then everyone who's current. Opening it asks everyone's FAA, so answers take a few seconds; reopen it to ask again. During boss fights answers wait until the fight ends.
+The **Version Check** button at the top right of the options lists everyone in your group with their versions of FAA, **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. Out-of-date players come first, then those missing something, then everyone who's current.
+
+- **Green** is the same as yours or newer, **orange** is older, and **-** means none was seen.
+- **FAA:** opening the page asks everyone's FAA, so answers take a few seconds; reopen it to ask again.
+- **DBM:** you need DBM yourself. Every DBM tells the group its versions when someone joins, and FAA reads them from your DBM, so players without FAA show too. If you don't have DBM - Forever and Vanilla, others' versions show but aren't compared.
+- During boss fights new answers wait until the fight ends.
 
 ## Instance Tracker
 

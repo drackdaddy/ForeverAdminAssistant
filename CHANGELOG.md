@@ -9,6 +9,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - Enemy Frames: arrows mark your target and focus, and each bar shows its raid mark and the icon and time left of its longest crowd control. Hover a bar for its level, type, health, target and status.
 - Enemy Frames > Config: pick the size, number and spacing of the bars, the font, texture, colors and labels. "Show test bars" on the General page lets you set it up without a fight.
 - `/faa enemies` turns Enemy Frames on or off, and the minimap icon's clicks can too.
+- Version Check: also shows everyone's versions of **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. It works for players without FAA too, but you need DBM yourself.
 
 ### Changed
 - Options: FAA Versions is now the Version Check button at the top right, next to Change Log, instead of a page under Raid Tools.

@@ -17,7 +17,7 @@ local db = ns.db
 -- marking and its settings), under Enemy Frames, General and Config
 -- (enemy health bars); then Instance Tracker and Looter (session gold
 -- tracker, see Looter.lua). The header's Version Check button opens the list
--- of the group's FAA versions (see Versions.lua). It is its own window, opened
+-- of the group's FAA and DBM versions (see Versions.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
@@ -469,7 +469,7 @@ function ns.BuildOptions()
     Key("Enemy Frames") .. ": a health bar for each enemy you're fighting, colored by who has it.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
-    Key("Version Check") .. " (top right): who in your group has FAA, and whose is out of date.",
+    Key("Version Check") .. " (top right): who in your group has FAA and DBM, and whose is out of date.",
   })
   -- Slash commands (left) and the minimap icon (right) share a strip.
   do
@@ -1773,7 +1773,7 @@ function ns.BuildOptions()
   ------------------------------------------------------------------------------
   do
     Begin(NewPage("versions"))
-    Heading("FAA versions in your group")
+    Heading("Versions in your group")
     local counts = Text("")
     local versions = ns.BuildVersions(page, BOX, counts)
     Place(versions, 8, 0, true)
@@ -1783,8 +1783,8 @@ function ns.BuildOptions()
     note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
     note:SetJustifyH("LEFT")
     note:SetTextColor(RGB("muted"))
-    note:SetText("Opening this page asks everyone's FAA, so answers take a few seconds; during boss fights they wait"
-      .. " until the fight ends. Reopen it to ask again.")
+    note:SetText("FAA versions take a few seconds to come in; reopen this page to ask again. DBM versions come from"
+      .. " your own DBM, which gets them when someone joins. Both wait during boss fights.")
   end
 
   ------------------------------------------------------------------------------
