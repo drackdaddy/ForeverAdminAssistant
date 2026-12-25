@@ -42,7 +42,7 @@ local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
   minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
   minimapShiftLeft = "options", minimapShiftRight = "tracker",
-  navClosed = false, -- the options sidebar's Raid Tools group is folded up
+  navFolded = {}, -- the options sidebar's groups that are folded up: [name] = true
   -- Invites
   inviteOn = false, inviteWords = { "inv", "invite" }, inviteExact = true, -- keywords, stored lower case
   inviteFrom = "guild", inviteRaid = true, -- who may use them; convert to raid when the party is full
@@ -115,15 +115,18 @@ local defaults = {
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
 
--- The options window's tabs (key, name, true when under Raid Tools), in
--- sidebar order.
+-- The options window's tabs, in sidebar order: key, name, the group it is
+-- under (nil for none) and, when the name says too little without its group,
+-- its name in lists. A group's tabs must follow each other.
 ns.TABS = {
   { "general", "General" },
-  { "invites", "Invites", true }, { "loot", "Auto Set", true }, { "notes", "Notes", true },
-  { "noteio", "Import/Export", true },
-  { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
-  { "versions", "FAA Versions", true },
-  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "enemies", "Enemy Frames" },
+  { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" }, { "notes", "Notes", "Raid Tools" },
+  { "noteio", "Import/Export", "Raid Tools" }, { "inspection", "Inspection", "Raid Tools" },
+  { "cooldowns", "Cooldowns", "Raid Tools" }, { "logging", "Logging", "Raid Tools" },
+  { "versions", "FAA Versions", "Raid Tools" },
+  { "tools", "Mark Bar" }, { "marking", "Auto Mark" },
+  { "enemies", "General", "Enemy Frames", "Enemy Frames" },
+  { "enemylook", "Config", "Enemy Frames", "Enemy Frames Config" },
   { "tracker", "Instance Tracker" }, { "looter", "Looter" },
 }
 
@@ -145,7 +148,7 @@ ns.MINIMAP_CLICKS = {
 -- Choice lists: saved value and display name. Used by validation and dropdowns.
 ns.LISTS = {
   minimapLeft = ns.WINDOWS, minimapRight = ns.WINDOWS, minimapShiftLeft = ns.WINDOWS, minimapShiftRight = ns.WINDOWS,
-  barLogo = ns.TABS,
+  barLogo = {}, -- filled below
   inviteFrom = { { "anyone", "Anyone" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   lootItems = { { "below", "Below" }, { "right", "Right" }, { "left", "Left" }, { "hide", "Hidden" } },
@@ -160,6 +163,8 @@ ns.LISTS = {
     { "flat", "Flat", "Interface\\Buttons\\WHITE8X8" } },
   amModifier = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "OFF", "Off" } },
 }
+
+for i, tab in ipairs(ns.TABS) do ns.LISTS.barLogo[i] = { tab[1], tab[4] or tab[2] } end
 
 local db = {}
 ns.db = db

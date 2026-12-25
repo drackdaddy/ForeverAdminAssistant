@@ -8,19 +8,20 @@ local db = ns.db
 -- Change Log button, a sidebar on the left that picks the tab, and pages that
 -- read like a short readme (gold headings with a rule, then text and
 -- settings). Tabs: General (what FAA does, slash commands, the minimap icon
--- and its clicks, the Discord link); under Raid Tools, a group that folds up:
+-- and its clicks, the Discord link); under Raid Tools (groups fold up):
 -- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the
 -- note editor, with a Help panel for Markdown), Import/Export (copy notes out
 -- as text, paste them in, delete many at once), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
 -- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
--- marking and its settings), Enemy Frames (enemy health bars), Instance Tracker and Looter (session gold
+-- marking and its settings), under Enemy Frames, General and Config
+-- (enemy health bars); then Instance Tracker and Looter (session gold
 -- tracker, see Looter.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
 -- SavedVariables: minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
---   minimapShiftRight, navClosed, inviteOn, inviteWords, inviteExact, inviteFrom,
+--   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
@@ -1590,17 +1591,10 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
-  -- Enemy Frames: what it shows and how it works (left); its look (right). It
-  -- is longer than the window, so it scrolls.
+  -- Enemy Frames: General (what it shows, left; how it works, right) and
+  -- Config (its look).
   ------------------------------------------------------------------------------
   do
-    local scroll = CreateFrame("ScrollFrame", nil, pages.enemies, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT")
-    scroll:SetPoint("BOTTOMRIGHT", -26, 0)
-    local body = CreateFrame("Frame", nil, scroll)
-    body:SetSize(WIDTH - NAV_W - 62, 1000)
-    scroll:SetScrollChild(body)
-    left, right = Columns(body)
     local Refresh = ns.RefreshEnemies
 
     -- Color setting db.efColors[key]: a swatch that opens the game's color
@@ -1635,6 +1629,7 @@ function ns.BuildOptions()
       end, nil, 140, 150)
     end
 
+    left, right = Columns(pages.enemies)
     Begin(left)
     Heading("Enemy Frames")
     Text("A health bar for each enemy you're fighting, so you can see at a glance which ones a tank has.")
@@ -1650,6 +1645,8 @@ function ns.BuildOptions()
     Toggle("Lock its position", "efLocked", Refresh)
     Toggle("Hide the title when locked", "efHideTitle", Refresh, function() return not db.efLocked end)
     Check("Grow upwards", function() return db.efUp end, ns.SetEnemiesUp)
+
+    Begin(right)
     Heading("How it works")
     Bullets({
       Key("Enemy nameplates") .. " must be on: the game only shows addons enemies that have one on your screen.",
@@ -1664,7 +1661,8 @@ function ns.BuildOptions()
     Heading("Credits")
     Text("Works the way Magic Targets by NeoTron does. The code is FAA's own.")
 
-    Begin(right)
+    left, right = Columns(pages.enemylook)
+    Begin(left)
     Heading("Size")
     Stepper("Most bars shown", "efMax", 1, 40, 1, Refresh, nil, 200)
     Stepper("Bar width", "efWidth", 50, 400, 10, Refresh, nil, 200)
@@ -1676,6 +1674,8 @@ function ns.BuildOptions()
     Choice("Font", "efFont", Refresh, nil, 140, 150)
     Stepper("Text size", "efFontSize", 6, 24, 1, Refresh, nil, 200)
     Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
+
+    Begin(right)
     Heading("Colors")
     Color("Tanked", "tank")
     Color("Untanked", "loose")
@@ -1820,9 +1820,9 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Sidebar: a row per tab. The selected row has the selected background and
-  -- an accent bar on its left. The tabs under Raid Tools (see ns.TABS) are
-  -- indented below a row of that name, which folds them up and back out; while
-  -- folded, it is marked when one of them is open.
+  -- an accent bar on its left. A group's tabs (see ns.TABS) are
+  -- indented below a row with its name, which folds them up and back out;
+  -- while folded, it is marked when one of them is open.
   ------------------------------------------------------------------------------
   local nav = opt:CreateTexture(nil, "BACKGROUND", nil, 1)
   nav:SetPoint("TOPLEFT", INSET, -HEAD_H)
@@ -1835,44 +1835,47 @@ function ns.BuildOptions()
   navLine:SetWidth(1)
   navLine:SetColorTexture(RGB("border"))
 
-  local rows = {} -- top to bottom; each has key (nil for Raid Tools) and sub (true when under it)
-  local group, fold -- the Raid Tools row and its plus or minus sign
+  local rows = {} -- top to bottom; each has key (nil for a group) and group (the name of the one it is under)
+  local groups = {} -- [name] = the group's row, with fold, its plus or minus sign
   local shown -- the key of the page that is open
 
   -- Places the sidebar's rows and marks the open page's.
   local function DrawNav()
-    local y, inGroup = HEAD_H + 8, false
+    local y, openGroup = HEAD_H + 8, nil
     for _, r in ipairs(rows) do
       local on = r.key == shown
-      inGroup = inGroup or r.sub and on
-      r:SetShown(not (r.sub and db.navClosed))
+      if on then openGroup = r.group end
+      r:SetShown(not (r.group and db.navFolded[r.group]))
       if r:IsShown() then
         r:SetPoint("TOPLEFT", INSET, -y)
         y = y + r:GetHeight()
       end
       r:Mark(on)
     end
-    group:Mark(inGroup and db.navClosed)
-    fold:SetTexture("Interface\\Buttons\\UI-" .. (db.navClosed and "Plus" or "Minus") .. "Button-Up")
+    for name, r in pairs(groups) do
+      local folded = db.navFolded[name] or false
+      r:Mark(folded and openGroup == name)
+      r.fold:SetTexture("Interface\\Buttons\\UI-" .. (folded and "Plus" or "Minus") .. "Button-Up")
+    end
   end
 
-  -- Shows page key (a tab or the change log), unfolding Raid Tools if its row
-  -- is there.
+  -- Shows page key (a tab or the change log), unfolding the group it is
+  -- under.
   Select = function(key)
     shown = key
     for k, p in pairs(pages) do p:SetShown(k == key) end
     for _, r in ipairs(rows) do
-      if r.sub and r.key == key then db.navClosed = false end
+      if r.group and r.key == key then db.navFolded[r.group] = nil end
     end
     DrawNav()
   end
   logButton:SetScript("OnClick", function() Select("changelog") end)
 
-  -- Adds a row labelled text; sub rows are indented and smaller.
-  local function NavRow(text, key, sub, onClick)
+  -- Adds a row labelled text; one under a group is indented and smaller.
+  local function NavRow(text, key, under, onClick)
     local r = CreateFrame("Button", nil, opt)
-    r:SetSize(NAV_W - INSET, sub and 22 or 28)
-    r.key, r.sub = key, sub or false
+    r:SetSize(NAV_W - INSET, under and 22 or 28)
+    r.key, r.group = key, under
     r.bg = r:CreateTexture(nil, "BACKGROUND", nil, 2)
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(RGB("active"))
@@ -1884,9 +1887,9 @@ function ns.BuildOptions()
     r:SetHighlightTexture(WHITE)
     r:GetHighlightTexture():SetVertexColor(RGB("active", 0.6))
     r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    r.label:SetPoint("LEFT", sub and 28 or 16, 0)
+    r.label:SetPoint("LEFT", under and 28 or 16, 0)
     r.label:SetText(text)
-    if not sub then
+    if not under then
       -- The game's fonts have no bold weight: 2 points larger with a thin outline.
       local file, size = r.label:GetFont()
       r.label:SetFont(file, size + 2, "OUTLINE")
@@ -1901,16 +1904,18 @@ function ns.BuildOptions()
     return r
   end
   for _, info in ipairs(TABS) do
-    if info[3] and not group then
-      group = NavRow("Raid Tools", nil, false, function()
-        db.navClosed = not db.navClosed
+    local name = info[3]
+    if name and not groups[name] then
+      local group = NavRow(name, nil, nil, function()
+        db.navFolded[name] = not db.navFolded[name] or nil
         DrawNav()
       end)
-      fold = group:CreateTexture(nil, "ARTWORK")
-      fold:SetSize(14, 14)
-      fold:SetPoint("RIGHT", -8, 0)
+      group.fold = group:CreateTexture(nil, "ARTWORK")
+      group.fold:SetSize(14, 14)
+      group.fold:SetPoint("RIGHT", -8, 0)
+      groups[name] = group
     end
-    NavRow(info[2], info[1], info[3], function() Select(info[1]) end)
+    NavRow(info[2], info[1], name, function() Select(info[1]) end)
   end
 
   Select("general")

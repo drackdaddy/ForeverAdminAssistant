@@ -2,7 +2,7 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon. Invites, Auto Set, Notes, Inspection, Cooldowns, Logging and FAA Versions are under **Raid Tools** in the sidebar; click it to fold them up.
+Open the options with `/faa` or the minimap icon. Invites, Auto Set, Notes, Inspection, Cooldowns, Logging and FAA Versions are under **Raid Tools** in the sidebar, and Enemy Frames has its own **General** and **Config** pages; click a group to fold it up.
 
 The minimap icon has four clicks, and you pick what each one opens on the **General** tab: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
@@ -115,7 +115,7 @@ The game allows one mark per click.
 
 ## Enemy Frames
 
-A window with a health bar for each enemy your group is fighting. It's off by default: turn it on from the **Enemy Frames** tab, with `/faa enemies`, or with a minimap click.
+A window with a health bar for each enemy your group is fighting. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
 
 - **Colors:** green when a tank (or a pet) has the enemy, red when someone else does, blue when it's in combat without a target (usually crowd controlled), and yellow when it's idle. You can change them all.
 - **Tanks** are players with the tank role or set as main tank. With no tank in the group, enemies stay in the idle color. Solo, everything you fight is green.
@@ -123,8 +123,8 @@ A window with a health bar for each enemy your group is fighting. It's off by de
 - **Raid marks** show beside the bar.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status.
-- **Labels:** pick the text left of, on and right of the bar, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
-- **Look:** number, size and spacing of the bars, scale, font, texture, colors and background. **Show test bars** lets you set it up without a fight.
+- **Labels** (Config): pick the text left of, on and right of the bar, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
+- **Look** (Config): number, size and spacing of the bars, scale, font, texture, colors and background. **Show test bars** on General lets you set it up without a fight.
 
 Good to know:
 

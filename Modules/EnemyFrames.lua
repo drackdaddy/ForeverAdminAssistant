@@ -427,7 +427,7 @@ local function BuildWindow()
   tip = CreateFrame("GameTooltip", addonName .. "EnemyTooltip", UIParent, "GameTooltipTemplate")
 end
 
--- Applies changed settings (used by the Enemy Frames tab).
+-- Applies changed settings (used by the Enemy Frames tabs).
 function ns.RefreshEnemies()
   if Active() then
     if not win then BuildWindow() end
