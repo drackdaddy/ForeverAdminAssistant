@@ -11,10 +11,10 @@ local db = ns.db
 -- mobs that are gray to you unless efTrivial is on or, with efElite, mobs that
 -- aren't elite. A square goes away when its mob dies or its nameplate does.
 -- Squares: health in the color of the mob's status, two labels, the raid mark,
--- crowd control, a cast bar, and debuffs and buffs, each in a corner of its own
--- choice, as many as fit at the size set, up to MAX_AURAS. The game sorts them:
--- yours first, then those you can apply, then the rest. The tooltip lists them
--- all. Squares fill a grid, efPer in a row.
+-- crowd control, a cast bar, and debuffs and buffs: each has a corner, a size
+-- and how many show at most, if they fit. The game sorts them: yours first, then
+-- those you can apply, then the rest. The tooltip lists them all. Squares fill a
+-- grid, efPer in a row.
 -- Focus on top (efFocusTop): your focus is first, on a line of its own above
 -- the others. It uses the "focus" unit, so it needs no nameplate, and any
 -- living focus you can attack shows. Where the game keeps secret which
@@ -42,22 +42,23 @@ local db = ns.db
 --   DISPLAY_SIZE_CHANGED
 -- SavedVariables: efOn, efSolo, efElite, efTrivial, efTarget, efFocus,
 --   efFocusTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efUp, efMax,
---   efSqWidth, efSqHeight, efDebuffSize, efDebuffPos, efBuffSize, efBuffPos,
---   efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
---   efSqLeft, efSqRight, efPos
+--   efSqWidth, efSqHeight, efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax,
+--   efBuffSize, efBuffPos, efPer, efGap, efPad, efScale, efFont, efFontSize,
+--   efTexture, efColors, efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
-local MAX_AURAS = 5 -- debuffs, and buffs, on a square; the tooltip has them all
+local MAX_AURAS = 5 -- the most debuffs, and buffs, a square can be set to show
 local TEST_FOCUS = 2 -- the test enemy that is the focus
 local ICON = 16 -- a debuff's or buff's icon size before scaling (px)
--- The icons on a square: which auras, the settings for their size and corner,
--- the color of their names in the tooltip, and the stand-in for test enemies.
+-- The icons on a square: which auras, the settings for how many, their size and
+-- their corner, the color of their names in the tooltip, and the stand-in for
+-- test enemies.
 local AURAS = {
-  { key = "debuffs", filter = "HARMFUL", size = "efDebuffSize", corner = "efDebuffPos", color = { 1, 1, 1 },
-    test = "Interface\\Icons\\INV_Misc_QuestionMark" },
-  { key = "buffs", filter = "HELPFUL", size = "efBuffSize", corner = "efBuffPos", color = { 0.3, 1, 0.3 },
-    test = "Interface\\Icons\\Spell_Holy_WordFortitude" },
+  { key = "debuffs", filter = "HARMFUL", max = "efDebuffMax", size = "efDebuffSize", corner = "efDebuffPos",
+    color = { 1, 1, 1 }, test = "Interface\\Icons\\INV_Misc_QuestionMark" },
+  { key = "buffs", filter = "HELPFUL", max = "efBuffMax", size = "efBuffSize", corner = "efBuffPos",
+    color = { 0.3, 1, 0.3 }, test = "Interface\\Icons\\Spell_Holy_WordFortitude" },
 }
 local NOT_ELITE = { normal = true, trivial = true, minus = true }
 local STATUS = { idle = "Idle", cc = "Crowd controlled", tank = "Tanked", loose = "Untanked" }
@@ -385,7 +386,7 @@ local function PlaceAuras(row, bar)
     spot:SetScale(scale)
     spot:ClearAllPoints()
     spot:SetPoint(corner, x / scale, y / scale)
-    local fit = math.min(MAX_AURAS, math.floor((w - 4 + scale) / (size + scale))) -- scale: the gap between them
+    local fit = math.min(db[kind.max], math.floor((w - 4 + scale) / (size + scale))) -- scale: the gap between them
     spot.list:ClearAllPoints()
     spot.list:SetPoint(corner)
     spot.list:SetFlowLayoutAnchorPoint(corner)
@@ -396,7 +397,7 @@ local function PlaceAuras(row, bar)
       icon:SetPoint(corner, spot, (right and 1 - i or i - 1) * (ICON + 1), 0)
       icon:SetShown(i <= fit)
     end
-    past = db.efDebuffPos == db.efBuffPos and size + 1 or 0
+    past = fit > 0 and db.efDebuffPos == db.efBuffPos and size + 1 or 0
   end
 end
 

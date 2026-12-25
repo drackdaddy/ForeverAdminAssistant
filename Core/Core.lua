@@ -108,7 +108,8 @@ local defaults = {
   efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: grow upwards
   efMax = 20, efPer = 5, -- squares; squares in a row
   efSqWidth = 100, efSqHeight = 62, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
-  efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", efBuffSize = 12, efBuffPos = "TOPRIGHT", -- px; corners
+  efDebuffMax = 5, efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", -- how many, px, corner
+  efBuffMax = 5, efBuffSize = 12, efBuffPos = "TOPRIGHT",
   efFont = "game", efFontSize = 10, efTexture = "blizzard",
   efColors = { tank = { 0, 0.8, 0.2, 1 }, loose = { 0.9, 0.1, 0.1, 1 }, cc = { 0, 0.6, 0.9, 1 },
     idle = { 0.8, 0.8, 0.4, 1 }, back = { 0, 0, 0, 0.6 }, border = { 0.6, 0.6, 0.6, 0.9 } }, -- r, g, b, opacity

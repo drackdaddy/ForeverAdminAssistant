@@ -121,7 +121,7 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Tanks** are players with the tank role or set as main tank. In a group without one, everything you fight is red. Solo, everything you fight is green.
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
-- **Debuffs and buffs:** as many as fit, up to 5 of each, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
+- **Debuffs and buffs:** up to 5 of each, if they fit, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
 - **Your target** has a green border and **your focus** a blue one.
 - **Show your focus on top** (General, off by default) puts your focus in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
 - **Raid marks** show in the square's corner.
@@ -129,7 +129,7 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
 - **Health** shows as a percent. For the health total instead, tick **Health total instead of percent** (Config). That replaces the right label's text.
 - **Labels** (Config): pick the text on the left of the first line and the right of the second, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
-- **Debuff and buff size and corner** (Config): make the icons bigger or smaller, and pick a corner for each kind. They stay beside each other inside the square, so with bigger icons fewer fit; a wider square fits more. Icons go behind the text. If you pick the same corner for both, the buffs go above or below the debuffs.
+- **Number, size and corner of debuffs and buffs** (Config): pick how many of each show (0 to 5), make the icons bigger or smaller, and pick a corner for each kind. The tooltip still lists them all. They stay beside each other inside the square, so with bigger icons fewer fit; a wider square fits more. Icons go behind the text. If you pick the same corner for both, the buffs go above or below the debuffs.
 - **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 
 Good to know:

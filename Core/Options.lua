@@ -1673,8 +1673,8 @@ function ns.BuildOptions()
       Key("Crowd controlled") .. ": it's in combat but has no target. The game doesn't tell addons more than that, so"
         .. " a mob can show this color for a moment without being controlled.",
       Key("Idle") .. ": not in combat (your target or focus).",
-      Key("Debuffs and buffs") .. ": as many as fit, up to 5 of each: yours first, then ones you can apply, then the"
-        .. " rest. The tooltip has them all, buffs in green.",
+      Key("Debuffs and buffs") .. ": the number you pick in Config, if they fit: yours first, then ones you can"
+        .. " apply, then the rest. The tooltip has them all, buffs in green.",
       Key("Clicking") .. " only works on your focus's square on top, which targets it (not when growing upwards). The"
         .. " game doesn't let addons target the others. Drag the window by its title or edge to move it.",
     })
@@ -1691,10 +1691,13 @@ function ns.BuildOptions()
     Stepper("Space between them", "efGap", 0, 20, 1, Refresh, nil, 200)
     Stepper("Space around them", "efPad", 0, 20, 1, Refresh, nil, 200)
     Stepper("Scale (%)", "efScale", 50, 200, 5, Refresh, nil, 200)
-    Heading("Font and texture")
-    Choice("Font", "efFont", Refresh, nil, 140, 150)
-    Stepper("Text size", "efFontSize", 6, 24, 1, Refresh, nil, 200)
-    Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
+    Heading("Debuffs and buffs")
+    Stepper("Debuffs shown", "efDebuffMax", 0, 5, 1, Refresh, nil, 140)
+    Stepper("Debuff size", "efDebuffSize", 8, 60, 2, Refresh, nil, 140)
+    Choice("Debuff corner", "efDebuffPos", Refresh, nil, 140, 150)
+    Stepper("Buffs shown", "efBuffMax", 0, 5, 1, Refresh, nil, 140)
+    Stepper("Buff size", "efBuffSize", 8, 60, 2, Refresh, nil, 140)
+    Choice("Buff corner", "efBuffPos", Refresh, nil, 140, 150)
 
     Begin(right)
     Heading("Colors")
@@ -1704,11 +1707,10 @@ function ns.BuildOptions()
     Color("Idle", "idle")
     Color("Background", "back")
     Color("Border", "border")
-    Heading("Debuffs and buffs")
-    Stepper("Debuff size", "efDebuffSize", 8, 60, 2, Refresh, nil, 140)
-    Choice("Debuff corner", "efDebuffPos", Refresh, nil, 140, 150)
-    Stepper("Buff size", "efBuffSize", 8, 60, 2, Refresh, nil, 140)
-    Choice("Buff corner", "efBuffPos", Refresh, nil, 140, 150)
+    Heading("Font and texture")
+    Choice("Font", "efFont", Refresh, nil, 140, 150)
+    Stepper("Text size", "efFontSize", 6, 24, 1, Refresh, nil, 200)
+    Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
     Heading("Labels")
     -- Fills in the right label, so it follows that text too.
     Check("Health total instead of percent", function() return db.efSqRight == "[health]" end, function(on)

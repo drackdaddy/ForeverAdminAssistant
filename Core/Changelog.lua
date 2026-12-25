@@ -13,9 +13,9 @@ ns.CHANGELOG = {
   { version = "2.4.0", date = "2026-12-25",
     added = {
       "Enemy Frames (new in the sidebar of /faa, off by default): a window with a raid-frame style square for each enemy you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.",
-      "Enemy Frames: each square has a cast bar, its raid mark, crowd control with time left, and its debuffs and buffs, as many as fit, up to 5 of each: yours first, then ones you can apply. Hover one for its level, type, health, target, status and every debuff and buff. Your target and focus have a border.",
+      "Enemy Frames: each square has a cast bar, its raid mark, crowd control with time left, and its debuffs and buffs, up to 5 of each if they fit: yours first, then ones you can apply. Hover one for its level, type, health, target, status and every debuff and buff. Your target and focus have a border.",
       "Enemy Frames: \"Show your focus on top\" (off by default) puts your focus in its own square above the others. Click that square to target your focus.",
-      "Enemy Frames > Config: pick the size, number and spacing, the size and corner of the debuffs and buffs, health as a percent or a total, the font, texture, colors and labels. \"Show test enemies\" on the General page lets you set it up without a fight.",
+      "Enemy Frames > Config: pick the size, number and spacing, the number, size and corner of the debuffs and buffs, health as a percent or a total, the font, texture, colors and labels. \"Show test enemies\" on the General page lets you set it up without a fight.",
       "Enemy Frames: enemies that are gray to you show too. Turn off \"Show gray (low-level) enemies\" to leave them out.",
       "/faa enemies turns Enemy Frames on or off, and the minimap icon's clicks can too.",
       "Version Check: also shows everyone's versions of DBM Core and DBM - Forever and Vanilla, compared with yours. It works for players without FAA too, but you need DBM yourself.",
