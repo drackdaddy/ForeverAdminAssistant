@@ -1654,8 +1654,8 @@ function ns.BuildOptions()
     Toggle("Only elites and bosses", "efElite", Refresh)
     Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
     Toggle("Show your focus on top", "efFocusTop", Refresh)
-    Toggle("Show your group's targets on top", "efGroupTop", Refresh)
     Toggle("Show bosses on top", "efBossTop", Refresh)
+    Toggle("Show tanks' targets on top", "efTankTop", Refresh)
     Toggle("Crowd control icon and time left", "efCC", Refresh)
     Toggle("Tooltip on mouseover", "efTip", Refresh)
     Toggle("Class colors in the tooltip", "efTipClass", Refresh, function() return not db.efTip end)
@@ -1676,8 +1676,8 @@ function ns.BuildOptions()
         .. " apply, then the rest. The tooltip has them all, buffs in green.",
       Key("Clicking") .. " only works on the squares on top, and targets that enemy. The game doesn't let addons target"
         .. " the others.",
-      Key("Your group's targets") .. ": what each party member is attacking or, in a raid, what each tank is (up to"
-        .. " 4). Not in battlegrounds or arenas.",
+      Key("Tanks' targets") .. ": what each other tank in the group is attacking (up to 4). Not in battlegrounds or"
+        .. " arenas.",
       Key("Squares on top") .. " can show the same enemy more than once, and also in its usual spot, as addons often"
         .. " can't tell that it's the same one.",
       Key("Moving it") .. ": drag the window by its title or edge.",

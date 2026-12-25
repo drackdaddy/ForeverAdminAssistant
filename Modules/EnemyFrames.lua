@@ -14,14 +14,13 @@ local db = ns.db
 -- and how many show at most, if they fit. The game sorts them: yours first, then
 -- those you can apply, then the rest. The tooltip lists them all. Squares fill a
 -- grid, efPer in a row.
--- On top (efFocusTop, efGroupTop, efBossTop): your focus, what your group is
--- targeting (each party member; in a raid, up to GROUP_MAX tanks) and up to 5
--- bosses come first, on lines of their own above the others. They have units of
--- their own, so they need no nameplate, and show while alive and attackable.
--- Each has a fixed spot, so it can be clicked; one that isn't there leaves a
--- gap. The spots only change out of combat. Two of them can be the same mob, and
--- it also stays in its usual spot where the game doesn't let addons tell that it
--- is the same.
+-- On top (efFocusTop, efTankTop, efBossTop): your focus, what up to TOP_TANKS
+-- of the group's other tanks are targeting and up to 5 bosses come first, on
+-- lines of their own above the others. They have units of their own, so they need
+-- no nameplate, and show while alive and attackable. Each has a fixed spot, so it
+-- can be clicked; one that isn't there leaves a gap. The spots only change out of
+-- combat. Two of them can be the same mob, and it also stays in its usual spot
+-- where the game doesn't let addons tell that it is the same.
 -- Colors: idle (not in combat, or nothing below can be told), cc (in combat
 -- without a target; the game doesn't tell addons what holds a mob), tank (a
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
@@ -43,7 +42,7 @@ local db = ns.db
 --   NAME_PLATE_UNIT_ADDED, INSTANCE_ENCOUNTER_ENGAGE_UNIT (these only while it
 --   runs), GROUP_ROSTER_UPDATE, PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED,
 --   PLAYER_ENTERING_WORLD, UI_SCALE_CHANGED, DISPLAY_SIZE_CHANGED
--- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efGroupTop,
+-- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efTankTop,
 --   efBossTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efMax, efSqWidth,
 --   efSqHeight, efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax, efBuffSize, efBuffPos,
 --   efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
@@ -54,7 +53,7 @@ local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
 local MAX_AURAS = 5 -- the most debuffs, and buffs, a square can be set to show
 local BOSSES = 5 -- how many boss units the game has frames for
-local GROUP_MAX = 4 -- how many of your group's targets show on top
+local TOP_TANKS = 4 -- how many tanks' targets show on top
 local ICON = 16 -- a debuff's or buff's icon size before scaling (px)
 -- The icons on a square: which auras, the settings for how many, their size and
 -- their corner, the color of their names in the tooltip, and the stand-in for
@@ -79,7 +78,7 @@ for i = 1, BOSSES do TARGET["boss" .. i] = "boss" .. i .. "target" end
 
 local win, tip, ticker
 local slots = {} -- the units with a spot on top, in order (see Slots)
-local CHAINED = {} -- [unit] = true for a group member's target: the game sends no events for those
+local CHAINED = {} -- [unit] = true for a tank's target: the game sends no events for those
 local rows = {} -- the squares: one for each of slots, then the others
 local topUsed, shown = 0, 0 -- the last of slots that shows; how many others show
 local labels = {} -- [label setting] = { format, tokens } (see Compile)
@@ -187,11 +186,11 @@ local function Slots()
   if db.efFocusTop then list[1] = "focus" end
   local _, place = IsInInstance()
   -- The game blocks a group member's target for addons in PvP matches.
-  if db.efGroupTop and IsInGroup() and place ~= "pvp" and place ~= "arena" then
+  if db.efTankTop and place ~= "pvp" and place ~= "arena" then
     local first = #list
-    for _, member in ipairs(IsInRaid() and tanks or ns.GroupUnits()) do
-      if not Is(member, "player") and #list - first < GROUP_MAX then
-        local unit = member .. "target"
+    for _, tank in ipairs(tanks) do
+      if not Is(tank, "player") and #list - first < TOP_TANKS then
+        local unit = tank .. "target"
         list[#list + 1] = unit
         TARGET[unit], CHAINED[unit] = unit .. "target", true
       end

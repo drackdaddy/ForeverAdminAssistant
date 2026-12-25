@@ -123,8 +123,8 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Cast bar:** under each square, with the spell's name.
 - **Debuffs and buffs:** up to 5 of each, if they fit, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
 - **Squares on top** can be clicked to target that enemy. They're on lines of their own above the others, and you turn each kind on or off on General:
-  - **Show your group's targets on top** (on by default): what each party member is attacking or, in a raid, what each tank is attacking, up to 4. Not in battlegrounds or arenas, where the game blocks this for addons.
   - **Show bosses on top** (on by default): up to 5 bosses during a boss fight.
+  - **Show tanks' targets on top** (off by default): what each other tank in the group is attacking, up to 4. Tanks need the tank role or to be set as main tank. Not in battlegrounds or arenas, where the game blocks this for addons.
   - **Show your focus on top** (off by default): your focus, first in line.
   - They show even without a nameplate, and each has a fixed spot, so one that isn't there leaves a gap. The same enemy can show more than once, and also in its usual spot, as addons often can't tell that it's the same one.
 - **Raid marks** show in the square's corner.
