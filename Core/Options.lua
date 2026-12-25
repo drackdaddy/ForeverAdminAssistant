@@ -1641,7 +1641,7 @@ function ns.BuildOptions()
       Input(label, function() return db[key] end, function(text)
         db[key] = text
         Refresh()
-      end, nil, 140, 150)
+      end, nil, 165, 145)
     end
 
     left, right = Columns(pages.enemies)
@@ -1712,16 +1712,11 @@ function ns.BuildOptions()
     Stepper("Text size", "efFontSize", 6, 24, 1, Refresh, nil, 200)
     Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
     Heading("Labels")
-    -- Fills in the right label, so it follows that text too.
-    local TOTAL = "[health] ([%]%)"
-    Check("Health total with Percent", function() return db.efSqRight == TOTAL end, function(on)
-      db.efSqRight = on and TOTAL or "[%]%"
-      Refresh()
-    end)
     LabelText("Left (first line)", "efSqLeft")
     LabelText("Right (second line)", "efSqRight")
     Note("Use [name], [level], [%], [health], [maxhealth], [target], [type] and [threat] (yours, in"
       .. " percent).")
+    Note("For example, " .. Key("[%]%") .. " shows 100%, and " .. Key("[health] ([%]%)") .. " shows 12,000 (100%).")
   end
 
   ------------------------------------------------------------------------------
