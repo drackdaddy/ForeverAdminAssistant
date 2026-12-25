@@ -98,6 +98,7 @@ local TOKENS = {
   threat = function(unit) return (select(3, UnitDetailedThreatSituation("player", unit))) end,
 }
 local FORMATS = { percent = "%.0f", threat = "%.0f" }
+local COMMAS = { health = true, maxhealth = true } -- shown as 12,000
 local EMPTY = { percent = 0, threat = 0 } -- shown for no value; "" for the others
 
 -- Turns label text such as "[name] [%]%" into a format string and the tokens
@@ -125,7 +126,12 @@ end
 local values = {} -- reused for every label
 local function SetLabel(fs, label, unit, sample)
   local tokens = label[2]
-  for i, token in ipairs(tokens) do values[i] = Value(token, unit, sample) end
+  for i, token in ipairs(tokens) do
+    local value = Value(token, unit, sample)
+    -- The game's function takes secret numbers too.
+    if COMMAS[token] then value = BreakUpLargeNumbers(value) end
+    values[i] = value
+  end
   fs:SetFormattedText(label[1], unpack(values, 1, #tokens))
 end
 

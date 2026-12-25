@@ -1713,8 +1713,9 @@ function ns.BuildOptions()
     Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
     Heading("Labels")
     -- Fills in the right label, so it follows that text too.
-    Check("Health total instead of percent", function() return db.efSqRight == "[health]" end, function(on)
-      db.efSqRight = on and "[health]" or "[%]%"
+    local TOTAL = "[health] ([%]%)"
+    Check("Health total with Percent", function() return db.efSqRight == TOTAL end, function(on)
+      db.efSqRight = on and TOTAL or "[%]%"
       Refresh()
     end)
     LabelText("Left (first line)", "efSqLeft")
