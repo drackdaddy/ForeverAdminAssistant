@@ -38,7 +38,7 @@ local db = ns.db
 --   efTipClass, efLocked, efHideTitle, efUp, efMax, efStyle, efWidth, efHeight,
 --   efSqWidth, efSqHeight, efPer, efGap,
 --   efPad, efScale, efFont, efFontSize, efTexture, efColors, efLeft, efBarLeft,
---   efBarRight, efRight, efLeftW, efRightW, efPos
+--   efBarRight, efRight, efSqLeft, efSqRight, efLeftW, efRightW, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local GAP = 4 -- px between the parts of a bar's line
@@ -60,7 +60,7 @@ end
 local win, tip, ticker
 local rows, shown = {}, 0 -- the bars or squares; how many show
 local focusFirst = false -- the first one is your focus, on top
-local labels = {} -- [label setting] = { format, tokens } (see Compile)
+local labels = {} -- [a row's font string] = { format, tokens } (see Compile), those the style uses
 local tanks = {} -- the group's tanks (units)
 local test -- the test enemies while they show, else nil
 
@@ -336,10 +336,8 @@ local function NewRow()
   row.efLeft, row.efRight = Label(row.top, "LEFT"), Label(row.top, "RIGHT")
   row.efBarLeft, row.efBarRight = Label(row.bar, "LEFT"), Label(row.bar, "RIGHT")
   row.castName = Label(row.cast, "LEFT")
-  for _, fs in ipairs({ row.efBarLeft, row.efBarRight, row.castName }) do
-    fs:SetPoint("LEFT", 3, 0)
-    fs:SetPoint("RIGHT", -3, 0)
-  end
+  row.castName:SetPoint("LEFT", 3, 0)
+  row.castName:SetPoint("RIGHT", -3, 0)
   row.ccSpot = CreateFrame("Frame", nil, row)
   row.ccSpot:SetFrameLevel(row:GetFrameLevel() + 5)
   AddCC(row)
@@ -367,6 +365,11 @@ local function PlaceBar(row)
   if db.efLeft ~= "" then Put(row.efLeft, db.efLeftW) end
   Put(row.mark, h)
   Put(row.bar, db.efWidth)
+  for _, fs in ipairs({ row.efBarLeft, row.efBarRight }) do
+    fs:ClearAllPoints()
+    fs:SetPoint("CENTER")
+    fs:SetSize(db.efWidth - 6, h)
+  end
   if db.efTarget then Put(row.target, h) end
   if db.efFocus then Put(row.focus, h) end
   if db.efRight ~= "" then Put(row.efRight, db.efRightW) end
@@ -377,8 +380,8 @@ local function PlaceBar(row)
   return x - GAP, h
 end
 
--- Lays out row as a square: mark and left label on its first line, right label
--- and crowd control on the second, debuffs at the bottom right and the cast
+-- Lays out row as a square: mark and left label on its first line, crowd
+-- control and right label on the second, debuffs at the bottom right and the cast
 -- bar under it all. Returns its width and height.
 local function PlaceSquare(row)
   local w, h, line = db.efSqWidth, db.efSqHeight, db.efFontSize + 2
@@ -391,9 +394,9 @@ local function PlaceSquare(row)
   Put(row.bar, "TOPLEFT", 0, 0, w, h - line - 1)
   Put(row.cast, "BOTTOMLEFT", 0, 0, w, line)
   Put(row.mark, "TOPLEFT", 3, -3, line, line)
-  Put(row.efLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
-  Put(row.efRight, "TOPLEFT", 4, -line - 4, w - 8, line)
-  Put(row.ccSpot, "TOPRIGHT", -CC_TIME_W, -line - 4, line, line)
+  Put(row.efBarLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
+  Put(row.efBarRight, "TOPRIGHT", -4, -line - 4, w - 8, line)
+  Put(row.ccSpot, "TOPLEFT", 3, -line - 4, line, line)
   if not row.debuffs then AddDebuffs(row) end
   -- As big as fits: all of them side by side, under the two lines of text.
   local size = math.max(8, math.min((w - 6) / MAX_DEBUFFS - 1, h - 3 * line - 8))
@@ -412,11 +415,8 @@ local function PlaceRow(row)
     row.focuses[name]:SetShown(name == style and db.efFocus)
   end
   row.target, row.focus = row.targets[style], row.focuses[style]
-  row.efLeft:SetShown(db.efLeft ~= "")
-  row.efRight:SetShown(db.efRight ~= "")
-  row.efRight:SetJustifyH(square and "LEFT" or "RIGHT")
-  row.efBarLeft:SetShown(not square)
-  row.efBarRight:SetShown(not square)
+  row.efLeft:SetShown(not square and db.efLeft ~= "")
+  row.efRight:SetShown(not square and db.efRight ~= "")
   row.cast:SetShown(square)
   row.cc:SetShown(db.efCC)
   local w, h = (square and PlaceSquare or PlaceBar)(row)
@@ -561,7 +561,12 @@ end
 
 -- Applies every setting of the window's look.
 local function Arrange()
-  for _, key in ipairs({ "efLeft", "efBarLeft", "efBarRight", "efRight" }) do labels[key] = Compile(db[key]) end
+  -- A square only has the labels on the bar, with their own text.
+  local square = db.efStyle == "squares"
+  labels.efBarLeft = Compile(square and db.efSqLeft or db.efBarLeft)
+  labels.efBarRight = Compile(square and db.efSqRight or db.efBarRight)
+  labels.efLeft = not square and Compile(db.efLeft) or nil
+  labels.efRight = not square and Compile(db.efRight) or nil
   local titled = not (db.efLocked and db.efHideTitle)
   local file = GameFontNormal:GetFont()
   win.title:SetFont(file, db.efFontSize, "")

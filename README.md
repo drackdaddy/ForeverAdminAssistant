@@ -127,7 +127,7 @@ A window with a health bar, or a square like the raid frames', for each enemy yo
 - **Raid marks** show beside the bar or in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff on the enemy with its time left.
-- **Labels** (Config): pick the text left of, on and right of the bar (on squares, the left label is the first line and the right one the second), using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
+- **Labels** (Config): pick the text left of, on and right of the bar (squares only have the two on the bar, with their own text: left on the first line, right on the second), using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
 - **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 
 Good to know:

@@ -1636,12 +1636,16 @@ function ns.BuildOptions()
       end)
       AddControl(sw, label, 0)
     end
-    -- Label setting key.
-    local function LabelText(label, key, disabled)
-      Input(label, function() return db[key] end, function(text)
-        db[key] = text
+    local function IsBars() return db.efStyle == "bars" end
+    local function IsSquares() return db.efStyle == "squares" end
+    -- Label setting key; squares have squareKey in its place, or no such label
+    -- when nil.
+    local function LabelText(label, key, squareKey)
+      local function Setting() return IsSquares() and squareKey or key end
+      Input(label, function() return db[Setting()] end, function(text)
+        db[Setting()] = text
         Refresh()
-      end, disabled, 140, 150)
+      end, not squareKey and IsSquares or nil, 140, 150)
     end
 
     left, right = Columns(pages.enemies)
@@ -1682,8 +1686,6 @@ function ns.BuildOptions()
     left, right = Columns(pages.enemylook)
     Begin(left)
     Heading("Size")
-    local function IsBars() return db.efStyle == "bars" end
-    local function IsSquares() return db.efStyle == "squares" end
     Choice("Show enemies as", "efStyle", Refresh, nil, 140, 150)
     Stepper("Most enemies shown", "efMax", 1, 40, 1, Refresh, nil, 200)
     Stepper("Bar width", "efWidth", 50, 400, 10, Refresh, IsSquares, 200)
@@ -1709,13 +1711,14 @@ function ns.BuildOptions()
     Color("Border", "border")
     Heading("Labels")
     LabelText("Left of the bar", "efLeft")
-    LabelText("On the bar, left", "efBarLeft", IsSquares)
-    LabelText("On the bar, right", "efBarRight", IsSquares)
+    LabelText("On the bar, left", "efBarLeft", "efSqLeft")
+    LabelText("On the bar, right", "efBarRight", "efSqRight")
     LabelText("Right of the bar", "efRight")
     Stepper("Left label's width", "efLeftW", 20, 300, 5, Refresh, IsSquares, 200)
     Stepper("Right label's width", "efRightW", 20, 300, 2, Refresh, IsSquares, 200)
     Note("Use [name], [level], [%], [health], [maxhealth], [target], [type] and [threat] (yours, in percent). Empty"
-      .. " labels take no room. On squares, the left label is the first line and the right one the second.")
+      .. " labels take no room. Squares only have the two on the bar, with their own text: left is on the first line,"
+      .. " right on the second.")
   end
 
   ------------------------------------------------------------------------------
