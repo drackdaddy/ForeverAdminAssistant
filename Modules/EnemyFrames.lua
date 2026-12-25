@@ -21,7 +21,8 @@ local db = ns.db
 -- Colors: idle (not in combat, or nothing below can be told), cc (in combat
 -- without a target; the game doesn't tell addons what holds a mob), tank (a
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
--- has it). Tanks are group members with the tank role or set as main tank.
+-- has it, so all of them in a group without a tank). Tanks are group members
+-- with the tank role or set as main tank.
 -- Secret values: in combat the game keeps names, health, marks, casts and
 -- debuffs secret. FAA never reads or compares them; it hands them to the
 -- game's own text, bar and icon widgets, which may show them. Debuffs are
@@ -63,7 +64,7 @@ local win, tip, ticker
 local rows, shown = {}, 0 -- the squares; how many show
 local focusFirst = false -- the first one is your focus, on top
 local labels = {} -- [label setting] = { format, tokens } (see Compile)
-local tanks = {} -- the group's tanks (units)
+local tanks, noTank = {}, false -- the group's tanks (units); it surely has none
 local click, clickLater -- the button over the focus's square; PlaceClick waits for combat to end
 local test -- the test enemies while they show, else nil
 
@@ -120,14 +121,19 @@ end
 --------------------------------------------------------------------------------
 -- Enemies
 --------------------------------------------------------------------------------
--- Finds the group's tanks. A role the game keeps secret doesn't count.
+-- Finds the group's tanks. With a role the game keeps secret, there may be one
+-- FAA doesn't know of.
 local function ReadTanks()
   wipe(tanks)
-  if not IsInGroup() then return end
+  noTank = IsInGroup()
+  if not noTank then return end
   for _, unit in ipairs(ns.GroupUnits()) do
     local role, main = UnitGroupRolesAssigned(unit), GetPartyAssignment("MAINTANK", unit)
     if not issecretvalue(role) and role == "TANK" or not issecretvalue(main) and main then
       tanks[#tanks + 1] = unit
+      noTank = false
+    elseif issecretvalue(role) or issecretvalue(main) then
+      noTank = false
     end
   end
 end
@@ -153,7 +159,7 @@ local function Status(unit)
   local victim = TARGET[unit]
   if not UnitExists(victim) then return "cc" end
   if not IsInGroup() or UnitPlayerControlled(victim) and not UnitIsPlayer(victim) then return "tank" end
-  local known = false
+  local known = noTank
   for _, tank in ipairs(tanks) do
     local threat = UnitThreatSituation(tank, unit)
     if not issecretvalue(threat) then

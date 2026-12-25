@@ -1667,9 +1667,9 @@ function ns.BuildOptions()
     Heading("How it works")
     Bullets({
       Key("Enemy nameplates") .. " must be on: the game only shows addons enemies that have one on your screen.",
-      Key("Tanked") .. ": a tank or a pet has it. Tanks are players with the tank role or set as main tank. With no"
-        .. " tank in the group, enemies stay in the idle color.",
-      Key("Untanked") .. ": someone who isn't a tank has it.",
+      Key("Tanked") .. ": a tank or a pet has it, or you're solo. Tanks are players with the tank role or set as"
+        .. " main tank.",
+      Key("Untanked") .. ": someone who isn't a tank has it. In a group without a tank, that's every enemy.",
       Key("Crowd controlled") .. ": it's in combat but has no target. The game doesn't tell addons more than that, so"
         .. " a mob can show this color for a moment without being controlled.",
       Key("Idle") .. ": not in combat (your target or focus).",
