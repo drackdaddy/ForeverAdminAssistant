@@ -166,13 +166,15 @@ Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` 
 
 - **Looted gold:** coins you loot (your share in a group) and quest gold. Money from vendors, mail and the auction house isn't counted.
 - **Vendor price:** what the items you loot or get from quests sell for at a vendor. Crafted items don't count.
-- **Auctionator price** (with Auctionator installed): the same items at their Auctionator price, or the vendor price when that's higher. Items that bind when picked up always count at the vendor price. The total uses this line instead of the vendor one.
-- **Trades** (turn on **Count trades** on the tab): while a session is counting, money and items you get in a trade add to the total, and what you give away subtracts from it. Items count at the same prices as loot.
-- **Per hour:** the total over the time counted. Paused time doesn't count.
+- **Auctionator price** (with Auctionator installed): the same items at their Auctionator price, or the vendor price when that's higher. Items that bind when picked up always count at the vendor price.
+- **Trades** (turn on **Count trades** on the tab): while a session is counting, money and items you get in a trade add to the totals, and what you give away subtracts from them. Items count at the same prices as loot.
+- **Vendor total:** looted gold plus the vendor price of your items, and trades.
+- **Auctionator total** (with Auctionator installed): looted gold plus the Auctionator price of your items, and trades.
+- **Per hour:** the Auctionator total over the time counted, or the vendor total without Auctionator. Paused time doesn't count.
 - The window lists every item looted, most valuable first. Hover one for its tooltip.
 - **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals (or hide them).
 - Items aren't counted while a vendor, mail, bank, guild bank or auction house window is open, since what you buy or take out isn't loot.
-- **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item prices, trades, total and gold per hour.
+- **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item prices, trades, totals and gold per hour.
 
 ## Combat logging
 

@@ -95,9 +95,9 @@ local defaults = {
   lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
   lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
   lootItems = "below", -- where the window lists the items: a key of ns.LISTS.lootItems
-  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 456 },
+  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 474 },
   lootTrades = false, -- count what you trade away and get in trades
-  lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, items = {} },
+  lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }

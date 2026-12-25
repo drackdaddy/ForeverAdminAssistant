@@ -65,8 +65,8 @@ local db = ns.db
 --     (nil for none) = list of { item (link), who (nil: everyone passed),
 --     class, drop (its key in the roll history, if it came from there),
 --     award, awardClass (who Gargul awarded it to), gl (that award's Gargul
---     checksum) }, looter (nil for none) = { money, value, vendor, trades }
---     (the Looter's totals, in copper; see Looter.lua) }
+--     checksum) }, looter (nil for none) = { money, value, vendor, trades,
+--     vendorTrades } (the Looter's totals, in copper; see Looter.lua) }
 --   itTrades: trades, oldest first: { me, t, who, gave, got (copper),
 --     itemsOut, itemsIn (lists of item text) }
 --   itChars: [character] = its record (see ReadCharacter)
@@ -138,7 +138,7 @@ end
 -- Runs
 --------------------------------------------------------------------------------
 local SUMS = { "secs", "xp", "gold", "honor" }
-local LOOTER_SUMS = { "money", "value", "vendor", "trades" } -- the last two are missing before 2.3.1
+local LOOTER_SUMS = { "money", "value", "vendor", "trades", "vendorTrades" } -- older runs lack the last ones
 
 -- Adds the time since the last call to the visit you are in, and copies the
 -- Looter session's totals to it when the session started with it.
@@ -605,14 +605,16 @@ local function RunDetail(r, Add)
     end
   end
   if r.looter then
-    local total = r.looter.money + r.looter.value + r.looter.trades
+    local l = r.looter
+    local vendorTotal, auctionTotal = l.money + l.vendor + l.vendorTrades, l.money + l.value + l.trades
     Add(GOLD .. "Looter|r")
-    Add("Looted gold", Coins(r.looter.money))
-    Add("Vendor price", Coins(r.looter.vendor))
-    if r.looter.value ~= r.looter.vendor then Add("Auctionator price", Coins(r.looter.value)) end
-    if r.looter.trades ~= 0 then Add("Trades", Coins(r.looter.trades)) end
-    Add("Total", Coins(total))
-    if r.secs >= 60 then Add("Per hour", Coins(math.floor(total / r.secs * HOUR))) end
+    Add("Looted gold", Coins(l.money))
+    Add("Vendor price", Coins(l.vendor))
+    if l.value ~= l.vendor then Add("Auctionator price", Coins(l.value)) end
+    if l.trades ~= 0 then Add("Trades", Coins(l.trades)) end
+    Add("Vendor total", Coins(vendorTotal))
+    if auctionTotal ~= vendorTotal then Add("Auctionator total", Coins(auctionTotal)) end
+    if r.secs >= 60 then Add("Per hour", Coins(math.floor(auctionTotal / r.secs * HOUR))) end
   end
   if next(r.rep) then
     Add(GOLD .. "Reputation|r")
