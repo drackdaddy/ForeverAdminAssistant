@@ -20,6 +20,7 @@ ns.CHANGELOG = {
     },
     changed = {
       "Options: FAA Versions is now the Version Check button at the top right, next to Change Log, instead of a page under Raid Tools.",
+      "Options: Notes is now first under Raid Tools.",
     },
   },
   { version = "2.3.2", date = "2026-12-25",

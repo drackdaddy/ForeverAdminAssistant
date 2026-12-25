@@ -121,7 +121,7 @@ local defaults = {
 -- its name in lists. A group's tabs must follow each other.
 ns.TABS = {
   { "general", "General" },
-  { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" }, { "notes", "Notes", "Raid Tools" },
+  { "notes", "Notes", "Raid Tools" }, { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
   { "noteio", "Import/Export", "Raid Tools" }, { "inspection", "Inspection", "Raid Tools" },
   { "cooldowns", "Cooldowns", "Raid Tools" }, { "logging", "Logging", "Raid Tools" },
   { "tools", "Mark Bar" }, { "marking", "Auto Mark" },

@@ -9,8 +9,8 @@ local db = ns.db
 -- read like a short readme (gold headings with a rule, then text and
 -- settings). Tabs: General (what FAA does, slash commands, the minimap icon
 -- and its clicks, the Discord link); under Raid Tools (groups fold up):
--- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the
--- note editor, with a Help panel for Markdown), Import/Export (copy notes out
+-- Notes (the note editor, with a Help panel for Markdown), Invites, Auto Set
+-- (master loot, raid assistants, main tanks), Import/Export (copy notes out
 -- as text, paste them in, delete many at once), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
 -- Logging; then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
@@ -455,10 +455,10 @@ function ns.BuildOptions()
   Heading("About")
   Text("Raid admin tools for WoW: Forever. Pick a tab on the left:")
   Bullets({
-    Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
-    Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
+    Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
+    Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"

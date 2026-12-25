@@ -13,6 +13,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ### Changed
 - Options: FAA Versions is now the Version Check button at the top right, next to Change Log, instead of a page under Raid Tools.
+- Options: Notes is now first under Raid Tools.
 
 ## 2.3.2 (2026-12-25)
 
