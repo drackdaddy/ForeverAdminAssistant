@@ -122,7 +122,6 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
 - **Debuffs and buffs:** up to 5 of each, if they fit, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
-- **Your target** has a green border and **your focus** a blue one.
 - **Show your focus on top** (General, off by default) puts your focus in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
 - **Raid marks** show in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
@@ -135,7 +134,7 @@ Good to know:
 
 - Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
 - The game doesn't let addons count who targets an enemy in a raid, so there's no count.
-- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares can't be clicked. With the focus on top, the squares can't be moved in combat, the window stays far enough from the screen's right and bottom edges to fit all its squares, and with **Grow upwards** the focus can't be clicked.
+- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares can't be clicked. With the focus on top, the squares can't be moved in combat, and the window stays far enough from the screen's right and bottom edges to fit all its squares.
 
 ## Raid cooldowns
 
@@ -268,8 +267,6 @@ Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also on the Gen
 Auto Mark is adapted from *Auto Marker by Felix - Mouseover Raid Marks for Tanks* by Felix Helleckes, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, Felix!
 
 The Looter counts gold the way *MoneyLooter* by Will0w7 does (MIT License). FAA's code is its own, written from how MoneyLooter works. Thank you, Will0w7!
-
-Enemy Frames does what *Magic Targets* by NeoTron does (GPLv3). FAA's code is its own and uses none of Magic Targets' code or art. Thank you, NeoTron!
 
 ## Disclaimer
 

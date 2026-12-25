@@ -102,10 +102,10 @@ local defaults = {
   -- Enemy Frames (see EnemyFrames.lua)
   efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
   efTrivial = true, -- also enemies that are gray to you
-  efTarget = true, efFocus = true, efCC = true, -- borders on your target and focus; crowd control icons
+  efCC = true, -- crowd control icons
   efFocusTop = false, -- your focus comes first, above the others
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
-  efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: grow upwards
+  efLocked = false, efHideTitle = true, -- efHideTitle: while locked
   efMax = 20, efPer = 5, -- squares; squares in a row
   efSqWidth = 100, efSqHeight = 62, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
   efDebuffMax = 5, efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", -- how many, px, corner

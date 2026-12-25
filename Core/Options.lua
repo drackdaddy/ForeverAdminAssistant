@@ -1653,15 +1653,12 @@ function ns.BuildOptions()
     Toggle("Show when not in a group", "efSolo", Refresh)
     Toggle("Only elites and bosses", "efElite", Refresh)
     Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
-    Toggle("Mark your target (green)", "efTarget", Refresh)
-    Toggle("Mark your focus (blue)", "efFocus", Refresh)
     Toggle("Show your focus on top", "efFocusTop", Refresh)
     Toggle("Crowd control icon and time left", "efCC", Refresh)
     Toggle("Tooltip on mouseover", "efTip", Refresh)
     Toggle("Class colors in the tooltip", "efTipClass", Refresh, function() return not db.efTip end)
     Toggle("Lock its position", "efLocked", Refresh)
     Toggle("Hide the title when locked", "efHideTitle", Refresh, function() return not db.efLocked end)
-    Check("Grow upwards", function() return db.efUp end, ns.SetEnemiesUp)
 
     Begin(right)
     Heading("How it works")
@@ -1675,11 +1672,9 @@ function ns.BuildOptions()
       Key("Idle") .. ": not in combat (your target or focus).",
       Key("Debuffs and buffs") .. ": the number you pick in Config, if they fit: yours first, then ones you can"
         .. " apply, then the rest. The tooltip has them all, buffs in green.",
-      Key("Clicking") .. " only works on your focus's square on top, which targets it (not when growing upwards). The"
-        .. " game doesn't let addons target the others. Drag the window by its title or edge to move it.",
+      Key("Clicking") .. " only works on your focus's square on top, which targets it. The game doesn't let"
+        .. " addons target the others. Drag the window by its title or edge to move it.",
     })
-    Heading("Credits")
-    Text("Works the way Magic Targets by NeoTron does. The code is FAA's own.")
 
     left, right = Columns(pages.enemylook)
     Begin(left)

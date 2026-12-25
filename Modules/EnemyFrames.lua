@@ -4,8 +4,7 @@ local db = ns.db
 --------------------------------------------------------------------------------
 -- Enemy Frames
 -- A window with a square, like the raid frames', for each enemy your group is
--- fighting. It began as what Magic Targets by NeoTron (GPLv3) does; the code
--- is FAA's own. Off by default (efOn).
+-- fighting. Off by default (efOn).
 -- Which enemies: those with a nameplate on your screen (addons can't see
 -- others) that are in combat, plus your target and focus. No players, pets,
 -- mobs that are gray to you unless efTrivial is on or, with efElite, mobs that
@@ -40,11 +39,11 @@ local db = ns.db
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
 --   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, UI_SCALE_CHANGED,
 --   DISPLAY_SIZE_CHANGED
--- SavedVariables: efOn, efSolo, efElite, efTrivial, efTarget, efFocus,
---   efFocusTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efUp, efMax,
---   efSqWidth, efSqHeight, efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax,
---   efBuffSize, efBuffPos, efPer, efGap, efPad, efScale, efFont, efFontSize,
---   efTexture, efColors, efSqLeft, efSqRight, efPos
+-- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efCC, efTip,
+--   efTipClass, efLocked, efHideTitle, efMax, efSqWidth, efSqHeight,
+--   efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax, efBuffSize, efBuffPos,
+--   efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
+--   efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
@@ -190,13 +189,6 @@ end
 --------------------------------------------------------------------------------
 -- Squares
 --------------------------------------------------------------------------------
--- Shows border when unit is who. The answer may be secret, so it only sets how
--- see-through the border is.
-local function SetBorder(border, unit, who)
-  local same = UnitIsUnit(unit, who)
-  if issecretvalue(same) then border:SetAlphaFromBoolean(same) else border:SetAlpha(same and 1 or 0) end
-end
-
 -- Fills the tooltip for the row under the mouse.
 local function DrawTip(row)
   local unit, sample = row.unit, row.sample
@@ -343,16 +335,6 @@ local function NewRow()
   row.top:SetFrameLevel(row:GetFrameLevel() + 10)
   row.mark = row.top:CreateTexture(nil, "OVERLAY")
   row.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-  -- A border inset px inside the square.
-  local function Border(r, g, b, inset)
-    local border = CreateFrame("Frame", nil, row.top, "BackdropTemplate")
-    border:SetPoint("TOPLEFT", inset, -inset)
-    border:SetPoint("BOTTOMRIGHT", -inset, inset)
-    border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
-    border:SetBackdropBorderColor(r, g, b)
-    return border
-  end
-  row.target, row.focus = Border(0.3, 1, 0.5, 0), Border(0.2, 0.7, 1, 2)
   local function Label(parent, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetJustifyH(justify)
@@ -426,8 +408,6 @@ local function PlaceRow(row)
   Put(row.ccSpot, "TOPLEFT", 3, -line - 4, line, line)
   PlaceAuras(row, line)
 
-  row.target:SetShown(db.efTarget)
-  row.focus:SetShown(db.efFocus)
   row.cc:SetShown(db.efCC)
   local font = File("efFont") or GameFontHighlight:GetFont()
   for _, key in ipairs(LABELS) do row[key]:SetFont(font, db.efFontSize, "") end
@@ -490,13 +470,6 @@ local function Fill(i, unit, sample)
   else
     row.mark:Hide()
   end
-  if sample then
-    row.target:SetAlpha(sample == test[1] and 1 or 0)
-    row.focus:SetAlpha(sample == test[TEST_FOCUS] and 1 or 0)
-  else
-    SetBorder(row.target, unit, "target")
-    SetBorder(row.focus, unit, "focus")
-  end
   row.cc:SetUnit(unit or "none")
   for _, kind in ipairs(AURAS) do
     row[kind.key].list:SetUnit(unit or "none")
@@ -520,14 +493,9 @@ local function Position(n)
   for i = 1, n do
     local spot = i - 1 - top -- among those below the focus
     local column, line = spot % per, math.floor(spot / per)
-    if spot < 0 then
-      column, line = 0, db.efUp and lines - 1 or 0
-    elseif not db.efUp then
-      line = line + top
-    end
-    local x, y = x0 + column * stepX, y0 + line * stepY
+    if spot < 0 then column, line = 0, 0 else line = line + top end
     rows[i]:ClearAllPoints()
-    if db.efUp then rows[i]:SetPoint("BOTTOMLEFT", x, y) else rows[i]:SetPoint("TOPLEFT", x, -y) end
+    rows[i]:SetPoint("TOPLEFT", x0 + column * stepX, -y0 - line * stepY)
   end
   win:SetWidth(db.efPad * 2 + math.max(1, math.min(n - top, per)) * stepX - db.efGap)
   win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + lines * stepY - (n > 0 and db.efGap or 0)))
@@ -559,23 +527,12 @@ local function Draw()
   win:SetShown(n > 0 or win.titleH > 0)
 end
 
--- Saves where the window is: its left edge and the edge it doesn't grow from,
--- in UIParent's units.
-local function SavePlace()
-  local scale = win:GetScale()
-  db.efPos = { x = win:GetLeft() * scale, y = (db.efUp and win:GetBottom() or win:GetTop()) * scale }
-end
-
--- Whether the first square never moves, so a button can lie over the focus's.
--- Growing upwards, it moves as enemies come and go.
-local function Fixed() return db.efFocusTop and not db.efUp end
-
 -- Puts the window at its saved place, all of it on the screen. The game can do
--- that by moving it as it grows; when it must not move, it is put where all its
--- squares have room.
+-- that by moving it as it grows. With the focus on top it must not move, as the
+-- focus's button can't follow, so it is put where all its squares have room.
 local function PlaceWindow()
   local x, y, scale = db.efPos.x, db.efPos.y, db.efScale / 100
-  if Fixed() then
+  if db.efFocusTop then
     local lines = math.ceil((db.efMax - 1) / db.efPer) + 1
     local w = db.efPad * 2 + db.efPer * (db.efSqWidth + db.efGap) - db.efGap
     local h = db.efPad * 2 + win.titleH + lines * (db.efSqHeight + db.efGap) - db.efGap
@@ -583,11 +540,11 @@ local function PlaceWindow()
     x = math.max(0, math.min(x, screenW - w * scale))
     y = math.min(screenH, math.max(y, h * scale))
   end
-  win:SetClampedToScreen(not Fixed())
+  win:SetClampedToScreen(not db.efFocusTop)
   win:SetScale(scale)
   win:ClearAllPoints()
   win.x, win.y = x / scale, y / scale
-  win:SetPoint(db.efUp and "BOTTOMLEFT" or "TOPLEFT", UIParent, "BOTTOMLEFT", win.x, win.y)
+  win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", win.x, win.y)
 end
 
 -- Applies every setting of the window's look.
@@ -598,8 +555,7 @@ local function Arrange()
   win.title:SetFont(file, db.efFontSize, "")
   win.title:SetShown(titled)
   win.titleH = titled and db.efFontSize + 6 or 0
-  win.title:ClearAllPoints()
-  if db.efUp then win.title:SetPoint("BOTTOM", 0, db.efPad + 2) else win.title:SetPoint("TOP", 0, -db.efPad - 2) end
+  win.title:SetPoint("TOP", 0, -db.efPad - 2)
   -- All made now, so nothing is left to make in a fight.
   for i = #rows + 1, db.efMax do rows[i] = NewRow() end
   for _, row in ipairs(rows) do
@@ -620,7 +576,7 @@ end
 
 -- Whether the focus's square can be clicked.
 local function Clickable()
-  return Active() and not test and Fixed()
+  return Active() and not test and db.efFocusTop
 end
 
 -- Puts the button that targets your focus over its square, or takes it away.
@@ -684,7 +640,8 @@ local function BuildWindow()
   end)
   win:SetScript("OnDragStop", function()
     win:StopMovingOrSizing()
-    SavePlace()
+    local scale = win:GetScale()
+    db.efPos = { x = win:GetLeft() * scale, y = win:GetTop() * scale } -- in UIParent's units
     Arrange()
     Draw()
     PlaceClick()
@@ -712,13 +669,6 @@ function ns.ToggleEnemies()
   db.efOn = not db.efOn
   ns.RefreshEnemies()
   ns.Print("Enemy Frames " .. (db.efOn and "on." or "off."))
-end
-
--- Makes the squares grow up (or down), keeping the window where it is.
-function ns.SetEnemiesUp(up)
-  db.efUp = up
-  if win then SavePlace() end
-  ns.RefreshEnemies()
 end
 
 -- Whether test enemies show; shows or hides them.
