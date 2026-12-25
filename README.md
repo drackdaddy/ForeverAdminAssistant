@@ -121,13 +121,15 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Tanks** are players with the tank role or set as main tank. In a group without one, everything you fight is red. Solo, everything you fight is green.
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
-- **Debuffs:** up to 5, with their time left and stacks: yours first, then ones you can apply, then the rest.
+- **Debuffs:** as many as fit, up to 5, with their time left and stacks: yours first, then ones you can apply, then the rest.
 - **Your target** has a green border and **your focus** a blue one.
 - **Show your focus on top** (General, off by default) puts your focus in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
 - **Raid marks** show in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff on the enemy with its time left.
+- **Health** shows as a percent. For the health total instead, tick **Health total instead of percent** (Config). That replaces the right label's text.
 - **Labels** (Config): pick the text on the left of the first line and the right of the second, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
+- **Debuff size** (Config): make the debuff icons bigger or smaller. They stay inside the square, so with bigger icons fewer fit; a wider square fits more. Big icons go behind the text.
 - **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 
 Good to know:

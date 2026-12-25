@@ -11,9 +11,9 @@ local db = ns.db
 -- mobs that are gray to you unless efTrivial is on or, with efElite, mobs that
 -- aren't elite. A square goes away when its mob dies or its nameplate does.
 -- Squares: health in the color of the mob's status, two labels, the raid mark,
--- crowd control, a cast bar, and up to MAX_DEBUFFS debuffs. The game sorts
--- those: yours first, then those you can apply, then the rest. The tooltip
--- lists them all. Squares fill a grid, efPer in a row.
+-- crowd control, a cast bar, and as many debuffs as fit at the size set, up to
+-- MAX_DEBUFFS. The game sorts those: yours first, then those you can apply, then
+-- the rest. The tooltip lists them all. Squares fill a grid, efPer in a row.
 -- Focus on top (efFocusTop): your focus is first, on a line of its own above
 -- the others. It uses the "focus" unit, so it needs no nameplate, and any
 -- living focus you can attack shows. Where the game keeps secret which
@@ -41,8 +41,8 @@ local db = ns.db
 --   DISPLAY_SIZE_CHANGED
 -- SavedVariables: efOn, efSolo, efElite, efTrivial, efTarget, efFocus,
 --   efFocusTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efUp, efMax,
---   efSqWidth, efSqHeight, efPer, efGap, efPad, efScale, efFont, efFontSize,
---   efTexture, efColors, efSqLeft, efSqRight, efPos
+--   efSqWidth, efSqHeight, efDebuffSize, efPer, efGap, efPad, efScale, efFont,
+--   efFontSize, efTexture, efColors, efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
@@ -280,6 +280,7 @@ local function AddDebuffs(row)
     icon:SetSize(ICON, ICON)
     icon:SetPoint("BOTTOMRIGHT", row.debuffSpot, (1 - i) * (ICON + 1), 0)
     icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+    row.testDebuffs[i] = icon
   end
 end
 
@@ -375,9 +376,12 @@ local function PlaceRow(row)
   Put(row.efSqLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
   Put(row.efSqRight, "TOPRIGHT", -4, -line - 4, w - 8, line)
   Put(row.ccSpot, "TOPLEFT", 3, -line - 4, line, line)
-  -- Debuffs as big as fits: all of them side by side, under the two lines of text.
-  local size = math.max(8, math.min((w - 6) / MAX_DEBUFFS - 1, h - 3 * line - 8))
+  -- Debuffs stay inside the square, above the cast bar: the bigger, the fewer.
+  local size = math.max(8, math.min(db.efDebuffSize, w - 6, h - line - 6))
   local scale = size / ICON
+  local fit = math.min(MAX_DEBUFFS, math.floor((w - 4 + scale) / (size + scale))) -- scale: the gap between them
+  row.debuffs:SetAuraGroupMaxFrameCount("debuffs", fit)
+  for i, icon in ipairs(row.testDebuffs) do icon:SetShown(i <= fit) end
   row.debuffSpot:SetScale(scale)
   row.debuffSpot:SetPoint("BOTTOMRIGHT", -3 / scale, (line + 3) / scale)
 
@@ -684,7 +688,7 @@ function ns.ShowEnemyTest(on)
     for i = 1, 40 do
       local max, percent = 1000 + i * 90, 100 - i * 13 % 90
       test[i] = { name = "Test enemy " .. i, level = 50 + i % 10, type = "Humanoid", target = "Target " .. i,
-        maxhealth = max, health = max * percent / 100, percent = percent, threat = i * 17 % 100,
+        maxhealth = max, health = math.floor(max * percent / 100), percent = percent, threat = i * 17 % 100,
         status = status[(i - 1) % 4 + 1], mark = i <= 8 and 9 - i or nil, cast = i % 3 * 0.35 }
     end
   end
