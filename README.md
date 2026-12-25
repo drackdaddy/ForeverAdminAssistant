@@ -123,6 +123,7 @@ A window with a health bar, or a square like the raid frames', for each enemy yo
   - a cast bar with the spell's name under each square
   - up to 5 debuffs with their time left and stacks: yours first, then ones you can apply, then the rest
 - **Your target** is marked green and **your focus** blue: an arrow beside a bar, a border on a square.
+- **Show your focus on top** (General, off by default) puts your focus first in the list of bars, or in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
 - **Raid marks** show beside the bar or in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff on the enemy with its time left.

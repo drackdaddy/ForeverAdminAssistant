@@ -104,6 +104,7 @@ local defaults = {
   -- Enemy Frames (see EnemyFrames.lua)
   efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
   efTarget = true, efFocus = true, efCC = true, -- arrows at your target and focus; crowd control icons
+  efFocusTop = false, -- your focus comes first, above the others
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
   efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: bars grow upwards
   efStyle = "bars", -- a key of ns.LISTS.efStyle

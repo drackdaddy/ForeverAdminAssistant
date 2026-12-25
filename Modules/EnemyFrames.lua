@@ -11,6 +11,10 @@ local db = ns.db
 -- others) that are in combat, plus your target and focus. No players, pets,
 -- trivial mobs or, with efElite, mobs that aren't elite. A bar goes away when
 -- its mob dies or its nameplate does.
+-- Focus on top (efFocusTop): your focus is first, on a line of its own above
+-- the squares. It uses the "focus" unit, so it needs no nameplate. Where the
+-- game keeps secret which nameplate is your focus, it also stays in its usual
+-- spot.
 -- Colors: idle (not in combat, or nothing below can be told), cc (in combat
 -- without a target; the game doesn't tell addons what holds a mob), tank (a
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
@@ -30,7 +34,7 @@ local db = ns.db
 -- Events: PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, PLAYER_ROLES_ASSIGNED,
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
 --   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED
--- SavedVariables: efOn, efSolo, efElite, efTarget, efFocus, efCC, efTip,
+-- SavedVariables: efOn, efSolo, efElite, efTarget, efFocus, efFocusTop, efCC, efTip,
 --   efTipClass, efLocked, efHideTitle, efUp, efMax, efStyle, efWidth, efHeight,
 --   efSqWidth, efSqHeight, efPer, efGap,
 --   efPad, efScale, efFont, efFontSize, efTexture, efColors, efLeft, efBarLeft,
@@ -40,12 +44,14 @@ local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_
 local GAP = 4 -- px between the parts of a bar's line
 local CC_TIME_W = 26 -- room for the time left beside the crowd control icon
 local MAX_DEBUFFS = 5 -- on a square; the tooltip has them all
+local TEST_FOCUS = 2 -- the test enemy that is the focus
 local ICON = 16 -- a debuff icon's size before scaling (px)
 local NOT_ELITE = { normal = true, trivial = true, minus = true }
 local STATUS = { idle = "Idle", cc = "Crowd controlled", tank = "Tanked", loose = "Untanked" }
 local SMOOTH, AT_ONCE = Enum.StatusBarInterpolation.ExponentialEaseOut, Enum.StatusBarInterpolation.Immediate
 
-local UNITS, TARGET = {}, {} -- the nameplate units; [unit] = the unit it targets
+-- The nameplate units; [unit] = the unit it targets.
+local UNITS, TARGET = {}, { focus = "focustarget" }
 for i = 1, 40 do
   UNITS[i] = "nameplate" .. i
   TARGET[UNITS[i]] = UNITS[i] .. "target"
@@ -53,6 +59,7 @@ end
 
 local win, tip, ticker
 local rows, shown = {}, 0 -- the bars or squares; how many show
+local focusFirst = false -- the first one is your focus, on top
 local labels = {} -- [label setting] = { format, tokens } (see Compile)
 local tanks = {} -- the group's tanks (units)
 local test -- the test enemies while they show, else nil
@@ -133,7 +140,7 @@ local function Wanted(unit)
   return UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit)
     and not UnitPlayerControlled(unit) and not UnitIsTrivial(unit)
     and not (db.efElite and NOT_ELITE[UnitClassification(unit)])
-    and (UnitAffectingCombat(unit) or Is(unit, "target") or Is(unit, "focus"))
+    and (UnitAffectingCombat(unit) or unit == "focus" or Is(unit, "target") or Is(unit, "focus"))
 end
 
 -- unit's status: a key of STATUS and efColors.
@@ -396,8 +403,8 @@ local function PlaceSquare(row)
   return w, h
 end
 
--- Lays out row i from the settings.
-local function PlaceRow(row, i)
+-- Lays out row from the settings (see Position for where it goes).
+local function PlaceRow(row)
   local style = db.efStyle
   local square = style == "squares"
   for name in pairs(row.targets) do
@@ -422,11 +429,7 @@ local function PlaceRow(row, i)
   row.cast:SetStatusBarTexture(File("efTexture"))
   row:SetMouseMotionEnabled(db.efTip)
   row:SetSize(w, h)
-  row:ClearAllPoints()
   win.rowW, win.rowH, win.per = w + db.efGap, h + db.efGap, square and db.efPer or 1
-  local x = db.efPad + (i - 1) % win.per * win.rowW
-  local y = db.efPad + win.titleH + math.floor((i - 1) / win.per) * win.rowH
-  if db.efUp then row:SetPoint("BOTTOMLEFT", x, y) else row:SetPoint("TOPLEFT", x, -y) end
   row.unit, row.status, row.casting = nil, nil, nil
 end
 
@@ -482,8 +485,8 @@ local function Fill(i, unit, sample)
     row.mark:Hide()
   end
   if sample then
-    row.target:SetAlpha(i == 1 and 1 or 0)
-    row.focus:SetAlpha(i == 2 and 1 or 0)
+    row.target:SetAlpha(sample == test[1] and 1 or 0)
+    row.focus:SetAlpha(sample == test[TEST_FOCUS] and 1 or 0)
   else
     SetPointer(row.target, unit, "target")
     SetPointer(row.focus, unit, "focus")
@@ -501,30 +504,50 @@ end
 --------------------------------------------------------------------------------
 -- Window
 --------------------------------------------------------------------------------
--- Draws a bar or square for each enemy and fits the window to them.
+-- Puts the n rows that show in their places and fits the window to them. The
+-- focus, when it is first, has the top line to itself.
+local function Position(n)
+  local top = focusFirst and 1 or 0
+  local lines = math.ceil((n - top) / win.per) + top
+  local x0, y0 = db.efPad, db.efPad + win.titleH
+  for i = 1, n do
+    local spot = i - 1 - top -- among those below the focus
+    local column, line = spot % win.per, math.floor(spot / win.per)
+    if spot < 0 then
+      column, line = 0, db.efUp and lines - 1 or 0
+    elseif not db.efUp then
+      line = line + top
+    end
+    local x, y = x0 + column * win.rowW, y0 + line * win.rowH
+    rows[i]:ClearAllPoints()
+    if db.efUp then rows[i]:SetPoint("BOTTOMLEFT", x, y) else rows[i]:SetPoint("TOPLEFT", x, -y) end
+  end
+  win:SetWidth(db.efPad * 2 + math.max(1, math.min(n - top, win.per)) * win.rowW - db.efGap)
+  win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + lines * win.rowH - (n > 0 and db.efGap or 0)))
+end
+
+-- Draws a bar or square for each enemy.
 local function Draw()
   local n = 0
-  if test then
-    for _, sample in ipairs(test) do
-      if n == db.efMax then break end
-      n = n + 1
-      Fill(n, nil, sample)
-    end
-  else
-    for _, unit in ipairs(UNITS) do
-      if n == db.efMax then break end
-      if Wanted(unit) then
-        n = n + 1
-        Fill(n, unit)
-      end
+  local function Add(enemy)
+    n = n + 1
+    if test then Fill(n, nil, enemy) else Fill(n, enemy) end
+  end
+  local focus = test and test[TEST_FOCUS] or "focus"
+  local first = db.efFocusTop and (test ~= nil or Wanted("focus"))
+  if first then Add(focus) end
+  for _, enemy in ipairs(test or UNITS) do
+    if n == db.efMax then break end
+    if test then
+      if not (first and enemy == focus) then Add(enemy) end
+    elseif Wanted(enemy) and not (first and Is(enemy, "focus")) then
+      Add(enemy)
     end
   end
   for i = n + 1, shown do rows[i]:Hide() end
-  if n ~= shown then
-    shown = n
-    local columns, lines = math.max(1, math.min(n, win.per)), math.ceil(n / win.per)
-    win:SetWidth(db.efPad * 2 + columns * win.rowW - db.efGap)
-    win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + lines * win.rowH - (n > 0 and db.efGap or 0)))
+  if n ~= shown or first ~= focusFirst then
+    shown, focusFirst = n, first
+    Position(n)
   end
   win:SetShown(n > 0 or win.titleH > 0)
 end
@@ -548,8 +571,8 @@ local function Arrange()
   if db.efUp then win.title:SetPoint("BOTTOM", 0, db.efPad + 2) else win.title:SetPoint("TOP", 0, -db.efPad - 2) end
   -- All made now, so nothing is left to make in a fight.
   for i = #rows + 1, db.efMax do rows[i] = NewRow() end
-  for i, row in ipairs(rows) do
-    PlaceRow(row, i)
+  for _, row in ipairs(rows) do
+    PlaceRow(row)
     row:Hide()
   end
   local scale = db.efScale / 100
@@ -559,7 +582,7 @@ local function Arrange()
   win:SetBackdropColor(unpack(db.efColors.back))
   win:SetBackdropBorderColor(unpack(db.efColors.border))
   win:EnableMouse(not db.efLocked)
-  shown = -1 -- so Draw sets the window's size
+  shown = -1 -- so Draw puts everything in place
 end
 
 -- Whether it should run now.
@@ -648,10 +671,9 @@ end
 
 function ns.BuildEnemies()
   ns.On("PLAYER_TARGET_CHANGED", Draw, true)
-  ns.On("PLAYER_FOCUS_CHANGED", Draw, true)
   ns.On("PLAYER_ROLES_ASSIGNED", ReadTanks, true)
-  -- A nameplate unit can come back as another mob: read its debuffs again.
-  ns.On("NAME_PLATE_UNIT_ADDED", function(unit)
+  -- unit is another mob now: the game reads its debuffs again.
+  local function NewMob(unit)
     for _, row in ipairs(rows) do
       if row.unit == unit then
         row.cc:UpdateAllAuras()
@@ -659,6 +681,11 @@ function ns.BuildEnemies()
         if tip:IsOwned(row) then tip.debuffs:UpdateAllAuras() end
       end
     end
+  end
+  ns.On("NAME_PLATE_UNIT_ADDED", NewMob, true)
+  ns.On("PLAYER_FOCUS_CHANGED", function()
+    NewMob("focus")
+    Draw()
   end, true)
   ns.On("GROUP_ROSTER_UPDATE", function()
     if Active() ~= (ticker ~= nil) then ns.RefreshEnemies() elseif ticker then ReadTanks() end
