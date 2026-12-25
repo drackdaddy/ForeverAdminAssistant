@@ -101,6 +101,7 @@ local defaults = {
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
   -- Enemy Frames (see EnemyFrames.lua)
   efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
+  efTrivial = true, -- also enemies that are gray to you
   efTarget = true, efFocus = true, efCC = true, -- borders on your target and focus; crowd control icons
   efFocusTop = false, -- your focus comes first, above the others
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color

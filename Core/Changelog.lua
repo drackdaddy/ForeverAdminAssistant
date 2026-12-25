@@ -16,6 +16,7 @@ ns.CHANGELOG = {
       "Enemy Frames: each square has a cast bar, its raid mark, crowd control with time left, and up to 5 debuffs: yours first, then ones you can apply, then the rest. Hover one for its level, type, health, target, status and every debuff. Your target and focus have a border.",
       "Enemy Frames: \"Show your focus on top\" (off by default) puts your focus in its own square above the others. Click that square to target your focus.",
       "Enemy Frames > Config: pick the size, number and spacing, the font, texture, colors and labels. \"Show test enemies\" on the General page lets you set it up without a fight.",
+      "Enemy Frames: enemies that are gray to you show too. Turn off \"Show gray (low-level) enemies\" to leave them out.",
       "/faa enemies turns Enemy Frames on or off, and the minimap icon's clicks can too.",
       "Version Check: also shows everyone's versions of DBM Core and DBM - Forever and Vanilla, compared with yours. It works for players without FAA too, but you need DBM yourself.",
     },

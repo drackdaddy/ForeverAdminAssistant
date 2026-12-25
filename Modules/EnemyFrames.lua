@@ -8,8 +8,8 @@ local db = ns.db
 -- is FAA's own. Off by default (efOn).
 -- Which enemies: those with a nameplate on your screen (addons can't see
 -- others) that are in combat, plus your target and focus. No players, pets,
--- trivial mobs or, with efElite, mobs that aren't elite. A square goes away
--- when its mob dies or its nameplate does.
+-- mobs that are gray to you unless efTrivial is on or, with efElite, mobs that
+-- aren't elite. A square goes away when its mob dies or its nameplate does.
 -- Squares: health in the color of the mob's status, two labels, the raid mark,
 -- crowd control, a cast bar, and up to MAX_DEBUFFS debuffs. The game sorts
 -- those: yours first, then those you can apply, then the rest. The tooltip
@@ -38,10 +38,10 @@ local db = ns.db
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
 --   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, UI_SCALE_CHANGED,
 --   DISPLAY_SIZE_CHANGED
--- SavedVariables: efOn, efSolo, efElite, efTarget, efFocus, efFocusTop, efCC,
---   efTip, efTipClass, efLocked, efHideTitle, efUp, efMax, efSqWidth,
---   efSqHeight, efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture,
---   efColors, efSqLeft, efSqRight, efPos
+-- SavedVariables: efOn, efSolo, efElite, efTrivial, efTarget, efFocus,
+--   efFocusTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efUp, efMax,
+--   efSqWidth, efSqHeight, efPer, efGap, efPad, efScale, efFont, efFontSize,
+--   efTexture, efColors, efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
@@ -142,7 +142,7 @@ end
 local function Wanted(unit)
   if not (UnitExists(unit) and UnitCanAttack("player", unit)) or UnitIsDead(unit) then return false end
   if unit == "focus" then return true end -- the same test as PlaceClick's
-  return not UnitPlayerControlled(unit) and not UnitIsTrivial(unit)
+  return not UnitPlayerControlled(unit) and (db.efTrivial or not UnitIsTrivial(unit))
     and not (db.efElite and NOT_ELITE[UnitClassification(unit)])
     and (UnitAffectingCombat(unit) or Is(unit, "target") or Is(unit, "focus"))
 end

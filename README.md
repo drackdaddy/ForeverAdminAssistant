@@ -119,6 +119,7 @@ A window with a square, like the raid frames', for each enemy your group is figh
 
 - **Colors:** green when a tank (or a pet) has the enemy, red when someone else does, blue when it's in combat without a target (usually crowd controlled), and yellow when it's idle. You can change them all.
 - **Tanks** are players with the tank role or set as main tank. With no tank in the group, enemies stay in the idle color. Solo, everything you fight is green.
+- **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
 - **Debuffs:** up to 5, with their time left and stacks: yours first, then ones you can apply, then the rest.
 - **Your target** has a green border and **your focus** a blue one.
