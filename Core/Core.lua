@@ -9,7 +9,8 @@
   and Gear Inspection with enchants (Inspect) as tabs of one window
   (Inspection), a list of the group's FAA versions (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
-  session gold tracker (Looter), a minimap icon (Minimap) and the options
+  session gold tracker (Looter), health bars for the enemies you fight
+  (EnemyFrames), a minimap icon (Minimap) and the options
   window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
@@ -98,6 +99,18 @@ local defaults = {
   lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 474 },
   lootTrades = false, -- count what you trade away and get in trades
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
+  -- Enemy Frames (see EnemyFrames.lua)
+  efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
+  efTarget = true, efFocus = true, efCC = true, -- arrows at your target and focus; crowd control icons
+  efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
+  efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: bars grow upwards
+  efMax = 20, efWidth = 150, efHeight = 14, efGap = 2, efPad = 5, efScale = 100, -- bars, then px, then percent
+  efFont = "game", efFontSize = 10, efTexture = "blizzard",
+  efColors = { tank = { 0, 0.8, 0.2, 1 }, loose = { 0.9, 0.1, 0.1, 1 }, cc = { 0, 0.6, 0.9, 1 },
+    idle = { 0.8, 0.8, 0.4, 1 }, back = { 0, 0, 0, 0.6 }, border = { 0.6, 0.6, 0.6, 0.9 } }, -- r, g, b, opacity
+  efLeft = "[name]", efBarLeft = "", efBarRight = "", efRight = "[%]%", -- the labels' text
+  efLeftW = 95, efRightW = 34,
+  efPos = { x = 300, y = 600 },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
@@ -110,7 +123,8 @@ ns.TABS = {
   { "noteio", "Import/Export", true },
   { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
   { "versions", "FAA Versions", true },
-  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" }, { "looter", "Looter" },
+  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "enemies", "Enemy Frames" },
+  { "tracker", "Instance Tracker" }, { "looter", "Looter" },
 }
 
 -- What a click on the minimap icon can open: key, name, and the ns function
@@ -119,7 +133,8 @@ ns.WINDOWS = {
   { "options", "Options", "ToggleOptions" }, { "notes", "Notes", "ToggleNotes" },
   { "buffs", "Buff Inspection", "OpenBuffCheck" }, { "gear", "Gear Inspection", "OpenInspect" },
   { "cooldowns", "Cooldowns", "ToggleCooldowns" }, { "tracker", "Instance Tracker", "ToggleTracker" },
-  { "looter", "Looter", "ToggleLooter" }, { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
+  { "looter", "Looter", "ToggleLooter" }, { "enemies", "Enemy Frames", "ToggleEnemies" },
+  { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
 }
 -- The clicks: setting, name.
 ns.MINIMAP_CLICKS = {
@@ -135,6 +150,14 @@ ns.LISTS = {
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   lootItems = { { "below", "Below" }, { "right", "Right" }, { "left", "Left" }, { "hide", "Hidden" } },
   itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
+  -- The third value is the file ("game" font: the game's own, for any language).
+  efFont = { { "game", "Game default" }, { "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
+    { "arial", "Arial Narrow", "Fonts\\ARIALN.TTF" }, { "morpheus", "Morpheus", "Fonts\\MORPHEUS.ttf" },
+    { "skurri", "Skurri", "Fonts\\skurri.ttf" } },
+  efTexture = { { "blizzard", "Blizzard", "Interface\\TargetingFrame\\UI-StatusBar" },
+    { "raid", "Raid frames", "Interface\\RaidFrame\\Raid-Bar-Hp-Fill" },
+    { "skills", "Skill bar", "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" },
+    { "flat", "Flat", "Interface\\Buttons\\WHITE8X8" } },
   amModifier = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "OFF", "Off" } },
 }
 
@@ -625,6 +648,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
     ns.BuildCooldowns()
     ns.BuildLooter()
     ns.BuildTracker()
+    ns.BuildEnemies()
     ns.BuildOptions()
     ns.BuildMinimap()
     for name in pairs(handlers) do

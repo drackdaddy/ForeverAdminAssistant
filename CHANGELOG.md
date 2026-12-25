@@ -2,6 +2,14 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.4.0 (2026-12-25)
+
+### Added
+- **Enemy Frames** (new tab in `/faa`, off by default): a window with a health bar for each enemy you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.
+- Enemy Frames: arrows mark your target and focus, and each bar shows its raid mark and the icon and time left of its longest crowd control. Hover a bar for its level, type, health, target and status.
+- Enemy Frames: pick the size, number and spacing of the bars, the font, texture, colors and labels. "Show test bars" lets you set it up without a fight.
+- `/faa enemies` turns Enemy Frames on or off, and the minimap icon's clicks can too.
+
 ## 2.3.2 (2026-12-25)
 
 ### Changed

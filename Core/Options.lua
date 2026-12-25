@@ -14,7 +14,7 @@ local db = ns.db
 -- as text, paste them in, delete many at once), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
 -- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
--- marking and its settings), Instance Tracker and Looter (session gold
+-- marking and its settings), Enemy Frames (enemy health bars), Instance Tracker and Looter (session gold
 -- tracker, see Looter.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
@@ -28,7 +28,7 @@ local db = ns.db
 --   buffWeapon, buffEither, buffElixirs, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
 --   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, logOn,
---   logDungeons
+--   logDungeons, and Enemy Frames' (see EnemyFrames.lua)
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -364,12 +364,13 @@ function ns.BuildOptions()
   end
 
   -- One-line text box drawn from get(); set(text) runs when it loses focus
-  -- (Enter or a click elsewhere). Escape puts the saved text back.
-  local function Input(label, get, set, disabled)
+  -- (Enter or a click elsewhere). Escape puts the saved text back. x and w:
+  -- where the box starts (220 when nil) and its width (240 when nil).
+  local function Input(label, get, set, disabled, x, w)
     local c = CreateFrame("Frame", nil, page)
     c:SetSize(26, 26)
     local eb = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-    eb:SetSize(240, 20)
+    eb:SetSize(w or 240, 20)
     eb:SetAutoFocus(false)
     eb:SetScript("OnEnterPressed", eb.ClearFocus)
     eb:SetScript("OnEscapePressed", function(self)
@@ -385,7 +386,7 @@ function ns.BuildOptions()
     end
     function c:SetEnabled(on) eb:SetEnabled(on) end
     AddControl(c, label, -4, disabled)
-    eb:SetPoint("LEFT", c, "LEFT", 220, 0)
+    eb:SetPoint("LEFT", c, "LEFT", x or 220, 0)
   end
 
   -- Button placed under the previous piece, lined up with the labels.
@@ -450,13 +451,14 @@ function ns.BuildOptions()
     Key("FAA Versions") .. ": who in your group has FAA, and whose is out of date.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
+    Key("Enemy Frames") .. ": a health bar for each enemy you're fighting, colored by who has it.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
   })
   -- Slash commands (left) and the minimap icon (right) share a strip.
   do
     local strip = CreateFrame("Frame", nil, page)
-    strip:SetHeight(186)
+    strip:SetHeight(206)
     Place(strip, 14, -4, true)
     local left, right = Columns(strip)
     Begin(left)
@@ -469,6 +471,7 @@ function ns.BuildOptions()
     Command("/faa tanks", "Choose main tanks", 90)
     Command("/faa cd", "Turn cooldowns on or off", 90)
     Command("/faa runs", "Open or close Instance Tracker", 90)
+    Command("/faa enemies", "Turn Enemy Frames on or off", 90)
     Command("/faa pull 10", "Pull timer (0 cancels)", 90)
     Begin(right)
     Heading("Minimap icon")
@@ -1587,6 +1590,111 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
+  -- Enemy Frames: what it shows and how it works (left); its look (right). It
+  -- is longer than the window, so it scrolls.
+  ------------------------------------------------------------------------------
+  do
+    local scroll = CreateFrame("ScrollFrame", nil, pages.enemies, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT")
+    scroll:SetPoint("BOTTOMRIGHT", -26, 0)
+    local body = CreateFrame("Frame", nil, scroll)
+    body:SetSize(WIDTH - NAV_W - 62, 1000)
+    scroll:SetScrollChild(body)
+    left, right = Columns(body)
+    local Refresh = ns.RefreshEnemies
+
+    -- Color setting db.efColors[key]: a swatch that opens the game's color
+    -- picker, opacity included.
+    local function Color(label, key)
+      local sw = CreateFrame("Button", nil, page, "BackdropTemplate")
+      sw:SetSize(18, 18)
+      sw:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+      sw:SetBackdropBorderColor(0.6, 0.6, 0.6)
+      function sw:Draw() self:SetBackdropColor(unpack(db.efColors[key])) end
+      local function Set(r, g, b, a)
+        db.efColors[key] = { r, g, b, a }
+        sw:Draw()
+        Refresh()
+      end
+      sw:SetScript("OnClick", function()
+        local r, g, b, a = unpack(db.efColors[key])
+        local function Pick()
+          local newR, newG, newB = ColorPickerFrame:GetColorRGB()
+          Set(newR, newG, newB, ColorPickerFrame:GetColorAlpha())
+        end
+        ColorPickerFrame:SetupColorPickerAndShow({ r = r, g = g, b = b, opacity = a, hasOpacity = true,
+          swatchFunc = Pick, opacityFunc = Pick, cancelFunc = function() Set(r, g, b, a) end })
+      end)
+      AddControl(sw, label, 0)
+    end
+    -- Label setting key.
+    local function LabelText(label, key)
+      Input(label, function() return db[key] end, function(text)
+        db[key] = text
+        Refresh()
+      end, nil, 140, 150)
+    end
+
+    Begin(left)
+    Heading("Enemy Frames")
+    Text("A health bar for each enemy you're fighting, so you can see at a glance which ones a tank has.")
+    Toggle("Enable Enemy Frames", "efOn", Refresh)
+    Check("Show test bars", ns.EnemyTestShown, ns.ShowEnemyTest)
+    Toggle("Show when not in a group", "efSolo", Refresh)
+    Toggle("Only elites and bosses", "efElite", Refresh)
+    Toggle("Mark your target (green arrow)", "efTarget", Refresh)
+    Toggle("Mark your focus (blue arrow)", "efFocus", Refresh)
+    Toggle("Crowd control icon and time left", "efCC", Refresh)
+    Toggle("Tooltip on mouseover", "efTip", Refresh)
+    Toggle("Class colors in the tooltip", "efTipClass", Refresh, function() return not db.efTip end)
+    Toggle("Lock its position", "efLocked", Refresh)
+    Toggle("Hide the title when locked", "efHideTitle", Refresh, function() return not db.efLocked end)
+    Check("Grow upwards", function() return db.efUp end, ns.SetEnemiesUp)
+    Heading("How it works")
+    Bullets({
+      Key("Enemy nameplates") .. " must be on: the game only shows addons enemies that have one on your screen.",
+      Key("Tanked") .. ": a tank or a pet has it. Tanks are players with the tank role or set as main tank. With no"
+        .. " tank in the group, enemies stay in the idle color.",
+      Key("Untanked") .. ": someone who isn't a tank has it.",
+      Key("Crowd controlled") .. ": it's in combat but has no target. The game doesn't tell addons more than that, so"
+        .. " a mob can show this color for a moment without being controlled.",
+      Key("Idle") .. ": not in combat (your target or focus).",
+      Key("The bars") .. " can't be clicked. Drag the window by its title or edge to move it.",
+    })
+    Heading("Credits")
+    Text("Works the way Magic Targets by NeoTron does. The code is FAA's own.")
+
+    Begin(right)
+    Heading("Size")
+    Stepper("Most bars shown", "efMax", 1, 40, 1, Refresh, nil, 200)
+    Stepper("Bar width", "efWidth", 50, 400, 10, Refresh, nil, 200)
+    Stepper("Bar height", "efHeight", 8, 40, 1, Refresh, nil, 200)
+    Stepper("Space between bars", "efGap", 0, 20, 1, Refresh, nil, 200)
+    Stepper("Space around the bars", "efPad", 0, 20, 1, Refresh, nil, 200)
+    Stepper("Scale (%)", "efScale", 50, 200, 5, Refresh, nil, 200)
+    Heading("Font and texture")
+    Choice("Font", "efFont", Refresh, nil, 140, 150)
+    Stepper("Text size", "efFontSize", 6, 24, 1, Refresh, nil, 200)
+    Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
+    Heading("Colors")
+    Color("Tanked", "tank")
+    Color("Untanked", "loose")
+    Color("Crowd controlled", "cc")
+    Color("Idle", "idle")
+    Color("Background", "back")
+    Color("Border", "border")
+    Heading("Labels")
+    LabelText("Left of the bar", "efLeft")
+    LabelText("On the bar, left", "efBarLeft")
+    LabelText("On the bar, right", "efBarRight")
+    LabelText("Right of the bar", "efRight")
+    Stepper("Left label's width", "efLeftW", 20, 300, 5, Refresh, nil, 200)
+    Stepper("Right label's width", "efRightW", 20, 300, 2, Refresh, nil, 200)
+    Note("Use [name], [level], [%], [health], [maxhealth], [target], [type] and [threat] (yours, in percent). Empty"
+      .. " labels take no room.")
+  end
+
+  ------------------------------------------------------------------------------
   -- Looter: its settings (left); what it counts (right).
   ------------------------------------------------------------------------------
   do
@@ -1621,8 +1729,8 @@ function ns.BuildOptions()
       Key("Auctionator total") .. ": looted gold plus the Auctionator price of your items, and trades.",
       Key("Paused windows") .. ": items aren't counted while a vendor, mail, bank, guild bank or auction house"
         .. " window is open, since what you buy or take out isn't loot.",
-      Key("Per hour") .. ": the Auctionator total over the time counted, or the vendor total without Auctionator. Paused"
-        .. " time doesn't count.",
+      Key("Per hour") .. ": the Auctionator total over the time counted, or the vendor total without Auctionator."
+        .. " Paused time doesn't count.",
     })
     Heading("Credits")
     Text("Counts the way MoneyLooter by Will0w7 does (MIT license).")
@@ -1818,6 +1926,7 @@ end
 --   /faa tanks      choose main tanks
 --   /faa cd         turn the raid cooldown tracker on or off
 --   /faa runs       open or close the Instance Tracker window
+--   /faa enemies    turn Enemy Frames on or off
 --   /faa pull [n]   pull timer of n seconds (the Mark Bar setting when left
 --                   out; 0 cancels)
 -- SLASH_FAA1 and SlashCmdList.FAA are globals the game requires.
@@ -1842,9 +1951,12 @@ SlashCmdList.FAA = function(msg)
     ns.ToggleCooldowns()
   elseif cmd == "runs" then
     ns.ToggleTracker()
+  elseif cmd == "enemies" then
+    ns.ToggleEnemies()
   elseif cmd == "pull" then
     C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
   else
-    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs, /faa pull [seconds]")
+    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs,"
+      .. " /faa enemies, /faa pull [seconds]")
   end
 end

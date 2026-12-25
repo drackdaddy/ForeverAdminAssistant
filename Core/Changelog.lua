@@ -10,6 +10,14 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.4.0", date = "2026-12-25",
+    added = {
+      "Enemy Frames (new tab in /faa, off by default): a window with a health bar for each enemy you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.",
+      "Enemy Frames: arrows mark your target and focus, and each bar shows its raid mark and the icon and time left of its longest crowd control. Hover a bar for its level, type, health, target and status.",
+      "Enemy Frames: pick the size, number and spacing of the bars, the font, texture, colors and labels. \"Show test bars\" lets you set it up without a fight.",
+      "/faa enemies turns Enemy Frames on or off, and the minimap icon's clicks can too.",
+    },
+  },
   { version = "2.3.2", date = "2026-12-25",
     changed = {
       "Looter: two totals instead of one, in the window and in the Instance Tracker's run details. Vendor total is your looted gold plus the vendor price of your items; Auctionator total is your looted gold plus their Auctionator price. Trades count in both, if you have \"Count trades\" on.",
