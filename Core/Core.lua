@@ -122,8 +122,8 @@ local defaults = {
 ns.TABS = {
   { "general", "General" },
   { "notes", "Notes", "Raid Tools" }, { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
-  { "noteio", "Import/Export", "Raid Tools" }, { "inspection", "Inspection", "Raid Tools" },
-  { "cooldowns", "Cooldowns", "Raid Tools" }, { "logging", "Logging", "Raid Tools" },
+  { "inspection", "Inspection", "Raid Tools" }, { "cooldowns", "Cooldowns", "Raid Tools" },
+  { "logging", "Logging", "Raid Tools" }, { "noteio", "Import/Export", "Raid Tools" },
   { "tools", "Mark Bar" }, { "marking", "Auto Mark" },
   { "enemies", "General", "Enemy Frames", "Enemy Frames" },
   { "enemylook", "Config", "Enemy Frames", "Enemy Frames Config" },

@@ -2,7 +2,7 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Import/Export, Inspection, Cooldowns and Logging are under **Raid Tools** in the sidebar, and Enemy Frames has its own **General** and **Config** pages; click a group to fold it up.
+Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar, and Enemy Frames has its own **General** and **Config** pages; click a group to fold it up.
 
 The minimap icon has four clicks, and you pick what each one opens on the **General** tab: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 

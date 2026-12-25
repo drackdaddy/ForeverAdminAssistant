@@ -10,10 +10,10 @@ local db = ns.db
 -- settings). Tabs: General (what FAA does, slash commands, the minimap icon
 -- and its clicks, the Discord link); under Raid Tools (groups fold up):
 -- Notes (the note editor, with a Help panel for Markdown), Invites, Auto Set
--- (master loot, raid assistants, main tanks), Import/Export (copy notes out
--- as text, paste them in, delete many at once), Inspection (Buff and Gear
+-- (master loot, raid assistants, main tanks), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
--- Logging; then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
+-- Logging, Import/Export (copy notes out as text, paste them in, delete many
+-- at once); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
 -- marking and its settings), under Enemy Frames, General and Config
 -- (enemy health bars); then Instance Tracker and Looter (session gold
 -- tracker, see Looter.lua). The header's Version Check button opens the list
@@ -459,11 +459,11 @@ function ns.BuildOptions()
       .. " raid or a player.",
     Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
     Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
-    Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
+    Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
     Key("Enemy Frames") .. ": a health bar for each enemy you're fighting, colored by who has it.",
