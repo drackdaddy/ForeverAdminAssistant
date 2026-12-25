@@ -107,7 +107,8 @@ local defaults = {
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
   efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: grow upwards
   efMax = 20, efPer = 5, -- squares; squares in a row
-  efSqWidth = 100, efSqHeight = 62, efDebuffSize = 18, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
+  efSqWidth = 100, efSqHeight = 62, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
+  efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", efBuffSize = 12, efBuffPos = "TOPRIGHT", -- px; corners
   efFont = "game", efFontSize = 10, efTexture = "blizzard",
   efColors = { tank = { 0, 0.8, 0.2, 1 }, loose = { 0.9, 0.1, 0.1, 1 }, cc = { 0, 0.6, 0.9, 1 },
     idle = { 0.8, 0.8, 0.4, 1 }, back = { 0, 0, 0, 0.6 }, border = { 0.6, 0.6, 0.6, 0.9 } }, -- r, g, b, opacity
@@ -146,6 +147,9 @@ ns.MINIMAP_CLICKS = {
   { "minimapShiftLeft", "Shift + left-click" }, { "minimapShiftRight", "Shift + right-click" },
 }
 
+local CORNERS = { { "TOPLEFT", "Top left" }, { "TOPRIGHT", "Top right" }, { "BOTTOMLEFT", "Bottom left" },
+  { "BOTTOMRIGHT", "Bottom right" } }
+
 -- Choice lists: saved value and display name. Used by validation and dropdowns.
 ns.LISTS = {
   minimapLeft = ns.WINDOWS, minimapRight = ns.WINDOWS, minimapShiftLeft = ns.WINDOWS, minimapShiftRight = ns.WINDOWS,
@@ -154,6 +158,7 @@ ns.LISTS = {
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   lootItems = { { "below", "Below" }, { "right", "Right" }, { "left", "Left" }, { "hide", "Hidden" } },
   itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
+  efDebuffPos = CORNERS, efBuffPos = CORNERS,
   -- The third value is the file ("game" font: the game's own, for any language).
   efFont = { { "game", "Game default" }, { "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
     { "arial", "Arial Narrow", "Fonts\\ARIALN.TTF" }, { "morpheus", "Morpheus", "Fonts\\MORPHEUS.ttf" },

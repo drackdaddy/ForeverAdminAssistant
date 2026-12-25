@@ -11,9 +11,10 @@ local db = ns.db
 -- mobs that are gray to you unless efTrivial is on or, with efElite, mobs that
 -- aren't elite. A square goes away when its mob dies or its nameplate does.
 -- Squares: health in the color of the mob's status, two labels, the raid mark,
--- crowd control, a cast bar, and as many debuffs as fit at the size set, up to
--- MAX_DEBUFFS. The game sorts those: yours first, then those you can apply, then
--- the rest. The tooltip lists them all. Squares fill a grid, efPer in a row.
+-- crowd control, a cast bar, and debuffs and buffs, each in a corner of its own
+-- choice, as many as fit at the size set, up to MAX_AURAS. The game sorts them:
+-- yours first, then those you can apply, then the rest. The tooltip lists them
+-- all. Squares fill a grid, efPer in a row.
 -- Focus on top (efFocusTop): your focus is first, on a line of its own above
 -- the others. It uses the "focus" unit, so it needs no nameplate, and any
 -- living focus you can attack shows. Where the game keeps secret which
@@ -23,10 +24,10 @@ local db = ns.db
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
 -- has it, so all of them in a group without a tank). Tanks are group members
 -- with the tank role or set as main tank.
--- Secret values: in combat the game keeps names, health, marks, casts and
--- debuffs secret. FAA never reads or compares them; it hands them to the
--- game's own text, bar and icon widgets, which may show them. Debuffs are
--- drawn by the game's aura container for addons, which doesn't say how many
+-- Secret values: in combat the game keeps names, health, marks, casts, debuffs
+-- and buffs secret. FAA never reads or compares them; it hands them to the
+-- game's own text, bar and icon widgets, which may show them. Debuffs and buffs
+-- are drawn by the game's aura container for addons, which doesn't say how many
 -- there are. Values that decide something (threat, roles) are only used when
 -- they aren't secret.
 -- Clicking: only the focus's square on top targets it, through a secure button
@@ -41,14 +42,23 @@ local db = ns.db
 --   DISPLAY_SIZE_CHANGED
 -- SavedVariables: efOn, efSolo, efElite, efTrivial, efTarget, efFocus,
 --   efFocusTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efUp, efMax,
---   efSqWidth, efSqHeight, efDebuffSize, efPer, efGap, efPad, efScale, efFont,
---   efFontSize, efTexture, efColors, efSqLeft, efSqRight, efPos
+--   efSqWidth, efSqHeight, efDebuffSize, efDebuffPos, efBuffSize, efBuffPos,
+--   efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
+--   efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
-local MAX_DEBUFFS = 5 -- on a square; the tooltip has them all
+local MAX_AURAS = 5 -- debuffs, and buffs, on a square; the tooltip has them all
 local TEST_FOCUS = 2 -- the test enemy that is the focus
-local ICON = 16 -- a debuff icon's size before scaling (px)
+local ICON = 16 -- a debuff's or buff's icon size before scaling (px)
+-- The icons on a square: which auras, the settings for their size and corner,
+-- the color of their names in the tooltip, and the stand-in for test enemies.
+local AURAS = {
+  { key = "debuffs", filter = "HARMFUL", size = "efDebuffSize", corner = "efDebuffPos", color = { 1, 1, 1 },
+    test = "Interface\\Icons\\INV_Misc_QuestionMark" },
+  { key = "buffs", filter = "HELPFUL", size = "efBuffSize", corner = "efBuffPos", color = { 0.3, 1, 0.3 },
+    test = "Interface\\Icons\\Spell_Holy_WordFortitude" },
+}
 local NOT_ELITE = { normal = true, trivial = true, minus = true }
 local STATUS = { idle = "Idle", cc = "Crowd controlled", tank = "Tanked", loose = "Untanked" }
 local SMOOTH, AT_ONCE = Enum.StatusBarInterpolation.ExponentialEaseOut, Enum.StatusBarInterpolation.Immediate
@@ -198,7 +208,7 @@ local function DrawTip(row)
   local c = db.efColors[row.status]
   tip:AddDoubleLine("Status", STATUS[row.status], nil, nil, nil, c[1], c[2], c[3])
   tip:Show()
-  tip.debuffs:SetUnit(unit or "none")
+  tip.auras:SetUnit(unit or "none")
 end
 
 -- Shows row's tooltip.
@@ -229,12 +239,11 @@ local function AddCC(row)
   })
 end
 
--- A list of a unit's debuffs on parent, drawn by the game: its default order is
--- yours first, then those you can apply. max: how many. Setup(button) lays out
--- each one, given its icon; the button can't be changed later.
-local function DebuffList(parent, max, Setup)
-  local list = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
-  list:AddAuraGroup("debuffs", "HARMFUL", {
+-- Adds kind (see AURAS) to list, an aura container, at most max of them. The
+-- game draws them, in its default order: yours first, then those you can apply.
+-- Setup(button, icon) lays out each one; the button can't be changed later.
+local function AddAuras(list, kind, max, Setup)
+  list:AddAuraGroup(kind.key, kind.filter, {
     maxFrameCount = max,
     sortMethod = AuraContainerSortMethod.Default,
     layout = { elementSpacing = 1, lineSpacing = 1 },
@@ -247,16 +256,17 @@ local function DebuffList(parent, max, Setup)
       Setup(button, icon)
     end,
   })
-  return list
 end
 
--- The debuffs on row's square, from the right: an icon with a swipe for the
--- time left and the number of stacks. row.debuffSpot sizes them by its scale.
-local function AddDebuffs(row)
-  row.debuffSpot = CreateFrame("Frame", nil, row)
-  row.debuffSpot:SetSize(1, 1)
-  row.debuffSpot:SetFrameLevel(row:GetFrameLevel() + 5)
-  row.debuffs = DebuffList(row.debuffSpot, MAX_DEBUFFS, function(button, icon)
+-- The icons of kind on row's square, each with a swipe for the time left and the
+-- number of stacks. row[kind.key] sizes them by its scale (see PlaceAuras).
+local function AddIcons(row, kind)
+  local spot = CreateFrame("Frame", nil, row)
+  row[kind.key] = spot
+  spot:SetSize(1, 1)
+  spot:SetFrameLevel(row:GetFrameLevel() + 5)
+  spot.list = CreateFrame("AuraContainer", nil, spot, "CustomAuraContainerTemplate")
+  AddAuras(spot.list, kind, MAX_AURAS, function(button, icon)
     button:SetSize(ICON, ICON)
     local swipe = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
     swipe:SetAllPoints(icon)
@@ -270,39 +280,40 @@ local function AddDebuffs(row)
     stacks:SetPoint("BOTTOMRIGHT", 1, 0)
     button:SetApplicationCount(stacks, {})
   end)
-  row.debuffs:SetPoint("BOTTOMRIGHT")
-  row.debuffs:SetFlowLayoutAnchorPoint("BOTTOMRIGHT")
-  row.debuffs:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Up)
   -- Stand-ins while test enemies show.
-  row.testDebuffs = CreateFrame("Frame", nil, row.debuffSpot)
-  for i = 1, MAX_DEBUFFS do
-    local icon = row.testDebuffs:CreateTexture(nil, "ARTWORK")
+  spot.test = CreateFrame("Frame", nil, spot)
+  spot.test:SetAllPoints()
+  for i = 1, MAX_AURAS do
+    local icon = spot.test:CreateTexture(nil, "ARTWORK")
     icon:SetSize(ICON, ICON)
-    icon:SetPoint("BOTTOMRIGHT", row.debuffSpot, (1 - i) * (ICON + 1), 0)
-    icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-    row.testDebuffs[i] = icon
+    icon:SetTexture(kind.test)
+    spot.test[i] = icon
   end
 end
 
--- The tooltip's list of every debuff, under it: icon, name and time left.
-local function AddTipDebuffs()
-  tip.debuffs = DebuffList(tip, 40, function(button, icon)
-    button:SetSize(200, ICON)
-    local back = button:CreateTexture(nil, "BACKGROUND")
-    back:SetAllPoints()
-    back:SetColorTexture(0, 0, 0, 0.8)
-    local time = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    time:SetPoint("RIGHT", -4, 0)
-    button:SetDurationText(time, {})
-    local name = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    name:SetPoint("LEFT", icon, "RIGHT", 4, 0)
-    name:SetWidth(140)
-    name:SetJustifyH("LEFT")
-    name:SetWordWrap(false)
-    button:SetSpellName(name)
-  end)
-  tip.debuffs:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", 4, -2)
-  tip.debuffs:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Vertical)
+-- The tooltip's list of every debuff and buff, under it: icon, name, time left.
+local function AddTipAuras()
+  tip.auras = CreateFrame("AuraContainer", nil, tip, "CustomAuraContainerTemplate")
+  for _, kind in ipairs(AURAS) do
+    AddAuras(tip.auras, kind, 40, function(button, icon)
+      button:SetSize(200, ICON)
+      local back = button:CreateTexture(nil, "BACKGROUND")
+      back:SetAllPoints()
+      back:SetColorTexture(0, 0, 0, 0.8)
+      local time = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      time:SetPoint("RIGHT", -4, 0)
+      button:SetDurationText(time, {})
+      local name = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      name:SetPoint("LEFT", icon, "RIGHT", 4, 0)
+      name:SetWidth(140)
+      name:SetJustifyH("LEFT")
+      name:SetWordWrap(false)
+      name:SetTextColor(unpack(kind.color))
+      button:SetSpellName(name)
+    end)
+  end
+  tip.auras:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", 4, -2)
+  tip.auras:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Vertical)
 end
 
 local function NewRow()
@@ -348,7 +359,7 @@ local function NewRow()
   row.ccSpot = CreateFrame("Frame", nil, row)
   row.ccSpot:SetFrameLevel(row:GetFrameLevel() + 5)
   AddCC(row)
-  AddDebuffs(row)
+  for _, kind in ipairs(AURAS) do AddIcons(row, kind) end
   return row
 end
 
@@ -359,9 +370,39 @@ local function File(key)
   end
 end
 
+-- Puts row's debuffs and buffs in their corners, from the corner inwards. They
+-- stay between the square's top and its cast bar, bar px high: the bigger the
+-- icons, the fewer fit. In the same corner, buffs go past the debuffs.
+local function PlaceAuras(row, bar)
+  local w, h, Flow = db.efSqWidth, db.efSqHeight, AnchorUtil.FlowDirection
+  local past = 0
+  for _, kind in ipairs(AURAS) do
+    local spot, corner = row[kind.key], db[kind.corner]
+    local right, bottom = corner:find("RIGHT") ~= nil, corner:find("BOTTOM") ~= nil
+    local size = math.max(8, math.min(db[kind.size], w - 6, h - bar - 6))
+    local scale = size / ICON
+    local x, y = right and -3 or 3, bottom and bar + 3 + past or -3 - past
+    spot:SetScale(scale)
+    spot:ClearAllPoints()
+    spot:SetPoint(corner, x / scale, y / scale)
+    local fit = math.min(MAX_AURAS, math.floor((w - 4 + scale) / (size + scale))) -- scale: the gap between them
+    spot.list:ClearAllPoints()
+    spot.list:SetPoint(corner)
+    spot.list:SetFlowLayoutAnchorPoint(corner)
+    spot.list:SetFlowLayoutGrowthDirection(right and Flow.Left or Flow.Right, bottom and Flow.Up or Flow.Down)
+    spot.list:SetAuraGroupMaxFrameCount(kind.key, fit)
+    for i, icon in ipairs(spot.test) do
+      icon:ClearAllPoints()
+      icon:SetPoint(corner, spot, (right and 1 - i or i - 1) * (ICON + 1), 0)
+      icon:SetShown(i <= fit)
+    end
+    past = db.efDebuffPos == db.efBuffPos and size + 1 or 0
+  end
+end
+
 -- Lays out row's square from the settings (see Position for where it goes):
 -- mark and left label on its first line, crowd control and right label on the
--- second, debuffs at the bottom right and the cast bar under it all.
+-- second, the cast bar under it all, and debuffs and buffs over it.
 local function PlaceRow(row)
   local w, h, line = db.efSqWidth, db.efSqHeight, db.efFontSize + 2
   -- Puts region's point at x, y from the same point of the square.
@@ -376,14 +417,7 @@ local function PlaceRow(row)
   Put(row.efSqLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
   Put(row.efSqRight, "TOPRIGHT", -4, -line - 4, w - 8, line)
   Put(row.ccSpot, "TOPLEFT", 3, -line - 4, line, line)
-  -- Debuffs stay inside the square, above the cast bar: the bigger, the fewer.
-  local size = math.max(8, math.min(db.efDebuffSize, w - 6, h - line - 6))
-  local scale = size / ICON
-  local fit = math.min(MAX_DEBUFFS, math.floor((w - 4 + scale) / (size + scale))) -- scale: the gap between them
-  row.debuffs:SetAuraGroupMaxFrameCount("debuffs", fit)
-  for i, icon in ipairs(row.testDebuffs) do icon:SetShown(i <= fit) end
-  row.debuffSpot:SetScale(scale)
-  row.debuffSpot:SetPoint("BOTTOMRIGHT", -3 / scale, (line + 3) / scale)
+  PlaceAuras(row, line)
 
   row.target:SetShown(db.efTarget)
   row.focus:SetShown(db.efFocus)
@@ -457,8 +491,10 @@ local function Fill(i, unit, sample)
     SetBorder(row.focus, unit, "focus")
   end
   row.cc:SetUnit(unit or "none")
-  row.debuffs:SetUnit(unit or "none")
-  row.testDebuffs:SetShown(sample ~= nil)
+  for _, kind in ipairs(AURAS) do
+    row[kind.key].list:SetUnit(unit or "none")
+    row[kind.key].test:SetShown(sample ~= nil)
+  end
   DrawCast(row, unit, sample)
   row:Show()
   if tip:IsOwned(row) then DrawTip(row) end
@@ -651,7 +687,7 @@ local function BuildWindow()
   -- Its own tooltip, so secret values never end up in the game's shared one.
   -- The template needs a name.
   tip = CreateFrame("GameTooltip", addonName .. "EnemyTooltip", UIParent, "GameTooltipTemplate")
-  AddTipDebuffs()
+  AddTipAuras()
 end
 
 -- Applies changed settings (used by the Enemy Frames tabs).
@@ -698,13 +734,13 @@ end
 function ns.BuildEnemies()
   ns.On("PLAYER_TARGET_CHANGED", Draw, true)
   ns.On("PLAYER_ROLES_ASSIGNED", ReadTanks, true)
-  -- unit is another mob now: the game reads its debuffs again.
+  -- unit is another mob now: the game reads its auras again.
   local function NewMob(unit)
     for _, row in ipairs(rows) do
       if row.unit == unit then
         row.cc:UpdateAllAuras()
-        row.debuffs:UpdateAllAuras()
-        if tip:IsOwned(row) then tip.debuffs:UpdateAllAuras() end
+        for _, kind in ipairs(AURAS) do row[kind.key].list:UpdateAllAuras() end
+        if tip:IsOwned(row) then tip.auras:UpdateAllAuras() end
       end
     end
   end

@@ -121,15 +121,15 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Tanks** are players with the tank role or set as main tank. In a group without one, everything you fight is red. Solo, everything you fight is green.
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
-- **Debuffs:** as many as fit, up to 5, with their time left and stacks: yours first, then ones you can apply, then the rest.
+- **Debuffs and buffs:** as many as fit, up to 5 of each, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
 - **Your target** has a green border and **your focus** a blue one.
 - **Show your focus on top** (General, off by default) puts your focus in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
 - **Raid marks** show in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
-- **Tooltip:** level, type, health, target and status, then every debuff on the enemy with its time left.
+- **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
 - **Health** shows as a percent. For the health total instead, tick **Health total instead of percent** (Config). That replaces the right label's text.
 - **Labels** (Config): pick the text on the left of the first line and the right of the second, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
-- **Debuff size** (Config): make the debuff icons bigger or smaller. They stay inside the square, so with bigger icons fewer fit; a wider square fits more. Big icons go behind the text.
+- **Debuff and buff size and corner** (Config): make the icons bigger or smaller, and pick a corner for each kind. They stay beside each other inside the square, so with bigger icons fewer fit; a wider square fits more. Icons go behind the text. If you pick the same corner for both, the buffs go above or below the debuffs.
 - **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 
 Good to know:
@@ -257,7 +257,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 - Notes and other addon messages go out in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait.
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
-- Enemy Frames hands secret names, health, marks, casts and debuffs straight to the game's own text, bars and icons to show, and never reads them.
+- Enemy Frames hands secret names, health, marks, casts, debuffs and buffs straight to the game's own text, bars and icons to show, and never reads them.
 - Enemy Frames' clickable focus square and the marks bar use secure buttons, so moving, resizing, showing or hiding them waits until combat ends.
 
 ## Bugs, features and questions
