@@ -14,7 +14,7 @@ The minimap icon has four clicks, and you pick what each one opens on the **Gene
 - [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
-- [Enemy Frames](#enemy-frames): a health bar or raid-frame style square for each enemy you're fighting, colored by who has it
+- [Enemy Frames](#enemy-frames): a raid-frame style square for each enemy you're fighting, colored by who has it
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
 - [Version Check](#version-check): who in your group has FAA and DBM, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
@@ -115,26 +115,25 @@ The game allows one mark per click.
 
 ## Enemy Frames
 
-A window with a health bar, or a square like the raid frames', for each enemy your group is fighting. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
+A window with a square, like the raid frames', for each enemy your group is fighting. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
 
 - **Colors:** green when a tank (or a pet) has the enemy, red when someone else does, blue when it's in combat without a target (usually crowd controlled), and yellow when it's idle. You can change them all.
 - **Tanks** are players with the tank role or set as main tank. With no tank in the group, enemies stay in the idle color. Solo, everything you fight is green.
-- **Bars or squares:** pick one with **Show enemies as** on Config. Squares fill a grid and also show:
-  - a cast bar with the spell's name under each square
-  - up to 5 debuffs with their time left and stacks: yours first, then ones you can apply, then the rest
-- **Your target** is marked green and **your focus** blue: an arrow beside a bar, a border on a square.
-- **Show your focus on top** (General, off by default) puts your focus first in the list of bars, or in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
-- **Raid marks** show beside the bar or in the square's corner.
+- **Cast bar:** under each square, with the spell's name.
+- **Debuffs:** up to 5, with their time left and stacks: yours first, then ones you can apply, then the rest.
+- **Your target** has a green border and **your focus** a blue one.
+- **Show your focus on top** (General, off by default) puts your focus in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
+- **Raid marks** show in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff on the enemy with its time left.
-- **Labels** (Config): pick the text left of, on and right of the bar (squares only have the two on the bar, with their own text: left on the first line, right on the second), using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
+- **Labels** (Config): pick the text on the left of the first line and the right of the second, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
 - **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 
 Good to know:
 
 - Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
 - The game doesn't let addons count who targets an enemy in a raid, so there's no count.
-- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares and the bars can't be clicked. With the focus on top, the squares can't be moved in combat, and with **Grow upwards** the focus can't be clicked.
+- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares can't be clicked. With the focus on top, the squares can't be moved in combat, and with **Grow upwards** the focus can't be clicked.
 
 ## Raid cooldowns
 

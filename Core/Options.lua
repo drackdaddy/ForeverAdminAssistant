@@ -15,7 +15,7 @@ local db = ns.db
 -- Logging, Import/Export (copy notes out as text, paste them in, delete many
 -- at once); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
 -- marking and its settings), under Enemy Frames, General and Config
--- (enemy health bars or squares); then Instance Tracker and Looter (session gold
+-- (squares for the enemies you fight); then Instance Tracker and Looter (session gold
 -- tracker, see Looter.lua). The header's Version Check button opens the list
 -- of the group's FAA and DBM versions (see Versions.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
@@ -466,7 +466,7 @@ function ns.BuildOptions()
     Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
-    Key("Enemy Frames") .. ": a health bar or square for each enemy you're fighting, colored by who has it.",
+    Key("Enemy Frames") .. ": a square for each enemy you're fighting, colored by who has it.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
     Key("Version Check") .. " (top right): who in your group has FAA and DBM, and whose is out of date.",
@@ -1636,22 +1636,18 @@ function ns.BuildOptions()
       end)
       AddControl(sw, label, 0)
     end
-    local function IsBars() return db.efStyle == "bars" end
-    local function IsSquares() return db.efStyle == "squares" end
-    -- Label setting key; squares have squareKey in its place, or no such label
-    -- when nil.
-    local function LabelText(label, key, squareKey)
-      local function Setting() return IsSquares() and squareKey or key end
-      Input(label, function() return db[Setting()] end, function(text)
-        db[Setting()] = text
+    -- Label setting key.
+    local function LabelText(label, key)
+      Input(label, function() return db[key] end, function(text)
+        db[key] = text
         Refresh()
-      end, not squareKey and IsSquares or nil, 140, 150)
+      end, nil, 140, 150)
     end
 
     left, right = Columns(pages.enemies)
     Begin(left)
     Heading("Enemy Frames")
-    Text("A health bar or square for each enemy you're fighting, so you can see at a glance which ones a tank has.")
+    Text("A raid-frame style square for each enemy you're fighting, so you can see at a glance which ones a tank has.")
     Toggle("Enable Enemy Frames", "efOn", Refresh)
     Check("Show test enemies", ns.EnemyTestShown, ns.ShowEnemyTest)
     Toggle("Show when not in a group", "efSolo", Refresh)
@@ -1676,8 +1672,8 @@ function ns.BuildOptions()
       Key("Crowd controlled") .. ": it's in combat but has no target. The game doesn't tell addons more than that, so"
         .. " a mob can show this color for a moment without being controlled.",
       Key("Idle") .. ": not in combat (your target or focus).",
-      Key("Squares") .. " (pick them on Config) also show a cast bar and up to 5 debuffs: yours first, then ones you"
-        .. " can apply, then the rest. The tooltip lists every debuff.",
+      Key("Debuffs") .. ": up to 5 show: yours first, then ones you can apply, then the rest. The tooltip has"
+        .. " them all.",
       Key("Clicking") .. " only works on your focus's square on top, which targets it (not when growing upwards). The"
         .. " game doesn't let addons target the others. Drag the window by its title or edge to move it.",
     })
@@ -1687,13 +1683,10 @@ function ns.BuildOptions()
     left, right = Columns(pages.enemylook)
     Begin(left)
     Heading("Size")
-    Choice("Show enemies as", "efStyle", Refresh, nil, 140, 150)
     Stepper("Most enemies shown", "efMax", 1, 40, 1, Refresh, nil, 200)
-    Stepper("Bar width", "efWidth", 50, 400, 10, Refresh, IsSquares, 200)
-    Stepper("Bar height", "efHeight", 8, 40, 1, Refresh, IsSquares, 200)
-    Stepper("Square width", "efSqWidth", 60, 200, 5, Refresh, IsBars, 200)
-    Stepper("Square height", "efSqHeight", 40, 150, 2, Refresh, IsBars, 200)
-    Stepper("Squares in a row", "efPer", 1, 10, 1, Refresh, IsBars, 200)
+    Stepper("Squares in a row", "efPer", 1, 10, 1, Refresh, nil, 200)
+    Stepper("Square width", "efSqWidth", 60, 200, 5, Refresh, nil, 200)
+    Stepper("Square height", "efSqHeight", 40, 150, 2, Refresh, nil, 200)
     Stepper("Space between them", "efGap", 0, 20, 1, Refresh, nil, 200)
     Stepper("Space around them", "efPad", 0, 20, 1, Refresh, nil, 200)
     Stepper("Scale (%)", "efScale", 50, 200, 5, Refresh, nil, 200)
@@ -1711,15 +1704,10 @@ function ns.BuildOptions()
     Color("Background", "back")
     Color("Border", "border")
     Heading("Labels")
-    LabelText("Left of the bar", "efLeft")
-    LabelText("On the bar, left", "efBarLeft", "efSqLeft")
-    LabelText("On the bar, right", "efBarRight", "efSqRight")
-    LabelText("Right of the bar", "efRight")
-    Stepper("Left label's width", "efLeftW", 20, 300, 5, Refresh, IsSquares, 200)
-    Stepper("Right label's width", "efRightW", 20, 300, 2, Refresh, IsSquares, 200)
-    Note("Use [name], [level], [%], [health], [maxhealth], [target], [type] and [threat] (yours, in percent). Empty"
-      .. " labels take no room. Squares only have the two on the bar, with their own text: left is on the first line,"
-      .. " right on the second.")
+    LabelText("Left (first line)", "efSqLeft")
+    LabelText("Right (second line)", "efSqRight")
+    Note("Use [name], [level], [%], [health], [maxhealth], [target], [type] and [threat] (yours, in"
+      .. " percent).")
   end
 
   ------------------------------------------------------------------------------

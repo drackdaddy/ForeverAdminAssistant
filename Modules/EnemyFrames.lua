@@ -3,50 +3,47 @@ local db = ns.db
 
 --------------------------------------------------------------------------------
 -- Enemy Frames
--- A window with a health bar, or a square like the raid frames', for each enemy
--- your group is fighting. It does
--- what Magic Targets by NeoTron (GPLv3) does; the code is FAA's own. Off by
--- default (efOn).
+-- A window with a square, like the raid frames', for each enemy your group is
+-- fighting. It began as what Magic Targets by NeoTron (GPLv3) does; the code
+-- is FAA's own. Off by default (efOn).
 -- Which enemies: those with a nameplate on your screen (addons can't see
 -- others) that are in combat, plus your target and focus. No players, pets,
--- trivial mobs or, with efElite, mobs that aren't elite. A bar goes away when
--- its mob dies or its nameplate does.
+-- trivial mobs or, with efElite, mobs that aren't elite. A square goes away
+-- when its mob dies or its nameplate does.
+-- Squares: health in the color of the mob's status, two labels, the raid mark,
+-- crowd control, a cast bar, and up to MAX_DEBUFFS debuffs. The game sorts
+-- those: yours first, then those you can apply, then the rest. The tooltip
+-- lists them all. Squares fill a grid, efPer in a row.
 -- Focus on top (efFocusTop): your focus is first, on a line of its own above
--- the squares. It uses the "focus" unit, so it needs no nameplate, and any
--- living focus you can attack shows. Where the
--- game keeps secret which nameplate is your focus, it also stays in its usual
--- spot.
+-- the others. It uses the "focus" unit, so it needs no nameplate, and any
+-- living focus you can attack shows. Where the game keeps secret which
+-- nameplate is your focus, it also stays in its usual spot.
 -- Colors: idle (not in combat, or nothing below can be told), cc (in combat
 -- without a target; the game doesn't tell addons what holds a mob), tank (a
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
 -- has it). Tanks are group members with the tank role or set as main tank.
--- Squares (efStyle) fill a grid, efPer in a row. Each has a cast bar under it and
--- up to MAX_DEBUFFS debuffs: the game sorts yours first, then those you can
--- apply, then the rest. The tooltip lists them all, for either style.
--- Secret values: in combat the game keeps names, health, marks, casts and debuffs
--- secret. FAA never reads or compares them; it hands them to the game's own
--- text, bar and icon widgets, which may show them. Debuffs are
+-- Secret values: in combat the game keeps names, health, marks, casts and
+-- debuffs secret. FAA never reads or compares them; it hands them to the
+-- game's own text, bar and icon widgets, which may show them. Debuffs are
 -- drawn by the game's aura container for addons, which doesn't say how many
--- there are. Values that decide
--- something (threat, roles) are only used when they aren't secret.
+-- there are. Values that decide something (threat, roles) are only used when
+-- they aren't secret.
 -- Clicking: only the focus's square on top targets it, through a secure button
 -- laid over it (see PlaceClick). The game refuses to target nameplate units for
 -- addons, so nothing else can be clicked.
 -- Window: a plain frame, so it can grow and hide in combat, and move unless the
--- focus can be clicked, as its button can't follow. It redraws four times a second in combat, else once a
--- second, and does nothing at all while off.
+-- focus can be clicked, as its button can't follow. It redraws four times a
+-- second in combat, else once a second, and does nothing at all while off.
 -- Events: PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, PLAYER_ROLES_ASSIGNED,
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
 --   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED
--- SavedVariables: efOn, efSolo, efElite, efTarget, efFocus, efFocusTop, efCC, efTip,
---   efTipClass, efLocked, efHideTitle, efUp, efMax, efStyle, efWidth, efHeight,
---   efSqWidth, efSqHeight, efPer, efGap,
---   efPad, efScale, efFont, efFontSize, efTexture, efColors, efLeft, efBarLeft,
---   efBarRight, efRight, efSqLeft, efSqRight, efLeftW, efRightW, efPos
+-- SavedVariables: efOn, efSolo, efElite, efTarget, efFocus, efFocusTop, efCC,
+--   efTip, efTipClass, efLocked, efHideTitle, efUp, efMax, efSqWidth,
+--   efSqHeight, efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture,
+--   efColors, efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
-local GAP = 4 -- px between the parts of a bar's line
-local CC_TIME_W = 26 -- room for the time left beside the crowd control icon
+local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
 local MAX_DEBUFFS = 5 -- on a square; the tooltip has them all
 local TEST_FOCUS = 2 -- the test enemy that is the focus
 local ICON = 16 -- a debuff icon's size before scaling (px)
@@ -62,9 +59,9 @@ for i = 1, 40 do
 end
 
 local win, tip, ticker
-local rows, shown = {}, 0 -- the bars or squares; how many show
+local rows, shown = {}, 0 -- the squares; how many show
 local focusFirst = false -- the first one is your focus, on top
-local labels = {} -- [a row's font string] = { format, tokens } (see Compile), those the style uses
+local labels = {} -- [label setting] = { format, tokens } (see Compile)
 local tanks = {} -- the group's tanks (units)
 local click, clickLater -- the button over the focus's square; PlaceClick waits for combat to end
 local test -- the test enemies while they show, else nil
@@ -167,13 +164,13 @@ local function Status(unit)
 end
 
 --------------------------------------------------------------------------------
--- Bars
+-- Squares
 --------------------------------------------------------------------------------
--- Shows pointer (an arrow or a border) when unit is who. The answer may be
--- secret, so it only sets how see-through the pointer is.
-local function SetPointer(pointer, unit, who)
+-- Shows border when unit is who. The answer may be secret, so it only sets how
+-- see-through the border is.
+local function SetBorder(border, unit, who)
   local same = UnitIsUnit(unit, who)
-  if issecretvalue(same) then pointer:SetAlphaFromBoolean(same) else pointer:SetAlpha(same and 1 or 0) end
+  if issecretvalue(same) then border:SetAlphaFromBoolean(same) else border:SetAlpha(same and 1 or 0) end
 end
 
 -- Fills the tooltip for the row under the mouse.
@@ -320,36 +317,30 @@ local function NewRow()
   row.top:SetFrameLevel(row:GetFrameLevel() + 10)
   row.mark = row.top:CreateTexture(nil, "OVERLAY")
   row.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-  -- What marks your target (green) and focus (blue): an arrow pointing at the
-  -- bar, or a border inset px inside the square.
-  local function Pointers(r, g, b, inset)
-    local arrow = row.top:CreateTexture(nil, "OVERLAY")
-    arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
-    arrow:SetTexCoord(1, 0, 0, 1)
-    arrow:SetDesaturated(true)
-    arrow:SetVertexColor(r, g, b)
+  -- A border inset px inside the square.
+  local function Border(r, g, b, inset)
     local border = CreateFrame("Frame", nil, row.top, "BackdropTemplate")
     border:SetPoint("TOPLEFT", inset, -inset)
     border:SetPoint("BOTTOMRIGHT", -inset, inset)
     border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
     border:SetBackdropBorderColor(r, g, b)
-    return { bars = arrow, squares = border }
+    return border
   end
-  row.targets, row.focuses = Pointers(0.3, 1, 0.5, 0), Pointers(0.2, 0.7, 1, 2)
+  row.target, row.focus = Border(0.3, 1, 0.5, 0), Border(0.2, 0.7, 1, 2)
   local function Label(parent, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetJustifyH(justify)
     fs:SetWordWrap(false)
     return fs
   end
-  row.efLeft, row.efRight = Label(row.top, "LEFT"), Label(row.top, "RIGHT")
-  row.efBarLeft, row.efBarRight = Label(row.bar, "LEFT"), Label(row.bar, "RIGHT")
+  row.efSqLeft, row.efSqRight = Label(row.top, "LEFT"), Label(row.top, "RIGHT")
   row.castName = Label(row.cast, "LEFT")
   row.castName:SetPoint("LEFT", 3, 0)
   row.castName:SetPoint("RIGHT", -3, 0)
   row.ccSpot = CreateFrame("Frame", nil, row)
   row.ccSpot:SetFrameLevel(row:GetFrameLevel() + 5)
   AddCC(row)
+  AddDebuffs(row)
   return row
 end
 
@@ -360,39 +351,10 @@ local function File(key)
   end
 end
 
--- Lays out row as a bar: left label, mark, bar, arrows, right label, crowd
--- control. Returns its width and height.
-local function PlaceBar(row)
-  local h, x = db.efHeight, 0
-  -- Puts region at x, w px wide, and moves x past it.
-  local function Put(region, w)
-    region:ClearAllPoints()
-    region:SetPoint("LEFT", x, 0)
-    region:SetSize(w, h)
-    x = x + w + GAP
-  end
-  if db.efLeft ~= "" then Put(row.efLeft, db.efLeftW) end
-  Put(row.mark, h)
-  Put(row.bar, db.efWidth)
-  for _, fs in ipairs({ row.efBarLeft, row.efBarRight }) do
-    fs:ClearAllPoints()
-    fs:SetPoint("CENTER")
-    fs:SetSize(db.efWidth - 6, h)
-  end
-  if db.efTarget then Put(row.target, h) end
-  if db.efFocus then Put(row.focus, h) end
-  if db.efRight ~= "" then Put(row.efRight, db.efRightW) end
-  if db.efCC then
-    Put(row.ccSpot, h)
-    x = x + CC_TIME_W
-  end
-  return x - GAP, h
-end
-
--- Lays out row as a square: mark and left label on its first line, crowd
--- control and right label on the second, debuffs at the bottom right and the cast
--- bar under it all. Returns its width and height.
-local function PlaceSquare(row)
+-- Lays out row's square from the settings (see Position for where it goes):
+-- mark and left label on its first line, crowd control and right label on the
+-- second, debuffs at the bottom right and the cast bar under it all.
+local function PlaceRow(row)
   local w, h, line = db.efSqWidth, db.efSqHeight, db.efFontSize + 2
   -- Puts region's point at x, y from the same point of the square.
   local function Put(region, point, x, y, regionW, regionH)
@@ -403,42 +365,25 @@ local function PlaceSquare(row)
   Put(row.bar, "TOPLEFT", 0, 0, w, h - line - 1)
   Put(row.cast, "BOTTOMLEFT", 0, 0, w, line)
   Put(row.mark, "TOPLEFT", 3, -3, line, line)
-  Put(row.efBarLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
-  Put(row.efBarRight, "TOPRIGHT", -4, -line - 4, w - 8, line)
+  Put(row.efSqLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
+  Put(row.efSqRight, "TOPRIGHT", -4, -line - 4, w - 8, line)
   Put(row.ccSpot, "TOPLEFT", 3, -line - 4, line, line)
-  if not row.debuffs then AddDebuffs(row) end
-  -- As big as fits: all of them side by side, under the two lines of text.
+  -- Debuffs as big as fits: all of them side by side, under the two lines of text.
   local size = math.max(8, math.min((w - 6) / MAX_DEBUFFS - 1, h - 3 * line - 8))
   local scale = size / ICON
   row.debuffSpot:SetScale(scale)
   row.debuffSpot:SetPoint("BOTTOMRIGHT", -3 / scale, (line + 3) / scale)
-  return w, h
-end
 
--- Lays out row from the settings (see Position for where it goes).
-local function PlaceRow(row)
-  local style = db.efStyle
-  local square = style == "squares"
-  for name in pairs(row.targets) do
-    row.targets[name]:SetShown(name == style and db.efTarget)
-    row.focuses[name]:SetShown(name == style and db.efFocus)
-  end
-  row.target, row.focus = row.targets[style], row.focuses[style]
-  row.efLeft:SetShown(not square and db.efLeft ~= "")
-  row.efRight:SetShown(not square and db.efRight ~= "")
-  row.cast:SetShown(square)
+  row.target:SetShown(db.efTarget)
+  row.focus:SetShown(db.efFocus)
   row.cc:SetShown(db.efCC)
-  local w, h = (square and PlaceSquare or PlaceBar)(row)
-  if row.debuffSpot then row.debuffSpot:SetShown(square) end
-
   local font = File("efFont") or GameFontHighlight:GetFont()
-  for key in pairs(labels) do row[key]:SetFont(font, db.efFontSize, "") end
+  for _, key in ipairs(LABELS) do row[key]:SetFont(font, db.efFontSize, "") end
   row.castName:SetFont(font, db.efFontSize - 1, "")
   row.bar:SetStatusBarTexture(File("efTexture"))
   row.cast:SetStatusBarTexture(File("efTexture"))
   row:SetMouseMotionEnabled(db.efTip)
   row:SetSize(w, h)
-  win.rowW, win.rowH, win.per = w + db.efGap, h + db.efGap, square and db.efPer or 1
   row.unit, row.status, row.casting = nil, nil, nil
 end
 
@@ -497,15 +442,13 @@ local function Fill(i, unit, sample)
     row.target:SetAlpha(sample == test[1] and 1 or 0)
     row.focus:SetAlpha(sample == test[TEST_FOCUS] and 1 or 0)
   else
-    SetPointer(row.target, unit, "target")
-    SetPointer(row.focus, unit, "focus")
+    SetBorder(row.target, unit, "target")
+    SetBorder(row.focus, unit, "focus")
   end
   row.cc:SetUnit(unit or "none")
-  if db.efStyle == "squares" then
-    DrawCast(row, unit, sample)
-    row.debuffs:SetUnit(unit or "none")
-    row.testDebuffs:SetShown(sample ~= nil)
-  end
+  row.debuffs:SetUnit(unit or "none")
+  row.testDebuffs:SetShown(sample ~= nil)
+  DrawCast(row, unit, sample)
   row:Show()
   if tip:IsOwned(row) then DrawTip(row) end
 end
@@ -516,26 +459,27 @@ end
 -- Puts the n rows that show in their places and fits the window to them. The
 -- focus, when it is first, has the top line to itself.
 local function Position(n)
-  local top = focusFirst and 1 or 0
-  local lines = math.ceil((n - top) / win.per) + top
+  local top, per = focusFirst and 1 or 0, db.efPer
+  local stepX, stepY = db.efSqWidth + db.efGap, db.efSqHeight + db.efGap
+  local lines = math.ceil((n - top) / per) + top
   local x0, y0 = db.efPad, db.efPad + win.titleH
   for i = 1, n do
     local spot = i - 1 - top -- among those below the focus
-    local column, line = spot % win.per, math.floor(spot / win.per)
+    local column, line = spot % per, math.floor(spot / per)
     if spot < 0 then
       column, line = 0, db.efUp and lines - 1 or 0
     elseif not db.efUp then
       line = line + top
     end
-    local x, y = x0 + column * win.rowW, y0 + line * win.rowH
+    local x, y = x0 + column * stepX, y0 + line * stepY
     rows[i]:ClearAllPoints()
     if db.efUp then rows[i]:SetPoint("BOTTOMLEFT", x, y) else rows[i]:SetPoint("TOPLEFT", x, -y) end
   end
-  win:SetWidth(db.efPad * 2 + math.max(1, math.min(n - top, win.per)) * win.rowW - db.efGap)
-  win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + lines * win.rowH - (n > 0 and db.efGap or 0)))
+  win:SetWidth(db.efPad * 2 + math.max(1, math.min(n - top, per)) * stepX - db.efGap)
+  win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + lines * stepY - (n > 0 and db.efGap or 0)))
 end
 
--- Draws a bar or square for each enemy.
+-- Draws a square for each enemy.
 local function Draw()
   local n = 0
   local function Add(enemy)
@@ -570,12 +514,7 @@ end
 
 -- Applies every setting of the window's look.
 local function Arrange()
-  -- A square only has the labels on the bar, with their own text.
-  local square = db.efStyle == "squares"
-  labels.efBarLeft = Compile(square and db.efSqLeft or db.efBarLeft)
-  labels.efBarRight = Compile(square and db.efSqRight or db.efBarRight)
-  labels.efLeft = not square and Compile(db.efLeft) or nil
-  labels.efRight = not square and Compile(db.efRight) or nil
+  for _, key in ipairs(LABELS) do labels[key] = Compile(db[key]) end
   local titled = not (db.efLocked and db.efHideTitle)
   local file = GameFontNormal:GetFont()
   win.title:SetFont(file, db.efFontSize, "")
@@ -607,7 +546,7 @@ end
 -- Whether the focus's square can be clicked. Growing upwards, it moves as
 -- enemies come and go, which its button can't do in combat.
 local function Clickable()
-  return Active() and not test and db.efStyle == "squares" and db.efFocusTop and not db.efUp
+  return Active() and not test and db.efFocusTop and not db.efUp
 end
 
 -- Puts the button that targets your focus over its square, or takes it away.
@@ -705,7 +644,7 @@ function ns.ToggleEnemies()
   ns.Print("Enemy Frames " .. (db.efOn and "on." or "off."))
 end
 
--- Makes the bars grow up (or down), keeping the window where it is.
+-- Makes the squares grow up (or down), keeping the window where it is.
 function ns.SetEnemiesUp(up)
   db.efUp = up
   if win then SavePlace() end
@@ -737,7 +676,7 @@ function ns.BuildEnemies()
     for _, row in ipairs(rows) do
       if row.unit == unit then
         row.cc:UpdateAllAuras()
-        if row.debuffs then row.debuffs:UpdateAllAuras() end
+        row.debuffs:UpdateAllAuras()
         if tip:IsOwned(row) then tip.debuffs:UpdateAllAuras() end
       end
     end

@@ -10,10 +10,8 @@
   (Inspection), a list of the group's FAA and DBM versions
   (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
-  session gold tracker (Looter), health bars or squares for the enemies
-  you fight
-  (EnemyFrames), a minimap icon (Minimap) and the options
-  window (Options).
+  session gold tracker (Looter), squares for the enemies you fight
+  (EnemyFrames), a minimap icon (Minimap) and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -103,19 +101,16 @@ local defaults = {
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
   -- Enemy Frames (see EnemyFrames.lua)
   efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
-  efTarget = true, efFocus = true, efCC = true, -- arrows at your target and focus; crowd control icons
+  efTarget = true, efFocus = true, efCC = true, -- borders on your target and focus; crowd control icons
   efFocusTop = false, -- your focus comes first, above the others
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
-  efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: bars grow upwards
-  efStyle = "bars", -- a key of ns.LISTS.efStyle
-  efSqWidth = 100, efSqHeight = 62, efPer = 5, -- a square's size (px); squares in a row
-  efMax = 20, efWidth = 150, efHeight = 14, efGap = 2, efPad = 5, efScale = 100, -- bars, then px, then percent
+  efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: grow upwards
+  efMax = 20, efPer = 5, -- squares; squares in a row
+  efSqWidth = 100, efSqHeight = 62, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
   efFont = "game", efFontSize = 10, efTexture = "blizzard",
   efColors = { tank = { 0, 0.8, 0.2, 1 }, loose = { 0.9, 0.1, 0.1, 1 }, cc = { 0, 0.6, 0.9, 1 },
     idle = { 0.8, 0.8, 0.4, 1 }, back = { 0, 0, 0, 0.6 }, border = { 0.6, 0.6, 0.6, 0.9 } }, -- r, g, b, opacity
-  efLeft = "[name]", efBarLeft = "", efBarRight = "", efRight = "[%]%", -- the labels' text
-  efSqLeft = "[name]", efSqRight = "[%]%", -- those on the bar, for squares
-  efLeftW = 95, efRightW = 34,
+  efSqLeft = "[name]", efSqRight = "[%]%", -- the labels' text
   efPos = { x = 300, y = 600 },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
@@ -158,7 +153,6 @@ ns.LISTS = {
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   lootItems = { { "below", "Below" }, { "right", "Right" }, { "left", "Left" }, { "hide", "Hidden" } },
   itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
-  efStyle = { { "bars", "Bars" }, { "squares", "Squares" } },
   -- The third value is the file ("game" font: the game's own, for any language).
   efFont = { { "game", "Game default" }, { "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
     { "arial", "Arial Narrow", "Fonts\\ARIALN.TTF" }, { "morpheus", "Morpheus", "Fonts\\MORPHEUS.ttf" },
