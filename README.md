@@ -134,7 +134,7 @@ Good to know:
 
 - Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
 - The game doesn't let addons count who targets an enemy in a raid, so there's no count.
-- The bars and squares can't be clicked to target.
+- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares and the bars can't be clicked. With the focus on top, the squares can't be moved in combat, and with **Grow upwards** the focus can't be clicked.
 
 ## Raid cooldowns
 
@@ -256,7 +256,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
 - Enemy Frames hands secret names, health, marks, casts and debuffs straight to the game's own text, bars and icons to show, and never reads them.
-- The marks bar uses secure buttons, so moving, resizing, showing or hiding it waits until combat ends.
+- Enemy Frames' clickable focus square and the marks bar use secure buttons, so moving, resizing, showing or hiding them waits until combat ends.
 
 ## Bugs, features and questions
 

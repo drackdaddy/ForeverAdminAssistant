@@ -1678,7 +1678,8 @@ function ns.BuildOptions()
       Key("Idle") .. ": not in combat (your target or focus).",
       Key("Squares") .. " (pick them on Config) also show a cast bar and up to 5 debuffs: yours first, then ones you"
         .. " can apply, then the rest. The tooltip lists every debuff.",
-      Key("Clicking") .. " them does nothing. Drag the window by its title or edge to move it.",
+      Key("Clicking") .. " only works on your focus's square on top, which targets it (not when growing upwards). The"
+        .. " game doesn't let addons target the others. Drag the window by its title or edge to move it.",
     })
     Heading("Credits")
     Text("Works the way Magic Targets by NeoTron does. The code is FAA's own.")

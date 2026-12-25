@@ -12,7 +12,8 @@ local db = ns.db
 -- trivial mobs or, with efElite, mobs that aren't elite. A bar goes away when
 -- its mob dies or its nameplate does.
 -- Focus on top (efFocusTop): your focus is first, on a line of its own above
--- the squares. It uses the "focus" unit, so it needs no nameplate. Where the
+-- the squares. It uses the "focus" unit, so it needs no nameplate, and any
+-- living focus you can attack shows. Where the
 -- game keeps secret which nameplate is your focus, it also stays in its usual
 -- spot.
 -- Colors: idle (not in combat, or nothing below can be told), cc (in combat
@@ -28,8 +29,11 @@ local db = ns.db
 -- drawn by the game's aura container for addons, which doesn't say how many
 -- there are. Values that decide
 -- something (threat, roles) are only used when they aren't secret.
--- Window: a plain frame, so it can move, grow and hide in combat. Its bars
--- can't be clicked. It redraws four times a second in combat, else once a
+-- Clicking: only the focus's square on top targets it, through a secure button
+-- laid over it (see PlaceClick). The game refuses to target nameplate units for
+-- addons, so nothing else can be clicked.
+-- Window: a plain frame, so it can grow and hide in combat, and move unless the
+-- focus can be clicked, as its button can't follow. It redraws four times a second in combat, else once a
 -- second, and does nothing at all while off.
 -- Events: PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, PLAYER_ROLES_ASSIGNED,
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
@@ -62,6 +66,7 @@ local rows, shown = {}, 0 -- the bars or squares; how many show
 local focusFirst = false -- the first one is your focus, on top
 local labels = {} -- [a row's font string] = { format, tokens } (see Compile), those the style uses
 local tanks = {} -- the group's tanks (units)
+local click, clickLater -- the button over the focus's square; PlaceClick waits for combat to end
 local test -- the test enemies while they show, else nil
 
 --------------------------------------------------------------------------------
@@ -137,10 +142,11 @@ end
 
 -- Whether unit gets a bar.
 local function Wanted(unit)
-  return UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit)
-    and not UnitPlayerControlled(unit) and not UnitIsTrivial(unit)
+  if not (UnitExists(unit) and UnitCanAttack("player", unit)) or UnitIsDead(unit) then return false end
+  if unit == "focus" then return true end -- the same test as PlaceClick's
+  return not UnitPlayerControlled(unit) and not UnitIsTrivial(unit)
     and not (db.efElite and NOT_ELITE[UnitClassification(unit)])
-    and (UnitAffectingCombat(unit) or unit == "focus" or Is(unit, "target") or Is(unit, "focus"))
+    and (UnitAffectingCombat(unit) or Is(unit, "target") or Is(unit, "focus"))
 end
 
 -- unit's status: a key of STATUS and efColors.
@@ -189,6 +195,12 @@ local function DrawTip(row)
   tip:AddDoubleLine("Status", STATUS[row.status], nil, nil, nil, c[1], c[2], c[3])
   tip:Show()
   tip.debuffs:SetUnit(unit or "none")
+end
+
+-- Shows row's tooltip.
+local function ShowTip(row)
+  tip:SetOwner(row, "ANCHOR_CURSOR")
+  DrawTip(row)
 end
 
 -- The crowd control icon and its time left for row, placed on row.ccSpot. The
@@ -290,10 +302,7 @@ end
 
 local function NewRow()
   local row = CreateFrame("Frame", nil, win)
-  row:SetScript("OnEnter", function(self)
-    tip:SetOwner(self, "ANCHOR_CURSOR")
-    DrawTip(self)
-  end)
+  row:SetScript("OnEnter", ShowTip)
   row:SetScript("OnLeave", function() tip:Hide() end)
   -- A status bar with a dark back.
   local function Bar()
@@ -595,6 +604,47 @@ local function Active()
   return test ~= nil or db.efOn and (db.efSolo or IsInGroup())
 end
 
+-- Whether the focus's square can be clicked. Growing upwards, it moves as
+-- enemies come and go, which its button can't do in combat.
+local function Clickable()
+  return Active() and not test and db.efStyle == "squares" and db.efFocusTop and not db.efUp
+end
+
+-- Puts the button that targets your focus over its square, or takes it away.
+-- The game shows and hides it with the focus. In combat this waits for the end.
+local function PlaceClick()
+  clickLater = InCombatLockdown()
+  if clickLater then return end
+  if not Clickable() then
+    if click then
+      UnregisterStateDriver(click, "visibility")
+      click:Hide()
+    end
+    return
+  end
+  if not click then
+    click = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+    click:SetFrameLevel(100) -- over the squares
+    click:RegisterForClicks("AnyUp", "AnyDown")
+    click:SetAttribute("type1", "target")
+    click:SetAttribute("unit", "focus")
+    click:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+    click:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+    -- It covers the square, so it shows its tooltip.
+    click:SetScript("OnEnter", function()
+      if db.efTip and focusFirst then ShowTip(rows[1]) end
+    end)
+    click:SetScript("OnLeave", function() tip:Hide() end)
+  end
+  local scale = win:GetScale()
+  click:SetScale(scale)
+  click:SetSize(db.efSqWidth, db.efSqHeight)
+  click:ClearAllPoints()
+  click:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", db.efPos.x / scale + db.efPad,
+    db.efPos.y / scale - db.efPad - win.titleH)
+  RegisterStateDriver(click, "visibility", "[@focus,harm,nodead] show; hide")
+end
+
 -- Starts or stops drawing to match the settings, the group and combat.
 local function Run()
   local on = Active()
@@ -614,17 +664,19 @@ local function BuildWindow()
   win = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
   win:Hide()
   win:SetFrameStrata("MEDIUM")
-  win:SetClampedToScreen(true)
   win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
     edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
   win:SetMovable(true)
   win:RegisterForDrag("LeftButton")
-  win:SetScript("OnDragStart", win.StartMoving)
+  win:SetScript("OnDragStart", function()
+    if not (Clickable() and InCombatLockdown()) then win:StartMoving() end
+  end)
   win:SetScript("OnDragStop", function()
     win:StopMovingOrSizing()
     SavePlace()
     Arrange()
     Draw()
+    PlaceClick()
   end)
   win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   win.title:SetText("Enemy Frames")
@@ -639,8 +691,11 @@ function ns.RefreshEnemies()
   if Active() then
     if not win then BuildWindow() end
     Arrange()
+    -- Kept on the screen, which can move it, only when no button must match it.
+    win:SetClampedToScreen(not Clickable())
   end
   Run()
+  PlaceClick()
 end
 
 -- Turns the window on or off (/faa enemies, the minimap icon).
@@ -701,6 +756,9 @@ function ns.BuildEnemies()
     if ticker then C_Timer.After(0, Run) end
   end
   ns.On("PLAYER_REGEN_DISABLED", Pace)
-  ns.On("PLAYER_REGEN_ENABLED", Pace)
+  ns.On("PLAYER_REGEN_ENABLED", function()
+    Pace()
+    if clickLater then PlaceClick() end
+  end)
   ns.RefreshEnemies()
 end

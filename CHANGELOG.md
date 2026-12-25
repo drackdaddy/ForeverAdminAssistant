@@ -9,7 +9,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - Enemy Frames: your target and focus are marked, and each enemy shows its raid mark and the icon and time left of its longest crowd control. Hover one for its level, type, health, target and status.
 - Enemy Frames > Config: pick the size, number and spacing, the font, texture, colors and labels. "Show test enemies" on the General page lets you set it up without a fight.
 - Enemy Frames > Config: "Show enemies as" switches from bars to **squares** like the raid frames. Each square has a cast bar and up to 5 debuffs: yours first, then ones you can apply, then the rest. The tooltip lists every debuff.
-- Enemy Frames: "Show your focus on top" (off by default) puts your focus first in the list, or in its own square above the others.
+- Enemy Frames: "Show your focus on top" (off by default) puts your focus first in the list, or in its own square above the others. Click that square to target your focus.
 - `/faa enemies` turns Enemy Frames on or off, and the minimap icon's clicks can too.
 - Version Check: also shows everyone's versions of **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. It works for players without FAA too, but you need DBM yourself.
 
