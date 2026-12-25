@@ -133,7 +133,7 @@ Good to know:
 
 - Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
 - The game doesn't let addons count who targets an enemy in a raid, so there's no count.
-- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares can't be clicked. With the focus on top, the squares can't be moved in combat, and with **Grow upwards** the focus can't be clicked.
+- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares can't be clicked. With the focus on top, the squares can't be moved in combat, the window stays far enough from the screen's right and bottom edges to fit all its squares, and with **Grow upwards** the focus can't be clicked.
 
 ## Raid cooldowns
 

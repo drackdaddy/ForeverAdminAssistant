@@ -36,7 +36,8 @@ local db = ns.db
 -- second in combat, else once a second, and does nothing at all while off.
 -- Events: PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, PLAYER_ROLES_ASSIGNED,
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
---   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED
+--   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, UI_SCALE_CHANGED,
+--   DISPLAY_SIZE_CHANGED
 -- SavedVariables: efOn, efSolo, efElite, efTarget, efFocus, efFocusTop, efCC,
 --   efTip, efTipClass, efLocked, efHideTitle, efUp, efMax, efSqWidth,
 --   efSqHeight, efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture,
@@ -512,6 +513,30 @@ local function SavePlace()
   db.efPos = { x = win:GetLeft() * scale, y = (db.efUp and win:GetBottom() or win:GetTop()) * scale }
 end
 
+-- Whether the first square never moves, so a button can lie over the focus's.
+-- Growing upwards, it moves as enemies come and go.
+local function Fixed() return db.efFocusTop and not db.efUp end
+
+-- Puts the window at its saved place, all of it on the screen. The game can do
+-- that by moving it as it grows; when it must not move, it is put where all its
+-- squares have room.
+local function PlaceWindow()
+  local x, y, scale = db.efPos.x, db.efPos.y, db.efScale / 100
+  if Fixed() then
+    local lines = math.ceil((db.efMax - 1) / db.efPer) + 1
+    local w = db.efPad * 2 + db.efPer * (db.efSqWidth + db.efGap) - db.efGap
+    local h = db.efPad * 2 + win.titleH + lines * (db.efSqHeight + db.efGap) - db.efGap
+    local screenW, screenH = UIParent:GetSize()
+    x = math.max(0, math.min(x, screenW - w * scale))
+    y = math.min(screenH, math.max(y, h * scale))
+  end
+  win:SetClampedToScreen(not Fixed())
+  win:SetScale(scale)
+  win:ClearAllPoints()
+  win.x, win.y = x / scale, y / scale
+  win:SetPoint(db.efUp and "BOTTOMLEFT" or "TOPLEFT", UIParent, "BOTTOMLEFT", win.x, win.y)
+end
+
 -- Applies every setting of the window's look.
 local function Arrange()
   for _, key in ipairs(LABELS) do labels[key] = Compile(db[key]) end
@@ -528,10 +553,7 @@ local function Arrange()
     PlaceRow(row)
     row:Hide()
   end
-  local scale = db.efScale / 100
-  win:SetScale(scale)
-  win:ClearAllPoints()
-  win:SetPoint(db.efUp and "BOTTOMLEFT" or "TOPLEFT", UIParent, "BOTTOMLEFT", db.efPos.x / scale, db.efPos.y / scale)
+  PlaceWindow()
   win:SetBackdropColor(unpack(db.efColors.back))
   win:SetBackdropBorderColor(unpack(db.efColors.border))
   win:EnableMouse(not db.efLocked)
@@ -543,10 +565,9 @@ local function Active()
   return test ~= nil or db.efOn and (db.efSolo or IsInGroup())
 end
 
--- Whether the focus's square can be clicked. Growing upwards, it moves as
--- enemies come and go, which its button can't do in combat.
+-- Whether the focus's square can be clicked.
 local function Clickable()
-  return Active() and not test and db.efFocusTop and not db.efUp
+  return Active() and not test and Fixed()
 end
 
 -- Puts the button that targets your focus over its square, or takes it away.
@@ -575,12 +596,10 @@ local function PlaceClick()
     end)
     click:SetScript("OnLeave", function() tip:Hide() end)
   end
-  local scale = win:GetScale()
-  click:SetScale(scale)
+  click:SetScale(win:GetScale())
   click:SetSize(db.efSqWidth, db.efSqHeight)
   click:ClearAllPoints()
-  click:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", db.efPos.x / scale + db.efPad,
-    db.efPos.y / scale - db.efPad - win.titleH)
+  click:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", win.x + db.efPad, win.y - db.efPad - win.titleH)
   RegisterStateDriver(click, "visibility", "[@focus,harm,nodead] show; hide")
 end
 
@@ -630,8 +649,6 @@ function ns.RefreshEnemies()
   if Active() then
     if not win then BuildWindow() end
     Arrange()
-    -- Kept on the screen, which can move it, only when no button must match it.
-    win:SetClampedToScreen(not Clickable())
   end
   Run()
   PlaceClick()
@@ -689,6 +706,8 @@ function ns.BuildEnemies()
   ns.On("GROUP_ROSTER_UPDATE", function()
     if Active() ~= (ticker ~= nil) then ns.RefreshEnemies() elseif ticker then ReadTanks() end
   end)
+  ns.On("UI_SCALE_CHANGED", ns.RefreshEnemies)
+  ns.On("DISPLAY_SIZE_CHANGED", ns.RefreshEnemies)
   -- Out of combat it draws less often.
   local function Pace()
     -- The event comes just before InCombatLockdown changes.
