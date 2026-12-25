@@ -18,7 +18,7 @@ ns.CHANGELOG = {
       "/faa enemies turns Enemy Frames on or off, and the minimap icon's clicks can too.",
     },
     changed = {
-      "Options: FAA Versions moved out of Raid Tools to the bottom of the sidebar.",
+      "Options: FAA Versions is now the Version Check button at the top right, next to Change Log, instead of a page under Raid Tools.",
     },
   },
   { version = "2.3.2", date = "2026-12-25",

@@ -126,7 +126,7 @@ ns.TABS = {
   { "tools", "Mark Bar" }, { "marking", "Auto Mark" },
   { "enemies", "General", "Enemy Frames", "Enemy Frames" },
   { "enemylook", "Config", "Enemy Frames", "Enemy Frames Config" },
-  { "tracker", "Instance Tracker" }, { "looter", "Looter" }, { "versions", "FAA Versions" },
+  { "tracker", "Instance Tracker" }, { "looter", "Looter" },
 }
 
 -- What a click on the minimap icon can open: key, name, and the ns function

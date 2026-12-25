@@ -1,8 +1,8 @@
 local _, ns = ...
 
 --------------------------------------------------------------------------------
--- FAA Versions
--- The scrolling list on the options window's FAA Versions tab: everyone in
+-- Version Check
+-- The scrolling list on the options window's Version Check page: everyone in
 -- the group with the FAA version they run and how it compares with yours.
 -- Out-of-date players come first, then those without FAA, then the rest.
 -- Showing the list asks the group's FAA users for their version. It uses

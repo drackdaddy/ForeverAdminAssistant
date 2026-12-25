@@ -15,8 +15,9 @@ local db = ns.db
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
 -- Logging; then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
 -- marking and its settings), under Enemy Frames, General and Config
--- (enemy health bars); then Instance Tracker, Looter (session gold
--- tracker, see Looter.lua) and FAA Versions (see Versions.lua). It is its own window, opened
+-- (enemy health bars); then Instance Tracker and Looter (session gold
+-- tracker, see Looter.lua). The header's Version Check button opens the list
+-- of the group's FAA versions (see Versions.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
@@ -145,16 +146,30 @@ function ns.BuildOptions()
   version:SetTextColor(RGB("muted"))
 
   ------------------------------------------------------------------------------
-  -- Tabs: one page per entry, picked by the sidebar (built at the end).
+  -- Pages: one per tab, picked by the sidebar (built at the end). Version
+  -- Check and the change log are pages too, opened by the header's buttons.
   ------------------------------------------------------------------------------
   local TABS = ns.TABS
   local pages = {}
-  for _, info in ipairs(TABS) do
+  local function NewPage(key)
     local p = CreateFrame("Frame", nil, opt)
     p:SetPoint("TOPLEFT", NAV_W + 18, -HEAD_H - 14)
     p:SetPoint("BOTTOMRIGHT", -18, 16)
-    pages[info[1]] = p
+    pages[key] = p
+    return p
   end
+  for _, info in ipairs(TABS) do NewPage(info[1]) end
+
+  -- Header button that opens page key, its right edge x px from the header's.
+  local function HeadButton(text, key, x)
+    local b = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
+    b:SetSize(110, 22)
+    b:SetText(text)
+    b:SetPoint("RIGHT", head, "RIGHT", x, 0)
+    b:SetScript("OnClick", function() Select(key) end)
+  end
+  HeadButton("Change Log", "changelog", -40)
+  HeadButton("Version Check", "versions", -156)
 
   ------------------------------------------------------------------------------
   -- Page builders
@@ -454,7 +469,7 @@ function ns.BuildOptions()
     Key("Enemy Frames") .. ": a health bar for each enemy you're fighting, colored by who has it.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
-    Key("FAA Versions") .. ": who in your group has FAA, and whose is out of date.",
+    Key("Version Check") .. " (top right): who in your group has FAA, and whose is out of date.",
   })
   -- Slash commands (left) and the minimap icon (right) share a strip.
   do
@@ -1754,10 +1769,10 @@ function ns.BuildOptions()
   })
 
   ------------------------------------------------------------------------------
-  -- FAA Versions: the list fills the rest of the page (see Versions.lua).
+  -- Version Check: the list fills the rest of the page (see Versions.lua).
   ------------------------------------------------------------------------------
   do
-    Begin(pages.versions)
+    Begin(NewPage("versions"))
     Heading("FAA versions in your group")
     local counts = Text("")
     local versions = ns.BuildVersions(page, BOX, counts)
@@ -1768,7 +1783,7 @@ function ns.BuildOptions()
     note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
     note:SetJustifyH("LEFT")
     note:SetTextColor(RGB("muted"))
-    note:SetText("Opening this tab asks everyone's FAA, so answers take a few seconds; during boss fights they wait"
+    note:SetText("Opening this page asks everyone's FAA, so answers take a few seconds; during boss fights they wait"
       .. " until the fight ends. Reopen it to ask again.")
   end
 
@@ -1777,15 +1792,7 @@ function ns.BuildOptions()
   -- changes (ns.CHANGELOG, see Changelog.lua) in a scrolling page in place of
   -- the tabs. Clicking a sidebar row goes back.
   ------------------------------------------------------------------------------
-  local log = CreateFrame("Frame", nil, opt)
-  log:SetPoint("TOPLEFT", NAV_W + 18, -HEAD_H - 14)
-  log:SetPoint("BOTTOMRIGHT", -18, 16)
-  log:Hide()
-  pages.changelog = log
-  local logButton = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
-  logButton:SetSize(100, 22)
-  logButton:SetText("Change Log")
-  logButton:SetPoint("RIGHT", head, "RIGHT", -40, 0)
+  local log = NewPage("changelog")
   local SECTIONS = { { "added", "New" }, { "changed", "Changed" }, { "removed", "Removed" }, { "fixed", "Fixed" } }
   local scroll = CreateFrame("ScrollFrame", nil, log, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT")
@@ -1859,7 +1866,7 @@ function ns.BuildOptions()
     end
   end
 
-  -- Shows page key (a tab or the change log), unfolding the group it is
+  -- Shows page key (see NewPage), unfolding the group it is
   -- under.
   Select = function(key)
     shown = key
@@ -1869,7 +1876,6 @@ function ns.BuildOptions()
     end
     DrawNav()
   end
-  logButton:SetScript("OnClick", function() Select("changelog") end)
 
   -- Adds a row labelled text; one under a group is indented and smaller.
   local function NavRow(text, key, under, onClick)

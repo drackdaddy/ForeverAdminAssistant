@@ -16,7 +16,7 @@ The minimap icon has four clicks, and you pick what each one opens on the **Gene
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
 - [Enemy Frames](#enemy-frames): a health bar for each enemy you're fighting, colored by who has it
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
-- [FAA Versions](#faa-versions): who in your group has FAA, and whose is out of date
+- [Version Check](#version-check): who in your group has FAA, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
 - [Looter](#looter): how much gold you make in a session
 - [Combat logging](#combat-logging): turns on and off by itself
@@ -155,9 +155,9 @@ Good to know:
 - During boss fights the game holds addon messages, so updates from FAA users arrive when the fight ends. Casts the game shows still count right away.
 - Dead or offline players don't count as ready. Reincarnation still counts while the shaman is dead.
 
-## FAA Versions
+## Version Check
 
-The **FAA Versions** tab of the options lists everyone in your group with the FAA version they run: out-of-date players first, then those without FAA, then everyone who's current. Opening the tab asks everyone's FAA, so answers take a few seconds; reopen it to ask again. During boss fights answers wait until the fight ends.
+The **Version Check** button at the top right of the options lists everyone in your group with the FAA version they run: out-of-date players first, then those without FAA, then everyone who's current. Opening it asks everyone's FAA, so answers take a few seconds; reopen it to ask again. During boss fights answers wait until the fight ends.
 
 ## Instance Tracker
 
