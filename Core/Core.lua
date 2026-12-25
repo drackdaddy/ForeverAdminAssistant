@@ -10,7 +10,8 @@
   (Inspection), a list of the group's FAA and DBM versions
   (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
-  session gold tracker (Looter), health bars for the enemies you fight
+  session gold tracker (Looter), health bars or squares for the enemies
+  you fight
   (EnemyFrames), a minimap icon (Minimap) and the options
   window (Options).
 
@@ -105,6 +106,8 @@ local defaults = {
   efTarget = true, efFocus = true, efCC = true, -- arrows at your target and focus; crowd control icons
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
   efLocked = false, efHideTitle = true, efUp = false, -- efHideTitle: while locked; efUp: bars grow upwards
+  efStyle = "bars", -- a key of ns.LISTS.efStyle
+  efSqWidth = 100, efSqHeight = 62, efPer = 5, -- a square's size (px); squares in a row
   efMax = 20, efWidth = 150, efHeight = 14, efGap = 2, efPad = 5, efScale = 100, -- bars, then px, then percent
   efFont = "game", efFontSize = 10, efTexture = "blizzard",
   efColors = { tank = { 0, 0.8, 0.2, 1 }, loose = { 0.9, 0.1, 0.1, 1 }, cc = { 0, 0.6, 0.9, 1 },
@@ -153,6 +156,7 @@ ns.LISTS = {
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   lootItems = { { "below", "Below" }, { "right", "Right" }, { "left", "Left" }, { "hide", "Hidden" } },
   itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
+  efStyle = { { "bars", "Bars" }, { "squares", "Squares" } },
   -- The third value is the file ("game" font: the game's own, for any language).
   efFont = { { "game", "Game default" }, { "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
     { "arial", "Arial Narrow", "Fonts\\ARIALN.TTF" }, { "morpheus", "Morpheus", "Fonts\\MORPHEUS.ttf" },

@@ -14,7 +14,7 @@ The minimap icon has four clicks, and you pick what each one opens on the **Gene
 - [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
-- [Enemy Frames](#enemy-frames): a health bar for each enemy you're fighting, colored by who has it
+- [Enemy Frames](#enemy-frames): a health bar or raid-frame style square for each enemy you're fighting, colored by who has it
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
 - [Version Check](#version-check): who in your group has FAA and DBM, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
@@ -115,22 +115,25 @@ The game allows one mark per click.
 
 ## Enemy Frames
 
-A window with a health bar for each enemy your group is fighting. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
+A window with a health bar, or a square like the raid frames', for each enemy your group is fighting. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
 
 - **Colors:** green when a tank (or a pet) has the enemy, red when someone else does, blue when it's in combat without a target (usually crowd controlled), and yellow when it's idle. You can change them all.
 - **Tanks** are players with the tank role or set as main tank. With no tank in the group, enemies stay in the idle color. Solo, everything you fight is green.
-- **Arrows** mark your target (green) and your focus (blue).
-- **Raid marks** show beside the bar.
+- **Bars or squares:** pick one with **Show enemies as** on Config. Squares fill a grid and also show:
+  - a cast bar with the spell's name under each square
+  - up to 5 debuffs with their time left and stacks: yours first, then ones you can apply, then the rest
+- **Your target** is marked green and **your focus** blue: an arrow beside a bar, a border on a square.
+- **Raid marks** show beside the bar or in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
-- **Tooltip:** level, type, health, target and status.
-- **Labels** (Config): pick the text left of, on and right of the bar, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
-- **Look** (Config): number, size and spacing of the bars, scale, font, texture, colors and background. **Show test bars** on General lets you set it up without a fight.
+- **Tooltip:** level, type, health, target and status, then every debuff on the enemy with its time left.
+- **Labels** (Config): pick the text left of, on and right of the bar (on squares, the left label is the first line and the right one the second), using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`.
+- **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 
 Good to know:
 
 - Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
 - The game doesn't let addons count who targets an enemy in a raid, so there's no count.
-- The bars can't be clicked to target.
+- The bars and squares can't be clicked to target.
 
 ## Raid cooldowns
 
@@ -251,7 +254,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 - Notes and other addon messages go out in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait.
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
-- Enemy Frames hands secret names, health, marks and debuffs straight to the game's own text, bars and icons to show, and never reads them.
+- Enemy Frames hands secret names, health, marks, casts and debuffs straight to the game's own text, bars and icons to show, and never reads them.
 - The marks bar uses secure buttons, so moving, resizing, showing or hiding it waits until combat ends.
 
 ## Bugs, features and questions

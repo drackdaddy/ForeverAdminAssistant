@@ -13,8 +13,9 @@ ns.CHANGELOG = {
   { version = "2.4.0", date = "2026-12-25",
     added = {
       "Enemy Frames (new in the sidebar of /faa, off by default): a window with a health bar for each enemy you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.",
-      "Enemy Frames: arrows mark your target and focus, and each bar shows its raid mark and the icon and time left of its longest crowd control. Hover a bar for its level, type, health, target and status.",
-      "Enemy Frames > Config: pick the size, number and spacing of the bars, the font, texture, colors and labels. \"Show test bars\" on the General page lets you set it up without a fight.",
+      "Enemy Frames: your target and focus are marked, and each enemy shows its raid mark and the icon and time left of its longest crowd control. Hover one for its level, type, health, target and status.",
+      "Enemy Frames > Config: pick the size, number and spacing, the font, texture, colors and labels. \"Show test enemies\" on the General page lets you set it up without a fight.",
+      "Enemy Frames > Config: \"Show enemies as\" switches from bars to squares like the raid frames. Each square has a cast bar and up to 5 debuffs: yours first, then ones you can apply, then the rest. The tooltip lists every debuff.",
       "/faa enemies turns Enemy Frames on or off, and the minimap icon's clicks can too.",
       "Version Check: also shows everyone's versions of DBM Core and DBM - Forever and Vanilla, compared with yours. It works for players without FAA too, but you need DBM yourself.",
     },

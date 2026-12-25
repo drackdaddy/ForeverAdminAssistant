@@ -3,7 +3,8 @@ local db = ns.db
 
 --------------------------------------------------------------------------------
 -- Enemy Frames
--- A window with a health bar for each enemy your group is fighting. It does
+-- A window with a health bar, or a square like the raid frames', for each enemy
+-- your group is fighting. It does
 -- what Magic Targets by NeoTron (GPLv3) does; the code is FAA's own. Off by
 -- default (efOn).
 -- Which enemies: those with a nameplate on your screen (addons can't see
@@ -14,10 +15,14 @@ local db = ns.db
 -- without a target; the game doesn't tell addons what holds a mob), tank (a
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
 -- has it). Tanks are group members with the tank role or set as main tank.
--- Secret values: in combat the game keeps names, health, marks and debuffs
+-- Squares (efStyle) fill a grid, efPer in a row. Each has a cast bar under it and
+-- up to MAX_DEBUFFS debuffs: the game sorts yours first, then those you can
+-- apply, then the rest. The tooltip lists them all, for either style.
+-- Secret values: in combat the game keeps names, health, marks, casts and debuffs
 -- secret. FAA never reads or compares them; it hands them to the game's own
--- text, bar and icon widgets, which may show them. Crowd control icons and
--- timers are drawn by the game's aura container for addons. Values that decide
+-- text, bar and icon widgets, which may show them. Debuffs are
+-- drawn by the game's aura container for addons, which doesn't say how many
+-- there are. Values that decide
 -- something (threat, roles) are only used when they aren't secret.
 -- Window: a plain frame, so it can move, grow and hide in combat. Its bars
 -- can't be clicked. It redraws four times a second in combat, else once a
@@ -26,13 +31,16 @@ local db = ns.db
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
 --   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED
 -- SavedVariables: efOn, efSolo, efElite, efTarget, efFocus, efCC, efTip,
---   efTipClass, efLocked, efHideTitle, efUp, efMax, efWidth, efHeight, efGap,
+--   efTipClass, efLocked, efHideTitle, efUp, efMax, efStyle, efWidth, efHeight,
+--   efSqWidth, efSqHeight, efPer, efGap,
 --   efPad, efScale, efFont, efFontSize, efTexture, efColors, efLeft, efBarLeft,
 --   efBarRight, efRight, efLeftW, efRightW, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local GAP = 4 -- px between the parts of a bar's line
 local CC_TIME_W = 26 -- room for the time left beside the crowd control icon
+local MAX_DEBUFFS = 5 -- on a square; the tooltip has them all
+local ICON = 16 -- a debuff icon's size before scaling (px)
 local NOT_ELITE = { normal = true, trivial = true, minus = true }
 local STATUS = { idle = "Idle", cc = "Crowd controlled", tank = "Tanked", loose = "Untanked" }
 local SMOOTH, AT_ONCE = Enum.StatusBarInterpolation.ExponentialEaseOut, Enum.StatusBarInterpolation.Immediate
@@ -44,10 +52,10 @@ for i = 1, 40 do
 end
 
 local win, tip, ticker
-local rows, shown = {}, 0 -- the bars; how many show
+local rows, shown = {}, 0 -- the bars or squares; how many show
 local labels = {} -- [label setting] = { format, tokens } (see Compile)
 local tanks = {} -- the group's tanks (units)
-local test -- the test enemies while test bars show, else nil
+local test -- the test enemies while they show, else nil
 
 --------------------------------------------------------------------------------
 -- Labels
@@ -148,11 +156,11 @@ end
 --------------------------------------------------------------------------------
 -- Bars
 --------------------------------------------------------------------------------
--- Shows arrow when unit is who. The answer may be secret, so it only sets how
--- see-through the arrow is.
-local function SetArrow(arrow, unit, who)
+-- Shows pointer (an arrow or a border) when unit is who. The answer may be
+-- secret, so it only sets how see-through the pointer is.
+local function SetPointer(pointer, unit, who)
   local same = UnitIsUnit(unit, who)
-  if issecretvalue(same) then arrow:SetAlphaFromBoolean(same) else arrow:SetAlpha(same and 1 or 0) end
+  if issecretvalue(same) then pointer:SetAlphaFromBoolean(same) else pointer:SetAlpha(same and 1 or 0) end
 end
 
 -- Fills the tooltip for the row under the mouse.
@@ -173,6 +181,7 @@ local function DrawTip(row)
   local c = db.efColors[row.status]
   tip:AddDoubleLine("Status", STATUS[row.status], nil, nil, nil, c[1], c[2], c[3])
   tip:Show()
+  tip.debuffs:SetUnit(unit or "none")
 end
 
 -- The crowd control icon and its time left for row, placed on row.ccSpot. The
@@ -197,6 +206,81 @@ local function AddCC(row)
   })
 end
 
+-- A list of a unit's debuffs on parent, drawn by the game: its default order is
+-- yours first, then those you can apply. max: how many. Setup(button) lays out
+-- each one, given its icon; the button can't be changed later.
+local function DebuffList(parent, max, Setup)
+  local list = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+  list:AddAuraGroup("debuffs", "HARMFUL", {
+    maxFrameCount = max,
+    sortMethod = AuraContainerSortMethod.Default,
+    layout = { elementSpacing = 1, lineSpacing = 1 },
+    initializeFrame = function(button)
+      button:EnableMouse(false)
+      local icon = button:CreateTexture(nil, "ARTWORK")
+      icon:SetSize(ICON, ICON)
+      icon:SetPoint("LEFT")
+      button:SetIcon(icon)
+      Setup(button, icon)
+    end,
+  })
+  return list
+end
+
+-- The debuffs on row's square, from the right: an icon with a swipe for the
+-- time left and the number of stacks. row.debuffSpot sizes them by its scale.
+local function AddDebuffs(row)
+  row.debuffSpot = CreateFrame("Frame", nil, row)
+  row.debuffSpot:SetSize(1, 1)
+  row.debuffSpot:SetFrameLevel(row:GetFrameLevel() + 5)
+  row.debuffs = DebuffList(row.debuffSpot, MAX_DEBUFFS, function(button, icon)
+    button:SetSize(ICON, ICON)
+    local swipe = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+    swipe:SetAllPoints(icon)
+    swipe:SetReverse(true)
+    swipe:SetHideCountdownNumbers(true)
+    button:SetDurationCooldown(swipe)
+    local above = CreateFrame("Frame", nil, button)
+    above:SetAllPoints()
+    above:SetFrameLevel(swipe:GetFrameLevel() + 1)
+    local stacks = above:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    stacks:SetPoint("BOTTOMRIGHT", 1, 0)
+    button:SetApplicationCount(stacks, {})
+  end)
+  row.debuffs:SetPoint("BOTTOMRIGHT")
+  row.debuffs:SetFlowLayoutAnchorPoint("BOTTOMRIGHT")
+  row.debuffs:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Up)
+  -- Stand-ins while test enemies show.
+  row.testDebuffs = CreateFrame("Frame", nil, row.debuffSpot)
+  for i = 1, MAX_DEBUFFS do
+    local icon = row.testDebuffs:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(ICON, ICON)
+    icon:SetPoint("BOTTOMRIGHT", row.debuffSpot, (1 - i) * (ICON + 1), 0)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+  end
+end
+
+-- The tooltip's list of every debuff, under it: icon, name and time left.
+local function AddTipDebuffs()
+  tip.debuffs = DebuffList(tip, 40, function(button, icon)
+    button:SetSize(200, ICON)
+    local back = button:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0, 0, 0, 0.8)
+    local time = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    time:SetPoint("RIGHT", -4, 0)
+    button:SetDurationText(time, {})
+    local name = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    name:SetPoint("LEFT", icon, "RIGHT", 4, 0)
+    name:SetWidth(140)
+    name:SetJustifyH("LEFT")
+    name:SetWordWrap(false)
+    button:SetSpellName(name)
+  end)
+  tip.debuffs:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", 4, -2)
+  tip.debuffs:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Vertical)
+end
+
 local function NewRow()
   local row = CreateFrame("Frame", nil, win)
   row:SetScript("OnEnter", function(self)
@@ -204,35 +288,53 @@ local function NewRow()
     DrawTip(self)
   end)
   row:SetScript("OnLeave", function() tip:Hide() end)
-  row.bar = CreateFrame("StatusBar", nil, row)
-  row.back = row.bar:CreateTexture(nil, "BACKGROUND")
-  row.back:SetAllPoints()
-  row.back:SetColorTexture(0, 0, 0, 0.5)
-  row.mark = row:CreateTexture(nil, "OVERLAY")
+  -- A status bar with a dark back.
+  local function Bar()
+    local bar = CreateFrame("StatusBar", nil, row)
+    local back = bar:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0, 0, 0, 0.5)
+    return bar
+  end
+  row.bar, row.cast = Bar(), Bar()
+  row.cast:SetStatusBarColor(1, 0.7, 0)
+  -- Holds what is drawn over the bars.
+  row.top = CreateFrame("Frame", nil, row)
+  row.top:SetAllPoints()
+  row.top:SetFrameLevel(row:GetFrameLevel() + 10)
+  row.mark = row.top:CreateTexture(nil, "OVERLAY")
   row.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-  -- Arrows pointing at the bar: green for your target, blue for your focus.
-  local function Arrow(r, g, b)
-    local arrow = row:CreateTexture(nil, "OVERLAY")
+  -- What marks your target (green) and focus (blue): an arrow pointing at the
+  -- bar, or a border inset px inside the square.
+  local function Pointers(r, g, b, inset)
+    local arrow = row.top:CreateTexture(nil, "OVERLAY")
     arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
     arrow:SetTexCoord(1, 0, 0, 1)
     arrow:SetDesaturated(true)
     arrow:SetVertexColor(r, g, b)
-    return arrow
+    local border = CreateFrame("Frame", nil, row.top, "BackdropTemplate")
+    border:SetPoint("TOPLEFT", inset, -inset)
+    border:SetPoint("BOTTOMRIGHT", -inset, inset)
+    border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+    border:SetBackdropBorderColor(r, g, b)
+    return { bars = arrow, squares = border }
   end
-  row.target, row.focus = Arrow(0.3, 1, 0.5), Arrow(0.2, 0.7, 1)
+  row.targets, row.focuses = Pointers(0.3, 1, 0.5, 0), Pointers(0.2, 0.7, 1, 2)
   local function Label(parent, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetJustifyH(justify)
     fs:SetWordWrap(false)
     return fs
   end
-  row.efLeft, row.efRight = Label(row, "LEFT"), Label(row, "RIGHT")
+  row.efLeft, row.efRight = Label(row.top, "LEFT"), Label(row.top, "RIGHT")
   row.efBarLeft, row.efBarRight = Label(row.bar, "LEFT"), Label(row.bar, "RIGHT")
-  row.efBarLeft:SetPoint("LEFT", 3, 0)
-  row.efBarLeft:SetPoint("RIGHT", -3, 0)
-  row.efBarRight:SetPoint("LEFT", 3, 0)
-  row.efBarRight:SetPoint("RIGHT", -3, 0)
+  row.castName = Label(row.cast, "LEFT")
+  for _, fs in ipairs({ row.efBarLeft, row.efBarRight, row.castName }) do
+    fs:SetPoint("LEFT", 3, 0)
+    fs:SetPoint("RIGHT", -3, 0)
+  end
   row.ccSpot = CreateFrame("Frame", nil, row)
+  row.ccSpot:SetFrameLevel(row:GetFrameLevel() + 5)
   AddCC(row)
   return row
 end
@@ -244,9 +346,9 @@ local function File(key)
   end
 end
 
--- Lays out row i from the settings: left label, mark, bar, arrows, right
--- label, crowd control. Returns its width.
-local function PlaceRow(row, i)
+-- Lays out row as a bar: left label, mark, bar, arrows, right label, crowd
+-- control. Returns its width and height.
+local function PlaceBar(row)
   local h, x = db.efHeight, 0
   -- Puts region at x, w px wide, and moves x past it.
   local function Put(region, w)
@@ -255,42 +357,112 @@ local function PlaceRow(row, i)
     region:SetSize(w, h)
     x = x + w + GAP
   end
-  row.efLeft:SetShown(db.efLeft ~= "")
   if db.efLeft ~= "" then Put(row.efLeft, db.efLeftW) end
   Put(row.mark, h)
   Put(row.bar, db.efWidth)
-  row.target:SetShown(db.efTarget)
   if db.efTarget then Put(row.target, h) end
-  row.focus:SetShown(db.efFocus)
   if db.efFocus then Put(row.focus, h) end
-  row.efRight:SetShown(db.efRight ~= "")
   if db.efRight ~= "" then Put(row.efRight, db.efRightW) end
-  row.cc:SetShown(db.efCC)
   if db.efCC then
     Put(row.ccSpot, h)
     x = x + CC_TIME_W
   end
+  return x - GAP, h
+end
+
+-- Lays out row as a square: mark and left label on its first line, right label
+-- and crowd control on the second, debuffs at the bottom right and the cast
+-- bar under it all. Returns its width and height.
+local function PlaceSquare(row)
+  local w, h, line = db.efSqWidth, db.efSqHeight, db.efFontSize + 2
+  -- Puts region's point at x, y from the same point of the square.
+  local function Put(region, point, x, y, regionW, regionH)
+    region:ClearAllPoints()
+    region:SetPoint(point, x, y)
+    region:SetSize(regionW, regionH)
+  end
+  Put(row.bar, "TOPLEFT", 0, 0, w, h - line - 1)
+  Put(row.cast, "BOTTOMLEFT", 0, 0, w, line)
+  Put(row.mark, "TOPLEFT", 3, -3, line, line)
+  Put(row.efLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
+  Put(row.efRight, "TOPLEFT", 4, -line - 4, w - 8, line)
+  Put(row.ccSpot, "TOPRIGHT", -CC_TIME_W, -line - 4, line, line)
+  if not row.debuffs then AddDebuffs(row) end
+  -- As big as fits: all of them side by side, under the two lines of text.
+  local size = math.max(8, math.min((w - 6) / MAX_DEBUFFS - 1, h - 3 * line - 8))
+  local scale = size / ICON
+  row.debuffSpot:SetScale(scale)
+  row.debuffSpot:SetPoint("BOTTOMRIGHT", -3 / scale, (line + 3) / scale)
+  return w, h
+end
+
+-- Lays out row i from the settings.
+local function PlaceRow(row, i)
+  local style = db.efStyle
+  local square = style == "squares"
+  for name in pairs(row.targets) do
+    row.targets[name]:SetShown(name == style and db.efTarget)
+    row.focuses[name]:SetShown(name == style and db.efFocus)
+  end
+  row.target, row.focus = row.targets[style], row.focuses[style]
+  row.efLeft:SetShown(db.efLeft ~= "")
+  row.efRight:SetShown(db.efRight ~= "")
+  row.efRight:SetJustifyH(square and "LEFT" or "RIGHT")
+  row.efBarLeft:SetShown(not square)
+  row.efBarRight:SetShown(not square)
+  row.cast:SetShown(square)
+  row.cc:SetShown(db.efCC)
+  local w, h = (square and PlaceSquare or PlaceBar)(row)
+  if row.debuffSpot then row.debuffSpot:SetShown(square) end
 
   local font = File("efFont") or GameFontHighlight:GetFont()
   for key in pairs(labels) do row[key]:SetFont(font, db.efFontSize, "") end
+  row.castName:SetFont(font, db.efFontSize - 1, "")
   row.bar:SetStatusBarTexture(File("efTexture"))
+  row.cast:SetStatusBarTexture(File("efTexture"))
   row:SetMouseMotionEnabled(db.efTip)
-  row:SetSize(x - GAP, h)
+  row:SetSize(w, h)
   row:ClearAllPoints()
-  local y = db.efPad + win.titleH + (i - 1) * (h + db.efGap)
-  if db.efUp then row:SetPoint("BOTTOMLEFT", db.efPad, y) else row:SetPoint("TOPLEFT", db.efPad, -y) end
-  row.unit, row.status = nil, nil
-  return x - GAP
+  win.rowW, win.rowH, win.per = w + db.efGap, h + db.efGap, square and db.efPer or 1
+  local x = db.efPad + (i - 1) % win.per * win.rowW
+  local y = db.efPad + win.titleH + math.floor((i - 1) / win.per) * win.rowH
+  if db.efUp then row:SetPoint("BOTTOMLEFT", x, y) else row:SetPoint("TOPLEFT", x, -y) end
+  row.unit, row.status, row.casting = nil, nil, nil
+end
+
+-- Shows what unit (or sample, a test enemy) is casting on row's cast bar. The
+-- game runs the bar from the cast's times, which are secret.
+local function DrawCast(row, unit, sample)
+  local cast = row.cast
+  if sample then
+    cast:SetMinMaxValues(0, 1)
+    cast:SetValue(sample.cast)
+    row.castName:SetText(sample.cast > 0 and "Test cast" or "")
+    return
+  end
+  local name = UnitCastingInfo(unit)
+  local duration, direction
+  if name then
+    duration, direction = UnitCastingDuration(unit), Enum.StatusBarTimerDirection.ElapsedTime
+  else
+    name = UnitChannelInfo(unit)
+    if name then duration, direction = UnitChannelDuration(unit), Enum.StatusBarTimerDirection.RemainingTime end
+  end
+  if duration then
+    cast:SetTimerDuration(duration, AT_ONCE, direction)
+    row.castName:SetText(name)
+    row.casting = true
+  elseif row.casting ~= false then
+    cast:SetMinMaxValues(0, 1)
+    cast:SetValue(0)
+    row.castName:SetText("")
+    row.casting = false
+  end
 end
 
 -- Fills row i with unit, or with sample (a test enemy).
 local function Fill(i, unit, sample)
   local row = rows[i]
-  if not row then
-    row = NewRow()
-    rows[i] = row
-    PlaceRow(row, i)
-  end
   local new = row.unit ~= unit
   row.unit, row.sample = unit, sample
   local status = sample and sample.status or Status(unit)
@@ -313,10 +485,15 @@ local function Fill(i, unit, sample)
     row.target:SetAlpha(i == 1 and 1 or 0)
     row.focus:SetAlpha(i == 2 and 1 or 0)
   else
-    SetArrow(row.target, unit, "target")
-    SetArrow(row.focus, unit, "focus")
+    SetPointer(row.target, unit, "target")
+    SetPointer(row.focus, unit, "focus")
   end
   row.cc:SetUnit(unit or "none")
+  if db.efStyle == "squares" then
+    DrawCast(row, unit, sample)
+    row.debuffs:SetUnit(unit or "none")
+    row.testDebuffs:SetShown(sample ~= nil)
+  end
   row:Show()
   if tip:IsOwned(row) then DrawTip(row) end
 end
@@ -324,7 +501,7 @@ end
 --------------------------------------------------------------------------------
 -- Window
 --------------------------------------------------------------------------------
--- Draws a bar for each enemy and fits the window to them.
+-- Draws a bar or square for each enemy and fits the window to them.
 local function Draw()
   local n = 0
   if test then
@@ -345,7 +522,9 @@ local function Draw()
   for i = n + 1, shown do rows[i]:Hide() end
   if n ~= shown then
     shown = n
-    win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + n * (db.efHeight + db.efGap) - (n > 0 and db.efGap or 0)))
+    local columns, lines = math.max(1, math.min(n, win.per)), math.ceil(n / win.per)
+    win:SetWidth(db.efPad * 2 + columns * win.rowW - db.efGap)
+    win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + lines * win.rowH - (n > 0 and db.efGap or 0)))
   end
   win:SetShown(n > 0 or win.titleH > 0)
 end
@@ -367,21 +546,20 @@ local function Arrange()
   win.titleH = titled and db.efFontSize + 6 or 0
   win.title:ClearAllPoints()
   if db.efUp then win.title:SetPoint("BOTTOM", 0, db.efPad + 2) else win.title:SetPoint("TOP", 0, -db.efPad - 2) end
-  if not rows[1] then rows[1] = NewRow() end
-  local width
+  -- All made now, so nothing is left to make in a fight.
+  for i = #rows + 1, db.efMax do rows[i] = NewRow() end
   for i, row in ipairs(rows) do
-    width = PlaceRow(row, i)
+    PlaceRow(row, i)
     row:Hide()
   end
   local scale = db.efScale / 100
   win:SetScale(scale)
-  win:SetWidth(width + db.efPad * 2)
   win:ClearAllPoints()
   win:SetPoint(db.efUp and "BOTTOMLEFT" or "TOPLEFT", UIParent, "BOTTOMLEFT", db.efPos.x / scale, db.efPos.y / scale)
   win:SetBackdropColor(unpack(db.efColors.back))
   win:SetBackdropBorderColor(unpack(db.efColors.border))
   win:EnableMouse(not db.efLocked)
-  shown = -1 -- so Draw sets the height
+  shown = -1 -- so Draw sets the window's size
 end
 
 -- Whether it should run now.
@@ -425,6 +603,7 @@ local function BuildWindow()
   -- Its own tooltip, so secret values never end up in the game's shared one.
   -- The template needs a name.
   tip = CreateFrame("GameTooltip", addonName .. "EnemyTooltip", UIParent, "GameTooltipTemplate")
+  AddTipDebuffs()
 end
 
 -- Applies changed settings (used by the Enemy Frames tabs).
@@ -450,7 +629,7 @@ function ns.SetEnemiesUp(up)
   ns.RefreshEnemies()
 end
 
--- Whether test bars show; shows or hides them.
+-- Whether test enemies show; shows or hides them.
 function ns.EnemyTestShown() return test ~= nil end
 function ns.ShowEnemyTest(on)
   test = nil
@@ -461,7 +640,7 @@ function ns.ShowEnemyTest(on)
       local max, percent = 1000 + i * 90, 100 - i * 13 % 90
       test[i] = { name = "Test enemy " .. i, level = 50 + i % 10, type = "Humanoid", target = "Target " .. i,
         maxhealth = max, health = max * percent / 100, percent = percent, threat = i * 17 % 100,
-        status = status[(i - 1) % 4 + 1], mark = i <= 8 and 9 - i or nil }
+        status = status[(i - 1) % 4 + 1], mark = i <= 8 and 9 - i or nil, cast = i % 3 * 0.35 }
     end
   end
   ns.RefreshEnemies()
@@ -474,7 +653,11 @@ function ns.BuildEnemies()
   -- A nameplate unit can come back as another mob: read its debuffs again.
   ns.On("NAME_PLATE_UNIT_ADDED", function(unit)
     for _, row in ipairs(rows) do
-      if row.unit == unit then row.cc:UpdateAllAuras() end
+      if row.unit == unit then
+        row.cc:UpdateAllAuras()
+        if row.debuffs then row.debuffs:UpdateAllAuras() end
+        if tip:IsOwned(row) then tip.debuffs:UpdateAllAuras() end
+      end
     end
   end, true)
   ns.On("GROUP_ROSTER_UPDATE", function()
