@@ -122,7 +122,9 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
 - **Debuffs and buffs:** up to 5 of each, if they fit, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
-- **Show your focus on top** (General, off by default) puts your focus in a square of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
+- **Show bosses on top** (General, on by default) puts up to 5 bosses on a line of their own above the others during a boss fight. Click one to target it.
+- **Show your focus on top** (General, off by default) puts your focus first on that line. Click it to target your focus.
+- Squares on top show even without a nameplate, and each has a fixed spot, so one that isn't there leaves a gap. Addons can't tell which nameplate is a boss's (or, in some places, your focus's), so those also stay in their usual spot.
 - **Raid marks** show in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
@@ -134,7 +136,7 @@ Good to know:
 
 - Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
 - The game doesn't let addons count who targets an enemy in a raid, so there's no count.
-- Clicking your focus's square on top targets it. The game doesn't let addons target enemies by nameplate, so the other squares can't be clicked. With the focus on top, the squares can't be moved in combat, and the window stays far enough from the screen's right and bottom edges to fit all its squares.
+- Only the squares on top can be clicked, as the game doesn't let addons target enemies by nameplate. With your focus or bosses on top, the squares can't be moved in combat, and the window stays far enough from the screen's right and bottom edges to fit all its squares.
 
 ## Raid cooldowns
 
@@ -256,7 +258,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
 - Enemy Frames hands secret names, health, marks, casts, debuffs and buffs straight to the game's own text, bars and icons to show, and never reads them.
-- Enemy Frames' clickable focus square and the marks bar use secure buttons, so moving, resizing, showing or hiding them waits until combat ends.
+- Enemy Frames' clickable squares and the marks bar use secure buttons, so moving, resizing, showing or hiding them waits until combat ends.
 
 ## Bugs, features and questions
 

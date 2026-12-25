@@ -7,7 +7,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 ### Added
 - **Enemy Frames** (new in the sidebar of `/faa`, off by default): a window with a raid-frame style square for each enemy you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.
 - Enemy Frames: each square has a cast bar, its raid mark, crowd control with time left, and its debuffs and buffs, up to 5 of each if they fit: yours first, then ones you can apply. Hover one for its level, type, health, target, status and every debuff and buff.
-- Enemy Frames: "Show your focus on top" (off by default) puts your focus in its own square above the others. Click that square to target your focus.
+- Enemy Frames: bosses show on a line above the others, and so can your focus (off by default). Click one of those squares to target it.
 - Enemy Frames > Config: pick the size, number and spacing, the number, size and corner of the debuffs and buffs, the font, texture, colors and labels (such as health as 100% or 12,000 (100%)). "Show test enemies" on the General page lets you set it up without a fight.
 - Enemy Frames: enemies that are gray to you show too. Turn off "Show gray (low-level) enemies" to leave them out.
 - `/faa enemies` turns Enemy Frames on or off, and the minimap icon's clicks can too.

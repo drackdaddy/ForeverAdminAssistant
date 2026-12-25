@@ -103,7 +103,7 @@ local defaults = {
   efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
   efTrivial = true, -- also enemies that are gray to you
   efCC = true, -- crowd control icons
-  efFocusTop = false, -- your focus comes first, above the others
+  efFocusTop = false, efBossTop = true, -- your focus and bosses come first, above the others
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
   efLocked = false, efHideTitle = true, -- efHideTitle: while locked
   efMax = 20, efPer = 5, -- squares; squares in a row

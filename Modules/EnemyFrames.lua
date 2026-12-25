@@ -14,10 +14,12 @@ local db = ns.db
 -- and how many show at most, if they fit. The game sorts them: yours first, then
 -- those you can apply, then the rest. The tooltip lists them all. Squares fill a
 -- grid, efPer in a row.
--- Focus on top (efFocusTop): your focus is first, on a line of its own above
--- the others. It uses the "focus" unit, so it needs no nameplate, and any
--- living focus you can attack shows. Where the game keeps secret which
--- nameplate is your focus, it also stays in its usual spot.
+-- On top (efFocusTop, efBossTop): your focus and up to 5 bosses come first, on
+-- lines of their own above the others. They have units of their own, so they
+-- need no nameplate, and show while alive and attackable. Each has a fixed spot,
+-- so it can be clicked; one that isn't there leaves a gap. The game doesn't let
+-- addons tell which nameplate is a boss's, or sometimes your focus's, so those
+-- also stay in their usual spot.
 -- Colors: idle (not in combat, or nothing below can be told), cc (in combat
 -- without a target; the game doesn't tell addons what holds a mob), tank (a
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
@@ -29,26 +31,28 @@ local db = ns.db
 -- are drawn by the game's aura container for addons, which doesn't say how many
 -- there are. Values that decide something (threat, roles) are only used when
 -- they aren't secret.
--- Clicking: only the focus's square on top targets it, through a secure button
--- laid over it (see PlaceClick). The game refuses to target nameplate units for
--- addons, so nothing else can be clicked.
--- Window: a plain frame, so it can grow and hide in combat, and move unless the
--- focus can be clicked, as its button can't follow. It redraws four times a
+-- Clicking: only the squares on top target their enemy, through a secure button
+-- laid over each (see PlaceClicks). The game refuses to target nameplate units
+-- for addons, so nothing else can be clicked.
+-- Window: a plain frame, so it can grow and hide in combat, and move unless
+-- squares can be clicked, as their buttons can't follow. It redraws four times a
 -- second in combat, else once a second, and does nothing at all while off.
 -- Events: PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, PLAYER_ROLES_ASSIGNED,
---   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
---   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, UI_SCALE_CHANGED,
---   DISPLAY_SIZE_CHANGED
--- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efCC, efTip,
---   efTipClass, efLocked, efHideTitle, efMax, efSqWidth, efSqHeight,
+--   NAME_PLATE_UNIT_ADDED, INSTANCE_ENCOUNTER_ENGAGE_UNIT (these only while it
+--   runs), GROUP_ROSTER_UPDATE, PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED,
+--   UI_SCALE_CHANGED, DISPLAY_SIZE_CHANGED
+-- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efBossTop,
+--   efCC, efTip, efTipClass, efLocked, efHideTitle, efMax, efSqWidth, efSqHeight,
 --   efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax, efBuffSize, efBuffPos,
 --   efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
 --   efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
-local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
+local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED",
+  "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
 local MAX_AURAS = 5 -- the most debuffs, and buffs, a square can be set to show
-local TEST_FOCUS = 2 -- the test enemy that is the focus
+local BOSSES = 5 -- how many boss units the game has frames for
+local TEST_TOP = { focus = 2, boss1 = 3, boss2 = 4 } -- the test enemies that are these units
 local ICON = 16 -- a debuff's or buff's icon size before scaling (px)
 -- The icons on a square: which auras, the settings for how many, their size and
 -- their corner, the color of their names in the tooltip, and the stand-in for
@@ -69,13 +73,15 @@ for i = 1, 40 do
   UNITS[i] = "nameplate" .. i
   TARGET[UNITS[i]] = UNITS[i] .. "target"
 end
+for i = 1, BOSSES do TARGET["boss" .. i] = "boss" .. i .. "target" end
 
 local win, tip, ticker
-local rows, shown = {}, 0 -- the squares; how many show
-local focusFirst = false -- the first one is your focus, on top
+local slots = {} -- the units with a spot on top, in order
+local rows = {} -- the squares: one for each of slots, then the others
+local topUsed, shown = 0, 0 -- the last of slots that shows; how many others show
 local labels = {} -- [label setting] = { format, tokens } (see Compile)
 local tanks, noTank = {}, false -- the group's tanks (units); it surely has none
-local click, clickLater -- the button over the focus's square; PlaceClick waits for combat to end
+local clicks, clickLater = {}, false -- the buttons over the squares on top; PlaceClicks waits for combat to end
 local test -- the test enemies while they show, else nil
 
 --------------------------------------------------------------------------------
@@ -160,11 +166,14 @@ local function Is(unit, who)
   return not issecretvalue(same) and same
 end
 
--- Whether unit gets a bar.
+-- Whether unit is alive and can be attacked: the same test as PlaceClicks'.
+local function Attackable(unit)
+  return UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit)
+end
+
+-- Whether a nameplate's unit gets a square.
 local function Wanted(unit)
-  if not (UnitExists(unit) and UnitCanAttack("player", unit)) or UnitIsDead(unit) then return false end
-  if unit == "focus" then return true end -- the same test as PlaceClick's
-  return not UnitPlayerControlled(unit) and (db.efTrivial or not UnitIsTrivial(unit))
+  return Attackable(unit) and not UnitPlayerControlled(unit) and (db.efTrivial or not UnitIsTrivial(unit))
     and not (db.efElite and NOT_ELITE[UnitClassification(unit)])
     and (UnitAffectingCombat(unit) or Is(unit, "target") or Is(unit, "focus"))
 end
@@ -483,64 +492,76 @@ end
 --------------------------------------------------------------------------------
 -- Window
 --------------------------------------------------------------------------------
--- Puts the n rows that show in their places and fits the window to them. The
--- focus, when it is first, has the top line to itself.
-local function Position(n)
-  local top, per = focusFirst and 1 or 0, db.efPer
-  local stepX, stepY = db.efSqWidth + db.efGap, db.efSqHeight + db.efGap
-  local lines = math.ceil((n - top) / per) + top
-  local x0, y0 = db.efPad, db.efPad + win.titleH
-  for i = 1, n do
-    local spot = i - 1 - top -- among those below the focus
-    local column, line = spot % per, math.floor(spot / per)
-    if spot < 0 then column, line = 0, 0 else line = line + top end
+-- Where spot (0 for the first) is in a grid efPer wide: px from its left and top.
+local function GridPos(spot)
+  return spot % db.efPer * (db.efSqWidth + db.efGap), math.floor(spot / db.efPer) * (db.efSqHeight + db.efGap)
+end
+
+-- Puts the squares that show in their places, those on top on lines of their
+-- own, and fits the window to them.
+local function Position()
+  local per, left, top = db.efPer, db.efPad, db.efPad + win.titleH
+  local topLines = math.ceil(topUsed / per)
+  for i = 1, #slots + shown do
+    local x, y = GridPos(i <= #slots and i - 1 or i - 1 - #slots + topLines * per)
     rows[i]:ClearAllPoints()
-    rows[i]:SetPoint("TOPLEFT", x0 + column * stepX, -y0 - line * stepY)
+    rows[i]:SetPoint("TOPLEFT", left + x, -top - y)
   end
-  win:SetWidth(db.efPad * 2 + math.max(1, math.min(n - top, per)) * stepX - db.efGap)
-  win:SetHeight(math.max(1, db.efPad * 2 + win.titleH + lines * stepY - (n > 0 and db.efGap or 0)))
+  local columns = math.max(1, math.min(math.max(topUsed, shown), per))
+  local lines = topLines + math.ceil(shown / per)
+  win:SetWidth(left * 2 + columns * (db.efSqWidth + db.efGap) - db.efGap)
+  win:SetHeight(math.max(1, left + top + lines * (db.efSqHeight + db.efGap) - (lines > 0 and db.efGap or 0)))
 end
 
 -- Draws a square for each enemy.
 local function Draw()
-  local n = 0
-  local function Add(enemy)
+  local n, last, onTop = 0, 0, {} -- onTop: [slot's unit, or test enemy] = true
+  local function Show(i, enemy)
     n = n + 1
-    if test then Fill(n, nil, enemy) else Fill(n, enemy) end
+    if test then Fill(i, nil, enemy) else Fill(i, enemy) end
   end
-  local focus = test and test[TEST_FOCUS] or "focus"
-  local first = db.efFocusTop and (test ~= nil or Wanted("focus"))
-  if first then Add(focus) end
-  for _, enemy in ipairs(test or UNITS) do
-    if n == db.efMax then break end
-    if test then
-      if not (first and enemy == focus) then Add(enemy) end
-    elseif Wanted(enemy) and not (first and Is(enemy, "focus")) then
-      Add(enemy)
+  for i, unit in ipairs(slots) do
+    local enemy
+    if test then enemy = test[TEST_TOP[unit]] elseif Attackable(unit) then enemy = unit end
+    if enemy then
+      Show(i, enemy)
+      last, onTop[enemy] = i, true
+    else
+      rows[i]:Hide()
     end
   end
-  for i = n + 1, shown do rows[i]:Hide() end
-  if n ~= shown or first ~= focusFirst then
-    shown, focusFirst = n, first
-    Position(n)
+  local others = 0
+  for _, enemy in ipairs(test or UNITS) do
+    if n >= db.efMax then break end
+    local skip
+    if test then skip = onTop[enemy] else skip = not Wanted(enemy) or onTop.focus and Is(enemy, "focus") end
+    if not skip then
+      others = others + 1
+      Show(#slots + others, enemy)
+    end
+  end
+  for i = others + 1, shown do rows[#slots + i]:Hide() end
+  if others ~= shown or last ~= topUsed then
+    shown, topUsed = others, last
+    Position()
   end
   win:SetShown(n > 0 or win.titleH > 0)
 end
 
 -- Puts the window at its saved place, all of it on the screen. The game can do
--- that by moving it as it grows. With the focus on top it must not move, as the
--- focus's button can't follow, so it is put where all its squares have room.
+-- that by moving it as it grows. With squares on top it must not move, as their
+-- buttons can't follow, so it is put where all its squares have room.
 local function PlaceWindow()
   local x, y, scale = db.efPos.x, db.efPos.y, db.efScale / 100
-  if db.efFocusTop then
-    local lines = math.ceil((db.efMax - 1) / db.efPer) + 1
+  if #slots > 0 then
+    local lines = math.ceil(#slots / db.efPer) + math.ceil((db.efMax - 1) / db.efPer)
     local w = db.efPad * 2 + db.efPer * (db.efSqWidth + db.efGap) - db.efGap
     local h = db.efPad * 2 + win.titleH + lines * (db.efSqHeight + db.efGap) - db.efGap
     local screenW, screenH = UIParent:GetSize()
     x = math.max(0, math.min(x, screenW - w * scale))
     y = math.min(screenH, math.max(y, h * scale))
   end
-  win:SetClampedToScreen(not db.efFocusTop)
+  win:SetClampedToScreen(#slots == 0)
   win:SetScale(scale)
   win:ClearAllPoints()
   win.x, win.y = x / scale, y / scale
@@ -556,8 +577,13 @@ local function Arrange()
   win.title:SetShown(titled)
   win.titleH = titled and db.efFontSize + 6 or 0
   win.title:SetPoint("TOP", 0, -db.efPad - 2)
+  wipe(slots)
+  if db.efFocusTop then slots[1] = "focus" end
+  if db.efBossTop then
+    for i = 1, BOSSES do slots[#slots + 1] = "boss" .. i end
+  end
   -- All made now, so nothing is left to make in a fight.
-  for i = #rows + 1, db.efMax do rows[i] = NewRow() end
+  for i = #rows + 1, #slots + db.efMax do rows[i] = NewRow() end
   for _, row in ipairs(rows) do
     PlaceRow(row)
     row:Hide()
@@ -574,42 +600,48 @@ local function Active()
   return test ~= nil or db.efOn and (db.efSolo or IsInGroup())
 end
 
--- Whether the focus's square can be clicked.
+-- Whether the squares on top can be clicked.
 local function Clickable()
-  return Active() and not test and db.efFocusTop
+  return Active() and not test and #slots > 0
 end
 
--- Puts the button that targets your focus over its square, or takes it away.
--- The game shows and hides it with the focus. In combat this waits for the end.
-local function PlaceClick()
+-- Makes the button over the i-th square on top.
+local function NewClick(i)
+  local click = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+  click:SetFrameLevel(100) -- over the squares
+  click:RegisterForClicks("AnyUp", "AnyDown")
+  click:SetAttribute("type1", "target")
+  click:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+  click:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+  -- It covers the square, so it shows its tooltip.
+  click:SetScript("OnEnter", function()
+    if db.efTip and rows[i]:IsShown() then ShowTip(rows[i]) end
+  end)
+  click:SetScript("OnLeave", function() tip:Hide() end)
+  return click
+end
+
+-- Puts a button that targets its unit over each square on top, or takes them
+-- away. The game shows and hides them with the unit. In combat this waits for
+-- the end.
+local function PlaceClicks()
   clickLater = InCombatLockdown()
   if clickLater then return end
-  if not Clickable() then
-    if click then
-      UnregisterStateDriver(click, "visibility")
-      click:Hide()
-    end
-    return
+  local used = Clickable() and #slots or 0
+  for i = 1, used do
+    local click, unit, x, y = clicks[i] or NewClick(i), slots[i], GridPos(i - 1)
+    clicks[i] = click
+    click:SetAttribute("unit", unit)
+    click:SetScale(win:GetScale())
+    click:SetSize(db.efSqWidth, db.efSqHeight)
+    click:ClearAllPoints()
+    click:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", win.x + db.efPad + x, win.y - db.efPad - win.titleH - y)
+    RegisterStateDriver(click, "visibility", "[@" .. unit .. ",harm,nodead] show; hide")
   end
-  if not click then
-    click = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
-    click:SetFrameLevel(100) -- over the squares
-    click:RegisterForClicks("AnyUp", "AnyDown")
-    click:SetAttribute("type1", "target")
-    click:SetAttribute("unit", "focus")
-    click:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
-    click:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
-    -- It covers the square, so it shows its tooltip.
-    click:SetScript("OnEnter", function()
-      if db.efTip and focusFirst then ShowTip(rows[1]) end
-    end)
-    click:SetScript("OnLeave", function() tip:Hide() end)
+  for i = used + 1, #clicks do
+    UnregisterStateDriver(clicks[i], "visibility")
+    clicks[i]:Hide()
   end
-  click:SetScale(win:GetScale())
-  click:SetSize(db.efSqWidth, db.efSqHeight)
-  click:ClearAllPoints()
-  click:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", win.x + db.efPad, win.y - db.efPad - win.titleH)
-  RegisterStateDriver(click, "visibility", "[@focus,harm,nodead] show; hide")
 end
 
 -- Starts or stops drawing to match the settings, the group and combat.
@@ -644,7 +676,7 @@ local function BuildWindow()
     db.efPos = { x = win:GetLeft() * scale, y = win:GetTop() * scale } -- in UIParent's units
     Arrange()
     Draw()
-    PlaceClick()
+    PlaceClicks()
   end)
   win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   win.title:SetText("Enemy Frames")
@@ -661,7 +693,7 @@ function ns.RefreshEnemies()
     Arrange()
   end
   Run()
-  PlaceClick()
+  PlaceClicks()
 end
 
 -- Turns the window on or off (/faa enemies, the minimap icon).
@@ -706,6 +738,10 @@ function ns.BuildEnemies()
     NewMob("focus")
     Draw()
   end, true)
+  ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT", function()
+    for i = 1, BOSSES do NewMob("boss" .. i) end
+    Draw()
+  end, true)
   ns.On("GROUP_ROSTER_UPDATE", function()
     if Active() ~= (ticker ~= nil) then ns.RefreshEnemies() elseif ticker then ReadTanks() end
   end)
@@ -719,7 +755,7 @@ function ns.BuildEnemies()
   ns.On("PLAYER_REGEN_DISABLED", Pace)
   ns.On("PLAYER_REGEN_ENABLED", function()
     Pace()
-    if clickLater then PlaceClick() end
+    if clickLater then PlaceClicks() end
   end)
   ns.RefreshEnemies()
 end

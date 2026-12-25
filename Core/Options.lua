@@ -1654,6 +1654,7 @@ function ns.BuildOptions()
     Toggle("Only elites and bosses", "efElite", Refresh)
     Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
     Toggle("Show your focus on top", "efFocusTop", Refresh)
+    Toggle("Show bosses on top", "efBossTop", Refresh)
     Toggle("Crowd control icon and time left", "efCC", Refresh)
     Toggle("Tooltip on mouseover", "efTip", Refresh)
     Toggle("Class colors in the tooltip", "efTipClass", Refresh, function() return not db.efTip end)
@@ -1672,8 +1673,11 @@ function ns.BuildOptions()
       Key("Idle") .. ": not in combat (your target or focus).",
       Key("Debuffs and buffs") .. ": the number you pick in Config, if they fit: yours first, then ones you can"
         .. " apply, then the rest. The tooltip has them all, buffs in green.",
-      Key("Clicking") .. " only works on your focus's square on top, which targets it. The game doesn't let"
-        .. " addons target the others. Drag the window by its title or edge to move it.",
+      Key("Clicking") .. " only works on the squares on top (your focus and bosses), and targets that enemy. The game"
+        .. " doesn't let addons target the others.",
+      Key("Bosses on top") .. " also keep a square in their usual spot, as addons can't tell which nameplate is"
+        .. " theirs.",
+      Key("Moving it") .. ": drag the window by its title or edge.",
     })
 
     left, right = Columns(pages.enemylook)
