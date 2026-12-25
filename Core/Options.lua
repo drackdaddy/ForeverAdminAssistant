@@ -1654,6 +1654,7 @@ function ns.BuildOptions()
     Toggle("Only elites and bosses", "efElite", Refresh)
     Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
     Toggle("Show your focus on top", "efFocusTop", Refresh)
+    Toggle("Show your group's targets on top", "efGroupTop", Refresh)
     Toggle("Show bosses on top", "efBossTop", Refresh)
     Toggle("Crowd control icon and time left", "efCC", Refresh)
     Toggle("Tooltip on mouseover", "efTip", Refresh)
@@ -1673,10 +1674,12 @@ function ns.BuildOptions()
       Key("Idle") .. ": not in combat (your target or focus).",
       Key("Debuffs and buffs") .. ": the number you pick in Config, if they fit: yours first, then ones you can"
         .. " apply, then the rest. The tooltip has them all, buffs in green.",
-      Key("Clicking") .. " only works on the squares on top (your focus and bosses), and targets that enemy. The game"
-        .. " doesn't let addons target the others.",
-      Key("Bosses on top") .. " also keep a square in their usual spot, as addons can't tell which nameplate is"
-        .. " theirs.",
+      Key("Clicking") .. " only works on the squares on top, and targets that enemy. The game doesn't let addons target"
+        .. " the others.",
+      Key("Your group's targets") .. ": what each party member is attacking or, in a raid, what each tank is (up to"
+        .. " 4). Not in battlegrounds or arenas.",
+      Key("Squares on top") .. " can show the same enemy more than once, and also in its usual spot, as addons often"
+        .. " can't tell that it's the same one.",
       Key("Moving it") .. ": drag the window by its title or edge.",
     })
 
