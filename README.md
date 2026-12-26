@@ -14,7 +14,7 @@ The minimap icon has four clicks, and you pick what each one opens under **Gener
 - [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
-- [Enemy Frames](#enemy-frames): a raid-frame style square for each enemy you're fighting, colored by who has it
+- [Enemy Frames](#enemy-frames): a list of the enemies you're fighting, colored by who has each one
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
 - [Version Check](#version-check): who in your group has FAA and DBM, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
@@ -115,21 +115,22 @@ The game allows one mark per click.
 
 ## Enemy Frames
 
-A window with a square, like the raid frames', for each enemy your group is fighting. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
+A compact list of the enemies your group is fighting, one thin line each. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
 
 - **Colors:** green when a tank (or a pet) has the enemy, red when someone else does, blue when it's in combat without a target (usually crowd controlled), and yellow when it's idle. You can change them all.
 - **Tanks** are players with the tank role or set as main tank. In a group without one, everything you fight is red. Solo, everything you fight is green.
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
-- **Cast bar:** under each square, with the spell's name.
-- **Debuffs and buffs:** up to 5 of each, if they fit, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
+- **List or squares:** untick **Compact list** on General for squares like the raid frames' instead. **List width** is under it.
+- **Casts:** in the list, a strip fills under the line and the spell's name takes the right label's place. Squares have a cast bar with the name.
+- **Debuffs and buffs:** up to 5 of each, with their time left and stacks: yours first, then ones you can apply, then the rest. The list has debuffs beside it on the right and buffs on the left, so it stays clear of the screen's edges by the room they need. Squares have debuffs at the bottom right and buffs at the top right.
 - **Show your focus on top** (General, off by default) puts your focus on a line of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
-- **Raid marks** show in the square's corner.
+- **Raid marks** show on the left.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
-- **Labels** (Config): pick the text on the left of the first line and the right of the second, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`. For example, `[%]%` shows 100%, and `[health] ([%]%)` shows 12,000 (100%).
+- **Labels** (Config): pick the text on the left and on the right (on squares, the left of the first line and the right of the second), using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`. For example, `[%]%` shows 100%, and `[health] ([%]%)` shows 12,000 (100%).
 - **Only my debuffs** (Config, off by default) shows just the debuffs you put on the enemy. Everyone else's are in the tooltip.
-- **Number, size and corner of debuffs and buffs** (Config): pick how many of each show (0 to 5), make the icons bigger or smaller, and pick a corner for each kind. The tooltip still lists them all. They stay beside each other inside the square, so with bigger icons fewer fit; a wider square fits more. Icons go behind the text. If you pick the same corner for both, the buffs go above or below the debuffs.
-- **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
+- **Number, size and corner of debuffs and buffs** (Config): pick how many of each show (0 to 5), and make the icons bigger or smaller. The tooltip still lists them all. In the list they're never higher than the line; a bigger text size makes lines higher. On squares you also pick a corner for each kind. There they stay inside the square and behind the text, so with bigger icons fewer fit; a wider square fits more. If you pick the same corner for both, the buffs go above or below the debuffs.
+- **Look** (Config): number, size and spacing, squares in a row and their size, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 
 Good to know:
 

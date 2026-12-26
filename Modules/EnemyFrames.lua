@@ -3,17 +3,24 @@ local db = ns.db
 
 --------------------------------------------------------------------------------
 -- Enemy Frames
--- A window with a square, like the raid frames', for each enemy your group is
--- fighting. Off by default (efOn).
+-- A window with each enemy your group is fighting: a compact list, one thin line
+-- per enemy, or without efCompact squares like the raid frames'. Off by default
+-- (efOn).
 -- Which enemies: those with a nameplate on your screen (addons can't see
 -- others) that are in combat, plus your target and focus. No players, pets,
 -- mobs that are gray to you unless efTrivial is on or, with efElite, mobs that
--- aren't elite. A square goes away when its mob dies or its nameplate does.
--- Squares: health in the color of the mob's status, two labels, the raid mark,
--- crowd control, a cast bar, and debuffs and buffs: each has a corner, a size
--- and how many show at most, if they fit. The game sorts them: yours first, then
--- those you can apply, then the rest; with efDebuffMine, only your debuffs show.
--- The tooltip lists them all. Squares fill a grid, efPer in a row.
+-- aren't elite. An enemy goes away when it dies or its nameplate does.
+-- Each enemy: health in the color of the mob's status, two labels, the raid mark,
+-- crowd control, a cast bar, and debuffs and buffs: each has a size and how many
+-- show at most. The game sorts them: yours first, then those you can apply, then
+-- the rest; with efDebuffMine, only your debuffs show. The tooltip lists them
+-- all.
+-- List: everything on one line, as high as the text needs. A cast is a strip
+-- under it, with the spell's name in place of the right label. Debuffs hang off
+-- the window's right and buffs off its left, so they cover no text and take no
+-- room while there are none.
+-- Squares: they fill a grid, efPer in a row. Debuffs and buffs go in the corners
+-- you pick, as many as fit.
 -- Focus on top (efFocusTop): your focus comes first, on a line of its own above
 -- the others. It needs no nameplate, and shows while alive and attackable. It
 -- also stays in its usual spot where the game doesn't let addons tell which
@@ -35,19 +42,19 @@ local db = ns.db
 -- Events: PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, PLAYER_ROLES_ASSIGNED,
 --   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
 --   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED
--- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efCC, efTip,
---   efTipClass, efLocked, efHideTitle, efMax, efSqWidth, efSqHeight,
---   efDebuffMine, efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax,
---   efBuffSize, efBuffPos, efPer, efGap, efPad, efScale, efFont, efFontSize,
---   efTexture, efColors, efSqLeft, efSqRight, efPos
+-- SavedVariables: efOn, efSolo, efCompact, efListWidth, efElite, efTrivial,
+--   efFocusTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efMax,
+--   efSqWidth, efSqHeight, efDebuffMine, efDebuffMax, efDebuffSize,
+--   efDebuffPos, efBuffMax, efBuffSize, efBuffPos, efPer, efGap, efPad, efScale,
+--   efFont, efFontSize, efTexture, efColors, efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
-local MAX_AURAS = 5 -- the most debuffs, and buffs, a square can be set to show
+local MAX_AURAS = 5 -- the most debuffs, and buffs, an enemy can be set to show
 local ICON = 16 -- a debuff's or buff's icon size before scaling (px)
--- The icons on a square: which auras, the settings for how many, their size and
--- their corner, the color of their names in the tooltip, and the stand-in for
--- test enemies.
+-- An enemy's icons: which auras, the settings for how many, their size and their
+-- corner on a square, the color of their names in the tooltip, and the stand-in
+-- for test enemies. PlaceAuras adds room: how far they reach past the window (px).
 local AURAS = {
   { key = "debuffs", filter = "HARMFUL", max = "efDebuffMax", size = "efDebuffSize", corner = "efDebuffPos",
     color = { 1, 1, 1 }, test = "Interface\\Icons\\INV_Misc_QuestionMark" },
@@ -66,7 +73,7 @@ for i = 1, 40 do
 end
 
 local win, tip, ticker
-local rows = {} -- the squares
+local rows = {} -- a list line or square each
 local shown, focusFirst = 0, false -- how many show; the first one is your focus, on top
 local labels = {} -- [label setting] = { format, tokens } (see Compile)
 local tanks, noTank = {}, false -- the group's tanks (units); it surely has none
@@ -159,7 +166,7 @@ local function Attackable(unit)
   return UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit)
 end
 
--- Whether a nameplate's unit gets a square.
+-- Whether a nameplate's unit shows.
 local function Wanted(unit)
   return Attackable(unit) and not UnitPlayerControlled(unit) and (db.efTrivial or not UnitIsTrivial(unit))
     and not (db.efElite and NOT_ELITE[UnitClassification(unit)])
@@ -184,7 +191,7 @@ local function Status(unit)
 end
 
 --------------------------------------------------------------------------------
--- Squares
+-- Rows: an enemy's line in the list, or its square
 --------------------------------------------------------------------------------
 -- Fills the tooltip for the row under the mouse.
 local function DrawTip(row)
@@ -213,11 +220,13 @@ local function ShowTip(row)
   DrawTip(row)
 end
 
--- The crowd control icon and its time left for row, placed on row.ccSpot. The
--- game picks the debuff that lasts longest and draws it; FAA can't read it,
--- and can only set the button up here, as it is made.
+-- The crowd control icon and its time left for row, placed on row.ccSpot, with a
+-- dark back over row.ccBack so the time is readable over a name. The game picks
+-- the debuff that lasts longest and draws it; FAA can't read it, and can only set
+-- the button up here, as it is made.
 local function AddCC(row)
   row.cc = CreateFrame("AuraContainer", nil, row, "CustomAuraContainerTemplate")
+  row.cc:SetFrameLevel(row.top:GetFrameLevel() + 1)
   row.cc:SetAllPoints(row.ccSpot)
   row.cc:AddAuraSlot("cc", "HARMFUL|CROWD_CONTROL", {
     sortMethod = AuraContainerSortMethod.ExpirationOnly,
@@ -225,6 +234,9 @@ local function AddCC(row)
     initializeFrame = function(button)
       button:SetAllPoints(row.ccSpot)
       button:EnableMouse(false)
+      local back = button:CreateTexture(nil, "BACKGROUND")
+      back:SetAllPoints(row.ccBack)
+      back:SetColorTexture(0, 0, 0, 0.8)
       local icon = button:CreateTexture(nil, "ARTWORK")
       icon:SetAllPoints()
       button:SetIcon(icon)
@@ -254,7 +266,7 @@ local function AddAuras(list, kind, max, Setup)
   })
 end
 
--- The icons of kind on row's square, each with a swipe for the time left and the
+-- The icons of kind for row, each with a swipe for the time left and the
 -- number of stacks. row[kind.key] sizes them by its scale (see PlaceAuras).
 local function AddIcons(row, kind)
   local spot = CreateFrame("Frame", nil, row)
@@ -339,11 +351,8 @@ local function NewRow()
     return fs
   end
   row.efSqLeft, row.efSqRight = Label(row.top, "LEFT"), Label(row.top, "RIGHT")
-  row.castName = Label(row.cast, "LEFT")
-  row.castName:SetPoint("LEFT", 3, 0)
-  row.castName:SetPoint("RIGHT", -3, 0)
-  row.ccSpot = CreateFrame("Frame", nil, row)
-  row.ccSpot:SetFrameLevel(row:GetFrameLevel() + 5)
+  row.castName = Label(row.top, "LEFT")
+  row.ccSpot, row.ccBack = CreateFrame("Frame", nil, row), CreateFrame("Frame", nil, row)
   AddCC(row)
   for _, kind in ipairs(AURAS) do AddIcons(row, kind) end
   return row
@@ -356,22 +365,34 @@ local function File(key)
   end
 end
 
--- Puts row's debuffs and buffs in their corners, from the corner inwards. They
--- stay between the square's top and its cast bar, bar px high: the bigger the
--- icons, the fewer fit. In the same corner, buffs go past the debuffs.
+-- The size of a row: the list's lines are as high as their text and cast strip.
+local function RowSize()
+  if db.efCompact then return db.efListWidth, db.efFontSize + 7 end
+  return db.efSqWidth, db.efSqHeight
+end
+
+-- Puts row's debuffs and buffs in place. List: beside the window, debuffs on the
+-- right and buffs on the left, no higher than the line. Squares: in their
+-- corners, from the corner inwards. There they stay between the square's top and
+-- its cast bar, bar px high: the bigger the icons, the fewer fit. In the same
+-- corner, buffs go past the debuffs.
 local function PlaceAuras(row, bar)
-  local w, h, Flow = db.efSqWidth, db.efSqHeight, AnchorUtil.FlowDirection
-  local past = 0
+  local Flow, list, w, h = AnchorUtil.FlowDirection, db.efCompact, RowSize()
+  local past, edge = 0, db.efPad + 1 -- edge: from a line's end to just past the window
   for _, kind in ipairs(AURAS) do
     local spot, corner = row[kind.key], db[kind.corner]
+    if list then corner = kind.key == "debuffs" and "TOPLEFT" or "TOPRIGHT" end -- they grow away from the line
     local right, bottom = corner:find("RIGHT") ~= nil, corner:find("BOTTOM") ~= nil
-    local size = math.max(8, math.min(db[kind.size], w - 6, h - bar - 6))
+    local size = math.max(8, math.min(db[kind.size], w - 6, list and h or h - bar - 6))
     local scale = size / ICON
     local x, y = right and -3 or 3, bottom and bar + 3 + past or -3 - past
+    if list then x, y = right and -w - edge or w + edge, (size - h) / 2 end
     spot:SetScale(scale)
     spot:ClearAllPoints()
     spot:SetPoint(corner, x / scale, y / scale)
-    local fit = math.min(db[kind.max], math.floor((w - 4 + scale) / (size + scale))) -- scale: the gap between them
+    local fit = db[kind.max]
+    if not list then fit = math.min(fit, math.floor((w - 4 + scale) / (size + scale))) end -- scale: the gap between
+    kind.room = list and fit > 0 and edge - db.efPad + fit * (size + scale) or 0
     spot.list:ClearAllPoints()
     spot.list:SetPoint(corner)
     spot.list:SetFlowLayoutAnchorPoint(corner)
@@ -387,23 +408,42 @@ local function PlaceAuras(row, bar)
   row.debuffs.list:SetAuraGroupFilterString("debuffs", db.efDebuffMine and "HARMFUL|PLAYER" or "HARMFUL")
 end
 
--- Lays out row's square from the settings (see Position for where it goes):
--- mark and left label on its first line, crowd control and right label on the
--- second, the cast bar under it all, and debuffs and buffs over it.
+-- Lays out row from the settings (see Position for where it goes). List: mark,
+-- left label, crowd control over that label's end, and right label or spell name,
+-- over a thin cast strip. Squares: mark and left label on the first line, crowd
+-- control and right label on the second, the cast bar under it all, and debuffs
+-- and buffs over it.
 local function PlaceRow(row)
-  local w, h, line = db.efSqWidth, db.efSqHeight, db.efFontSize + 2
-  -- Puts region's point at x, y from the same point of the square.
+  local list, line, w, h = db.efCompact, db.efFontSize + 2, RowSize()
+  -- Puts region's point at x, y from the same point of the row.
   local function Put(region, point, x, y, regionW, regionH)
     region:ClearAllPoints()
     region:SetPoint(point, x, y)
     region:SetSize(regionW, regionH)
   end
-  Put(row.bar, "TOPLEFT", 0, 0, w, h - line - 1)
-  Put(row.cast, "BOTTOMLEFT", 0, 0, w, line)
-  Put(row.mark, "TOPLEFT", 3, -3, line, line)
-  Put(row.efSqLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
-  Put(row.efSqRight, "TOPRIGHT", -4, -line - 4, w - 8, line)
-  Put(row.ccSpot, "TOPLEFT", 3, -line - 4, line, line)
+  if list then
+    local half = math.floor(w * 0.45) -- the right label's share
+    local time = 24 -- room for crowd control's time left
+    local ccX = w - half - 6 - line - time
+    Put(row.bar, "TOPLEFT", 0, 0, w, line + 2)
+    Put(row.cast, "BOTTOMLEFT", 0, 0, w, 3)
+    Put(row.mark, "TOPLEFT", 2, -1, line, line)
+    Put(row.efSqLeft, "TOPLEFT", line + 4, -1, w - half - line - 10, line)
+    Put(row.efSqRight, "TOPRIGHT", -3, -1, half, line)
+    Put(row.castName, "TOPRIGHT", -3, -1, half, line)
+    Put(row.ccSpot, "TOPLEFT", ccX, -1, line, line)
+    Put(row.ccBack, "TOPLEFT", ccX, -1, line + time, line)
+  else
+    Put(row.bar, "TOPLEFT", 0, 0, w, h - line - 1)
+    Put(row.cast, "BOTTOMLEFT", 0, 0, w, line)
+    Put(row.mark, "TOPLEFT", 3, -3, line, line)
+    Put(row.efSqLeft, "TOPLEFT", line + 5, -3, w - line - 8, line)
+    Put(row.efSqRight, "TOPRIGHT", -4, -line - 4, w - 8, line)
+    Put(row.castName, "BOTTOMLEFT", 3, 0, w - 6, line)
+    Put(row.ccSpot, "TOPLEFT", 3, -line - 4, line, line)
+    Put(row.ccBack, "TOPLEFT", 3, -line - 4, line, line)
+  end
+  row.castName:SetJustifyH(list and "RIGHT" or "LEFT")
   PlaceAuras(row, line)
 
   row.cc:SetShown(db.efCC)
@@ -417,6 +457,13 @@ local function PlaceRow(row)
   row.unit, row.status, row.casting = nil, nil, nil
 end
 
+-- Shows whether row's enemy is casting: in the list, the spell's name takes the
+-- right label's place.
+local function SetCasting(row, casting)
+  row.casting = casting
+  row.efSqRight:SetShown(not (db.efCompact and casting))
+end
+
 -- Shows what unit (or sample, a test enemy) is casting on row's cast bar. The
 -- game runs the bar from the cast's times, which are secret.
 local function DrawCast(row, unit, sample)
@@ -425,6 +472,7 @@ local function DrawCast(row, unit, sample)
     cast:SetMinMaxValues(0, 1)
     cast:SetValue(sample.cast)
     row.castName:SetText(sample.cast > 0 and "Test cast" or "")
+    SetCasting(row, sample.cast > 0)
     return
   end
   local name = UnitCastingInfo(unit)
@@ -438,12 +486,12 @@ local function DrawCast(row, unit, sample)
   if duration then
     cast:SetTimerDuration(duration, AT_ONCE, direction)
     row.castName:SetText(name)
-    row.casting = true
+    SetCasting(row, true)
   elseif row.casting ~= false then
     cast:SetMinMaxValues(0, 1)
     cast:SetValue(0)
     row.castName:SetText("")
-    row.casting = false
+    SetCasting(row, false)
   end
 end
 
@@ -481,12 +529,13 @@ end
 --------------------------------------------------------------------------------
 -- Window
 --------------------------------------------------------------------------------
--- Puts the squares that show in a grid, your focus on a line of its own when it's
--- on top, and fits the window to them.
+-- Puts the rows that show under each other (list) or in a grid (squares), your
+-- focus on a line of its own when it's on top, and fits the window to them.
 local function Position()
-  local per, left, top = db.efPer, db.efPad, db.efPad + win.titleH
-  local stepX, stepY = db.efSqWidth + db.efGap, db.efSqHeight + db.efGap
-  local first = focusFirst and 1 or 0 -- the squares, and lines, above the others
+  local per, left, top = db.efCompact and 1 or db.efPer, db.efPad, db.efPad + win.titleH
+  local stepX, stepY = RowSize()
+  stepX, stepY = stepX + db.efGap, stepY + db.efGap
+  local first = focusFirst and 1 or 0 -- the rows, and lines, above the others
   for i = 1, shown do
     local spot = i <= first and 0 or i - 1 - first + first * per
     rows[i]:ClearAllPoints()
@@ -498,7 +547,7 @@ local function Position()
   win:SetHeight(math.max(1, left + top + lines * stepY - (lines > 0 and db.efGap or 0)))
 end
 
--- Draws a square for each enemy.
+-- Draws a row for each enemy.
 local function Draw()
   local n, focus = 0, nil -- focus: the unit, or test enemy, on top
   local function Show(enemy)
@@ -538,6 +587,7 @@ local function Arrange()
     PlaceRow(row)
     row:Hide()
   end
+  win:SetClampRectInsets(-AURAS[2].room, AURAS[1].room, 0, 0) -- keeps the list's icons on the screen too
   local scale = db.efScale / 100
   win:SetScale(scale)
   win:ClearAllPoints()

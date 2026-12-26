@@ -16,7 +16,7 @@ local db = ns.db
 -- Logging, Import/Export (copy notes out as text, paste them in, delete many
 -- at once); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
 -- marking and its settings), under Enemy Frames, General and Config
--- (squares for the enemies you fight); then Instance Tracker and Looter (session gold
+-- (the enemies you fight); then Instance Tracker and Looter (session gold
 -- tracker, see Looter.lua). The header's Version Check button opens the list
 -- of the group's FAA and DBM versions (see Versions.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
@@ -467,7 +467,7 @@ function ns.BuildOptions()
     Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
-    Key("Enemy Frames") .. ": a square for each enemy you're fighting, colored by who has it.",
+    Key("Enemy Frames") .. ": a list of the enemies you're fighting, colored by who has each one.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
     Key("Version Check") .. " (top right): who in your group has FAA and DBM, and whose is out of date.",
@@ -1639,13 +1639,16 @@ function ns.BuildOptions()
       end, nil, 165, 145)
     end
 
+    local function IsList() return db.efCompact end
     left, right = Columns(pages.enemies)
     Begin(left)
     Heading("Enemy Frames")
-    Text("A raid-frame style square for each enemy you're fighting, so you can see at a glance which ones a tank has.")
+    Text("A list of the enemies you're fighting, so you can see at a glance which ones a tank has.")
     Toggle("Enable Enemy Frames", "efOn", Refresh)
     Check("Show test enemies", ns.EnemyTestShown, ns.ShowEnemyTest)
     Toggle("Always Show", "efSolo", Refresh)
+    Toggle("Compact list (off: raid-frame squares)", "efCompact", Refresh)
+    Stepper("List width", "efListWidth", 120, 400, 10, Refresh, function() return not db.efCompact end, 200)
     Toggle("Only elites and bosses", "efElite", Refresh)
     Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
     Toggle("Show your focus on top", "efFocusTop", Refresh)
@@ -1665,8 +1668,9 @@ function ns.BuildOptions()
       Key("Crowd controlled") .. ": it's in combat but has no target. The game doesn't tell addons more than that, so"
         .. " a mob can show this color for a moment without being controlled.",
       Key("Idle") .. ": not in combat (your target or focus).",
-      Key("Debuffs and buffs") .. ": the number you pick in Config, if they fit: yours first, then ones you can"
-        .. " apply, then the rest. The tooltip has them all, buffs in green.",
+      Key("Debuffs and buffs") .. ": the number you pick in Config: yours first, then ones you can apply, then the"
+        .. " rest. The list has debuffs on its right and buffs on its left. The tooltip has them all, buffs in green.",
+      Key("Casts in the list") .. ": the strip under the line fills, and the spell's name replaces the right label.",
       Key("Your focus on top") .. " can also show in its usual spot, as addons can't always tell which nameplate is"
         .. " your focus.",
       Key("Moving it") .. ": drag the window by its title or edge.",
@@ -1676,9 +1680,9 @@ function ns.BuildOptions()
     Begin(left)
     Heading("Size")
     Stepper("Most enemies shown", "efMax", 1, 40, 1, Refresh, nil, 200)
-    Stepper("Squares in a row", "efPer", 1, 10, 1, Refresh, nil, 200)
-    Stepper("Square width", "efSqWidth", 60, 200, 5, Refresh, nil, 200)
-    Stepper("Square height", "efSqHeight", 40, 150, 2, Refresh, nil, 200)
+    Stepper("Squares in a row", "efPer", 1, 10, 1, Refresh, IsList, 200)
+    Stepper("Square width", "efSqWidth", 60, 200, 5, Refresh, IsList, 200)
+    Stepper("Square height", "efSqHeight", 40, 150, 2, Refresh, IsList, 200)
     Stepper("Space between them", "efGap", 0, 20, 1, Refresh, nil, 200)
     Stepper("Space around them", "efPad", 0, 20, 1, Refresh, nil, 200)
     Stepper("Scale (%)", "efScale", 50, 200, 5, Refresh, nil, 200)
@@ -1686,10 +1690,10 @@ function ns.BuildOptions()
     Toggle("Only my debuffs (others in the tooltip)", "efDebuffMine", Refresh)
     Stepper("Debuffs shown", "efDebuffMax", 0, 5, 1, Refresh, nil, 140)
     Stepper("Debuff size", "efDebuffSize", 8, 60, 2, Refresh, nil, 140)
-    Choice("Debuff corner", "efDebuffPos", Refresh, nil, 140, 150)
+    Choice("Debuff corner", "efDebuffPos", Refresh, IsList, 140, 150)
     Stepper("Buffs shown", "efBuffMax", 0, 5, 1, Refresh, nil, 140)
     Stepper("Buff size", "efBuffSize", 8, 60, 2, Refresh, nil, 140)
-    Choice("Buff corner", "efBuffPos", Refresh, nil, 140, 150)
+    Choice("Buff corner", "efBuffPos", Refresh, IsList, 140, 150)
 
     Begin(right)
     Heading("Colors")
@@ -1704,8 +1708,8 @@ function ns.BuildOptions()
     Stepper("Text size", "efFontSize", 6, 24, 1, Refresh, nil, 200)
     Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
     Heading("Labels")
-    LabelText("Left (first line)", "efSqLeft")
-    LabelText("Right (second line)", "efSqRight")
+    LabelText("Left (square: line 1)", "efSqLeft")
+    LabelText("Right (square: line 2)", "efSqRight")
     Note("Use [name], [level], [%], [health], [maxhealth], [target], [type] and [threat] (yours, in"
       .. " percent).")
     Note("For example, " .. Key("[%]%") .. " shows 100%, and " .. Key("[health] ([%]%)") .. " shows 12,000 (100%).")

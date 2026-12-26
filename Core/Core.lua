@@ -10,7 +10,7 @@
   (Inspection), a list of the group's FAA and DBM versions
   (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
-  session gold tracker (Looter), squares for the enemies you fight
+  session gold tracker (Looter), a list of the enemies you fight
   (EnemyFrames), a minimap icon (Minimap) and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
@@ -101,15 +101,16 @@ local defaults = {
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
   -- Enemy Frames (see EnemyFrames.lua)
   efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
+  efCompact = true, efListWidth = 200, -- a list instead of squares; px
   efTrivial = true, -- also enemies that are gray to you
   efCC = true, -- crowd control icons
   efFocusTop = false, -- your focus comes first, above the others
   efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
   efLocked = false, efHideTitle = true, -- efHideTitle: while locked
-  efMax = 20, efPer = 5, -- squares; squares in a row
+  efMax = 20, efPer = 5, -- enemies; squares in a row
   efSqWidth = 100, efSqHeight = 62, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
-  efDebuffMine = false, -- only your own debuffs on the squares
-  efDebuffMax = 5, efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", -- how many, px, corner
+  efDebuffMine = false, -- only your own debuffs show
+  efDebuffMax = 5, efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", -- how many, px, a square's corner
   efBuffMax = 5, efBuffSize = 12, efBuffPos = "TOPRIGHT",
   efFont = "game", efFontSize = 10, efTexture = "blizzard",
   efColors = { tank = { 0, 0.8, 0.2, 1 }, loose = { 0.9, 0.1, 0.1, 1 }, cc = { 0, 0.6, 0.9, 1 },
