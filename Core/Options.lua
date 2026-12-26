@@ -7,20 +7,23 @@ local db = ns.db
 -- the game's dialog frame, a header band with the logo, name, version and a
 -- Change Log button, a sidebar on the left that picks the tab, and pages that
 -- read like a short readme (gold headings with a rule, then text and
--- settings). Tabs: General (what FAA does, slash commands, the minimap icon
--- and its clicks, the Discord link); under Raid Tools, a group that folds up:
--- Invites, Auto Set (master loot, raid assistants, main tanks), Notes (the
--- note editor, with a Help panel for Markdown), Import/Export (copy notes out
--- as text, paste them in, delete many at once), Inspection (Buff and Gear
+-- settings). Tabs, by group (groups fold up): under General, Information
+-- (what FAA does, the Discord link) and Config (slash commands, the minimap
+-- icon and its clicks); under Raid Tools,
+-- Notes (the note editor, with a Help panel for Markdown), Invites, Auto Set
+-- (master loot, raid assistants, main tanks), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
--- Logging and FAA Versions (see Versions.lua); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
--- marking and its settings), Instance Tracker and Looter (session gold
--- tracker, see Looter.lua). It is its own window, opened
+-- Logging, Import/Export (copy notes out as text, paste them in, delete many
+-- at once); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
+-- marking and its settings), under Enemy Frames, General and Config
+-- (the enemies you fight); then Instance Tracker and Looter (session gold
+-- tracker, see Looter.lua). The header's Version Check button opens the list
+-- of the group's FAA and DBM versions (see Versions.lua). It is its own window, opened
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
 -- SavedVariables: minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
---   minimapShiftRight, navClosed, inviteOn, inviteWords, inviteExact, inviteFrom,
+--   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
@@ -28,7 +31,7 @@ local db = ns.db
 --   buffWeapon, buffEither, buffElixirs, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
 --   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, logOn,
---   logDungeons
+--   logDungeons, and Enemy Frames' (see EnemyFrames.lua)
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -144,16 +147,30 @@ function ns.BuildOptions()
   version:SetTextColor(RGB("muted"))
 
   ------------------------------------------------------------------------------
-  -- Tabs: one page per entry, picked by the sidebar (built at the end).
+  -- Pages: one per tab, picked by the sidebar (built at the end). Version
+  -- Check and the change log are pages too, opened by the header's buttons.
   ------------------------------------------------------------------------------
   local TABS = ns.TABS
   local pages = {}
-  for _, info in ipairs(TABS) do
+  local function NewPage(key)
     local p = CreateFrame("Frame", nil, opt)
     p:SetPoint("TOPLEFT", NAV_W + 18, -HEAD_H - 14)
     p:SetPoint("BOTTOMRIGHT", -18, 16)
-    pages[info[1]] = p
+    pages[key] = p
+    return p
   end
+  for _, info in ipairs(TABS) do NewPage(info[1]) end
+
+  -- Header button that opens page key, its right edge x px from the header's.
+  local function HeadButton(text, key, x)
+    local b = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
+    b:SetSize(110, 22)
+    b:SetText(text)
+    b:SetPoint("RIGHT", head, "RIGHT", x, 0)
+    b:SetScript("OnClick", function() Select(key) end)
+  end
+  HeadButton("Change Log", "changelog", -40)
+  HeadButton("Version Check", "versions", -156)
 
   ------------------------------------------------------------------------------
   -- Page builders
@@ -364,12 +381,13 @@ function ns.BuildOptions()
   end
 
   -- One-line text box drawn from get(); set(text) runs when it loses focus
-  -- (Enter or a click elsewhere). Escape puts the saved text back.
-  local function Input(label, get, set, disabled)
+  -- (Enter or a click elsewhere). Escape puts the saved text back. x and w:
+  -- where the box starts (220 when nil) and its width (240 when nil).
+  local function Input(label, get, set, disabled, x, w)
     local c = CreateFrame("Frame", nil, page)
     c:SetSize(26, 26)
     local eb = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-    eb:SetSize(240, 20)
+    eb:SetSize(w or 240, 20)
     eb:SetAutoFocus(false)
     eb:SetScript("OnEnterPressed", eb.ClearFocus)
     eb:SetScript("OnEscapePressed", function(self)
@@ -385,7 +403,7 @@ function ns.BuildOptions()
     end
     function c:SetEnabled(on) eb:SetEnabled(on) end
     AddControl(c, label, -4, disabled)
-    eb:SetPoint("LEFT", c, "LEFT", 220, 0)
+    eb:SetPoint("LEFT", c, "LEFT", x or 220, 0)
   end
 
   -- Button placed under the previous piece, lined up with the labels.
@@ -432,58 +450,28 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
-  -- General
+  -- General: Information (what FAA does, the Discord link) and Config
   ------------------------------------------------------------------------------
   Begin(pages.general)
   Heading("About")
   Text("Raid admin tools for WoW: Forever. Pick a tab on the left:")
   Bullets({
-    Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
-    Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
-    Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
+    Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
+    Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
-    Key("FAA Versions") .. ": who in your group has FAA, and whose is out of date.",
+    Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
+    Key("Enemy Frames") .. ": a list of the enemies you're fighting, colored by who has each one.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
+    Key("Version Check") .. " (top right): who in your group has FAA and DBM, and whose is out of date.",
   })
-  -- Slash commands (left) and the minimap icon (right) share a strip.
-  do
-    local strip = CreateFrame("Frame", nil, page)
-    strip:SetHeight(186)
-    Place(strip, 14, -4, true)
-    local left, right = Columns(strip)
-    Begin(left)
-    Heading("Slash commands")
-    Command("/faa", "Open or close this window", 90)
-    Command("/faa notes", "Open or close the notes", 90)
-    Command("/faa inspect", "Gear Inspection", 90)
-    Command("/faa buffs", "Buff Inspection", 90)
-    Command("/faa ml", "Set the master looter now", 90)
-    Command("/faa tanks", "Choose main tanks", 90)
-    Command("/faa cd", "Turn cooldowns on or off", 90)
-    Command("/faa runs", "Open or close Instance Tracker", 90)
-    Command("/faa pull 10", "Pull timer (0 cancels)", 90)
-    Begin(right)
-    Heading("Minimap icon")
-    Check("Show minimap icon", function() return not db.minimapOff end, function(on)
-      db.minimapOff = not on
-      ns.RefreshMinimap()
-    end)
-    for _, click in ipairs(ns.MINIMAP_CLICKS) do
-      Choice(click[2], click[1], Nothing, function() return db.minimapOff end, 150, 150)
-    end
-    page, prev = pages.general, strip
-    local back = page:CreateTexture(nil, "ARTWORK") -- an empty line back at the left edge
-    back:SetHeight(1)
-    Place(back, 0, 4, true)
-  end
   Heading("Bugs, features and questions")
   Text("Join the FAA Discord:")
   -- Addons can't open links, so the link sits in a box to copy from. Typing
@@ -507,6 +495,32 @@ function ns.BuildOptions()
   link:SetScript("OnEscapePressed", link.ClearFocus)
   Place(link, 6, 6)
   Text("Click the link, then press Ctrl+C to copy.", 6, -6)
+
+  -- Config: slash commands (left) and the minimap icon (right).
+  do
+    local left, right = Columns(pages.config)
+    Begin(left)
+    Heading("Slash commands")
+    Command("/faa", "Open or close this window", 90)
+    Command("/faa notes", "Open or close the notes", 90)
+    Command("/faa inspect", "Gear Inspection", 90)
+    Command("/faa buffs", "Buff Inspection", 90)
+    Command("/faa ml", "Set the master looter now", 90)
+    Command("/faa tanks", "Choose main tanks", 90)
+    Command("/faa cd", "Turn cooldowns on or off", 90)
+    Command("/faa runs", "Open or close Instance Tracker", 90)
+    Command("/faa enemies", "Turn Enemy Frames on or off", 90)
+    Command("/faa pull 10", "Pull timer (0 cancels)", 90)
+    Begin(right)
+    Heading("Minimap icon")
+    Check("Show minimap icon", function() return not db.minimapOff end, function(on)
+      db.minimapOff = not on
+      ns.RefreshMinimap()
+    end)
+    for _, click in ipairs(ns.MINIMAP_CLICKS) do
+      Choice(click[2], click[1], Nothing, function() return db.minimapOff end, 150, 150)
+    end
+  end
 
   ------------------------------------------------------------------------------
   -- Invites
@@ -1587,6 +1601,122 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
+  -- Enemy Frames: General (what it shows, left; how it works, right) and
+  -- Config (its look).
+  ------------------------------------------------------------------------------
+  do
+    local Refresh = ns.RefreshEnemies
+
+    -- Color setting db.efColors[key]: a swatch that opens the game's color
+    -- picker, opacity included.
+    local function Color(label, key)
+      local sw = CreateFrame("Button", nil, page, "BackdropTemplate")
+      sw:SetSize(18, 18)
+      sw:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+      sw:SetBackdropBorderColor(0.6, 0.6, 0.6)
+      function sw:Draw() self:SetBackdropColor(unpack(db.efColors[key])) end
+      local function Set(r, g, b, a)
+        db.efColors[key] = { r, g, b, a }
+        sw:Draw()
+        Refresh()
+      end
+      sw:SetScript("OnClick", function()
+        local r, g, b, a = unpack(db.efColors[key])
+        local function Pick()
+          local newR, newG, newB = ColorPickerFrame:GetColorRGB()
+          Set(newR, newG, newB, ColorPickerFrame:GetColorAlpha())
+        end
+        ColorPickerFrame:SetupColorPickerAndShow({ r = r, g = g, b = b, opacity = a, hasOpacity = true,
+          swatchFunc = Pick, opacityFunc = Pick, cancelFunc = function() Set(r, g, b, a) end })
+      end)
+      AddControl(sw, label, 0)
+    end
+    -- Label setting key.
+    local function LabelText(label, key)
+      Input(label, function() return db[key] end, function(text)
+        db[key] = text
+        Refresh()
+      end, nil, 165, 145)
+    end
+
+    local function IsList() return db.efCompact end
+    left, right = Columns(pages.enemies)
+    Begin(left)
+    Heading("Enemy Frames")
+    Text("A list of the enemies you're fighting, so you can see at a glance which ones a tank has.")
+    Toggle("Enable Enemy Frames", "efOn", Refresh)
+    Check("Show test enemies", ns.EnemyTestShown, ns.ShowEnemyTest)
+    Toggle("Always Show", "efSolo", Refresh)
+    Toggle("Compact list (off: raid-frame squares)", "efCompact", Refresh)
+    Stepper("List width", "efListWidth", 120, 400, 10, Refresh, function() return not db.efCompact end, 200)
+    Toggle("Only elites and bosses", "efElite", Refresh)
+    Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
+    Toggle("Show your focus on top", "efFocusTop", Refresh)
+    Toggle("Crowd control icon and time left", "efCC", Refresh)
+    Toggle("Tooltip on mouseover", "efTip", Refresh)
+    Toggle("Class colors in the tooltip", "efTipClass", Refresh, function() return not db.efTip end)
+    Toggle("Lock its position", "efLocked", Refresh)
+    Toggle("Hide the title when locked", "efHideTitle", Refresh, function() return not db.efLocked end)
+
+    Begin(right)
+    Heading("How it works")
+    Bullets({
+      Key("Enemy nameplates") .. " must be on: the game only shows addons enemies that have one on your screen.",
+      Key("Tanked") .. ": a tank or a pet has it, or you're solo. Tanks are players with the tank role or set as"
+        .. " main tank.",
+      Key("Untanked") .. ": someone who isn't a tank has it. In a group without a tank, that's every enemy.",
+      Key("Crowd controlled") .. ": it's in combat but has no target. The game doesn't tell addons more than that, so"
+        .. " a mob can show this color for a moment without being controlled.",
+      Key("Idle") .. ": not in combat (your target or focus).",
+      Key("Debuffs and buffs") .. ": the number you pick in Config: yours first, then ones you can apply, then the"
+        .. " rest. The list has debuffs on its right and buffs on its left. The tooltip has them all, buffs in green.",
+      Key("Casts in the list") .. ": the strip under the line fills, and the spell's name replaces the right label.",
+      Key("Glow") .. ": it's casting a spell that can be interrupted.",
+      Key("Your focus on top") .. " can also show in its usual spot, as addons can't always tell which nameplate is"
+        .. " your focus.",
+      Key("Moving it") .. ": drag the window by its title or edge.",
+    })
+
+    left, right = Columns(pages.enemylook)
+    Begin(left)
+    Heading("Size")
+    Stepper("Most enemies shown", "efMax", 1, 40, 1, Refresh, nil, 200)
+    Stepper("Squares in a row", "efPer", 1, 10, 1, Refresh, IsList, 200)
+    Stepper("Square width", "efSqWidth", 60, 200, 5, Refresh, IsList, 200)
+    Stepper("Square height", "efSqHeight", 40, 150, 2, Refresh, IsList, 200)
+    Stepper("Space between them", "efGap", 0, 20, 1, Refresh, nil, 200)
+    Stepper("Space around them", "efPad", 0, 20, 1, Refresh, nil, 200)
+    Stepper("Scale (%)", "efScale", 50, 200, 5, Refresh, nil, 200)
+    Heading("Debuffs and buffs")
+    Toggle("Only my debuffs (others in the tooltip)", "efDebuffMine", Refresh)
+    Stepper("Debuffs shown", "efDebuffMax", 0, 5, 1, Refresh, nil, 140)
+    Stepper("Debuff size", "efDebuffSize", 8, 60, 2, Refresh, nil, 140)
+    Choice("Debuff corner", "efDebuffPos", Refresh, IsList, 140, 150)
+    Stepper("Buffs shown", "efBuffMax", 0, 5, 1, Refresh, nil, 140)
+    Stepper("Buff size", "efBuffSize", 8, 60, 2, Refresh, nil, 140)
+    Choice("Buff corner", "efBuffPos", Refresh, IsList, 140, 150)
+
+    Begin(right)
+    Heading("Colors")
+    Color("Tanked", "tank")
+    Color("Untanked", "loose")
+    Color("Crowd controlled", "cc")
+    Color("Idle", "idle")
+    Color("Background", "back")
+    Color("Border", "border")
+    Heading("Font and texture")
+    Choice("Font", "efFont", Refresh, nil, 140, 150)
+    Stepper("Text size", "efFontSize", 6, 24, 1, Refresh, nil, 200)
+    Choice("Bar texture", "efTexture", Refresh, nil, 140, 150)
+    Heading("Labels")
+    LabelText("Left (square: line 1)", "efSqLeft")
+    LabelText("Right (square: line 2)", "efSqRight")
+    Note("Use [name], [level], [%], [health], [maxhealth], [target], [type] and [threat] (yours, in"
+      .. " percent).")
+    Note("For example, " .. Key("[%]%") .. " shows 100%, and " .. Key("[health] ([%]%)") .. " shows 12,000 (100%).")
+  end
+
+  ------------------------------------------------------------------------------
   -- Looter: its settings (left); what it counts (right).
   ------------------------------------------------------------------------------
   do
@@ -1621,8 +1751,8 @@ function ns.BuildOptions()
       Key("Auctionator total") .. ": looted gold plus the Auctionator price of your items, and trades.",
       Key("Paused windows") .. ": items aren't counted while a vendor, mail, bank, guild bank or auction house"
         .. " window is open, since what you buy or take out isn't loot.",
-      Key("Per hour") .. ": the Auctionator total over the time counted, or the vendor total without Auctionator. Paused"
-        .. " time doesn't count.",
+      Key("Per hour") .. ": the Auctionator total over the time counted, or the vendor total without Auctionator."
+        .. " Paused time doesn't count.",
     })
     Heading("Credits")
     Text("Counts the way MoneyLooter by Will0w7 does (MIT license).")
@@ -1646,11 +1776,11 @@ function ns.BuildOptions()
   })
 
   ------------------------------------------------------------------------------
-  -- FAA Versions: the list fills the rest of the page (see Versions.lua).
+  -- Version Check: the list fills the rest of the page (see Versions.lua).
   ------------------------------------------------------------------------------
   do
-    Begin(pages.versions)
-    Heading("FAA versions in your group")
+    Begin(NewPage("versions"))
+    Heading("Versions in your group")
     local counts = Text("")
     local versions = ns.BuildVersions(page, BOX, counts)
     Place(versions, 8, 0, true)
@@ -1660,8 +1790,8 @@ function ns.BuildOptions()
     note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
     note:SetJustifyH("LEFT")
     note:SetTextColor(RGB("muted"))
-    note:SetText("Opening this tab asks everyone's FAA, so answers take a few seconds; during boss fights they wait"
-      .. " until the fight ends. Reopen it to ask again.")
+    note:SetText("FAA versions take a few seconds to come in; reopen this page to ask again. DBM versions come from"
+      .. " your own DBM, which gets them when someone joins. Both wait during boss fights.")
   end
 
   ------------------------------------------------------------------------------
@@ -1669,15 +1799,7 @@ function ns.BuildOptions()
   -- changes (ns.CHANGELOG, see Changelog.lua) in a scrolling page in place of
   -- the tabs. Clicking a sidebar row goes back.
   ------------------------------------------------------------------------------
-  local log = CreateFrame("Frame", nil, opt)
-  log:SetPoint("TOPLEFT", NAV_W + 18, -HEAD_H - 14)
-  log:SetPoint("BOTTOMRIGHT", -18, 16)
-  log:Hide()
-  pages.changelog = log
-  local logButton = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
-  logButton:SetSize(100, 22)
-  logButton:SetText("Change Log")
-  logButton:SetPoint("RIGHT", head, "RIGHT", -40, 0)
+  local log = NewPage("changelog")
   local SECTIONS = { { "added", "New" }, { "changed", "Changed" }, { "removed", "Removed" }, { "fixed", "Fixed" } }
   local scroll = CreateFrame("ScrollFrame", nil, log, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT")
@@ -1712,9 +1834,9 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Sidebar: a row per tab. The selected row has the selected background and
-  -- an accent bar on its left. The tabs under Raid Tools (see ns.TABS) are
-  -- indented below a row of that name, which folds them up and back out; while
-  -- folded, it is marked when one of them is open.
+  -- an accent bar on its left. A group's tabs (see ns.TABS) are
+  -- indented below a row with its name, which folds them up and back out;
+  -- while folded, it is marked when one of them is open.
   ------------------------------------------------------------------------------
   local nav = opt:CreateTexture(nil, "BACKGROUND", nil, 1)
   nav:SetPoint("TOPLEFT", INSET, -HEAD_H)
@@ -1727,44 +1849,46 @@ function ns.BuildOptions()
   navLine:SetWidth(1)
   navLine:SetColorTexture(RGB("border"))
 
-  local rows = {} -- top to bottom; each has key (nil for Raid Tools) and sub (true when under it)
-  local group, fold -- the Raid Tools row and its plus or minus sign
+  local rows = {} -- top to bottom; each has key (nil for a group) and group (the name of the one it is under)
+  local groups = {} -- [name] = the group's row, with fold, its plus or minus sign
   local shown -- the key of the page that is open
 
   -- Places the sidebar's rows and marks the open page's.
   local function DrawNav()
-    local y, inGroup = HEAD_H + 8, false
+    local y, openGroup = HEAD_H + 8, nil
     for _, r in ipairs(rows) do
       local on = r.key == shown
-      inGroup = inGroup or r.sub and on
-      r:SetShown(not (r.sub and db.navClosed))
+      if on then openGroup = r.group end
+      r:SetShown(not (r.group and db.navFolded[r.group]))
       if r:IsShown() then
         r:SetPoint("TOPLEFT", INSET, -y)
         y = y + r:GetHeight()
       end
       r:Mark(on)
     end
-    group:Mark(inGroup and db.navClosed)
-    fold:SetTexture("Interface\\Buttons\\UI-" .. (db.navClosed and "Plus" or "Minus") .. "Button-Up")
+    for name, r in pairs(groups) do
+      local folded = db.navFolded[name] or false
+      r:Mark(folded and openGroup == name)
+      r.fold:SetTexture("Interface\\Buttons\\UI-" .. (folded and "Plus" or "Minus") .. "Button-Up")
+    end
   end
 
-  -- Shows page key (a tab or the change log), unfolding Raid Tools if its row
-  -- is there.
+  -- Shows page key (see NewPage), unfolding the group it is
+  -- under.
   Select = function(key)
     shown = key
     for k, p in pairs(pages) do p:SetShown(k == key) end
     for _, r in ipairs(rows) do
-      if r.sub and r.key == key then db.navClosed = false end
+      if r.group and r.key == key then db.navFolded[r.group] = nil end
     end
     DrawNav()
   end
-  logButton:SetScript("OnClick", function() Select("changelog") end)
 
-  -- Adds a row labelled text; sub rows are indented and smaller.
-  local function NavRow(text, key, sub, onClick)
+  -- Adds a row labelled text; one under a group is indented and smaller.
+  local function NavRow(text, key, under, onClick)
     local r = CreateFrame("Button", nil, opt)
-    r:SetSize(NAV_W - INSET, sub and 22 or 28)
-    r.key, r.sub = key, sub or false
+    r:SetSize(NAV_W - INSET, under and 22 or 28)
+    r.key, r.group = key, under
     r.bg = r:CreateTexture(nil, "BACKGROUND", nil, 2)
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(RGB("active"))
@@ -1776,9 +1900,9 @@ function ns.BuildOptions()
     r:SetHighlightTexture(WHITE)
     r:GetHighlightTexture():SetVertexColor(RGB("active", 0.6))
     r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    r.label:SetPoint("LEFT", sub and 28 or 16, 0)
+    r.label:SetPoint("LEFT", under and 28 or 16, 0)
     r.label:SetText(text)
-    if not sub then
+    if not under then
       -- The game's fonts have no bold weight: 2 points larger with a thin outline.
       local file, size = r.label:GetFont()
       r.label:SetFont(file, size + 2, "OUTLINE")
@@ -1793,16 +1917,18 @@ function ns.BuildOptions()
     return r
   end
   for _, info in ipairs(TABS) do
-    if info[3] and not group then
-      group = NavRow("Raid Tools", nil, false, function()
-        db.navClosed = not db.navClosed
+    local name = info[3]
+    if name and not groups[name] then
+      local group = NavRow(name, nil, nil, function()
+        db.navFolded[name] = not db.navFolded[name] or nil
         DrawNav()
       end)
-      fold = group:CreateTexture(nil, "ARTWORK")
-      fold:SetSize(14, 14)
-      fold:SetPoint("RIGHT", -8, 0)
+      group.fold = group:CreateTexture(nil, "ARTWORK")
+      group.fold:SetSize(14, 14)
+      group.fold:SetPoint("RIGHT", -8, 0)
+      groups[name] = group
     end
-    NavRow(info[2], info[1], info[3], function() Select(info[1]) end)
+    NavRow(info[2], info[1], name, function() Select(info[1]) end)
   end
 
   Select("general")
@@ -1818,6 +1944,7 @@ end
 --   /faa tanks      choose main tanks
 --   /faa cd         turn the raid cooldown tracker on or off
 --   /faa runs       open or close the Instance Tracker window
+--   /faa enemies    turn Enemy Frames on or off
 --   /faa pull [n]   pull timer of n seconds (the Mark Bar setting when left
 --                   out; 0 cancels)
 -- SLASH_FAA1 and SlashCmdList.FAA are globals the game requires.
@@ -1842,9 +1969,12 @@ SlashCmdList.FAA = function(msg)
     ns.ToggleCooldowns()
   elseif cmd == "runs" then
     ns.ToggleTracker()
+  elseif cmd == "enemies" then
+    ns.ToggleEnemies()
   elseif cmd == "pull" then
     C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
   else
-    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs, /faa pull [seconds]")
+    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs,"
+      .. " /faa enemies, /faa pull [seconds]")
   end
 end

@@ -2,6 +2,26 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.4.0 (2026-12-26)
+
+### Added
+- **Enemy Frames** (new in the sidebar of `/faa`, off by default): a compact list of the enemies you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.
+- Enemy Frames: each enemy has its health, raid mark, casts, crowd control with time left, and up to 5 debuffs and 5 buffs, yours first. Hover one for its level, type, target and every debuff and buff.
+- Enemy Frames: an enemy glows while it casts a spell that can be interrupted.
+- Enemy Frames: prefer raid-frame style squares? Turn off "Compact list" on the General page.
+- Enemy Frames: your focus can show above the others (off by default).
+- Enemy Frames > Config: size, spacing, font, colors, labels (such as health as 100% or 12,000 (100%)), and which debuffs and buffs show. "Show test enemies" on the General page lets you set it up without a fight.
+- Enemy Frames: gray (low-level) enemies show too, unless you turn that off.
+- `/faa enemies` turns Enemy Frames on or off, and the minimap icon's clicks can too.
+- Version Check: also shows everyone's versions of **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. It works for players without FAA too, but you need DBM yourself.
+
+### Changed
+- Options: FAA Versions is now the Version Check button at the top right, next to Change Log, instead of a page under Raid Tools.
+- Options: General is now two pages, Information and Config. Under Raid Tools, Notes is first and Import/Export last.
+
+### Fixed
+- Cooldowns: no more "No seed", "No Ankh" or "No Symbol" for players with Reagent Economy in the Legacy Tree. They need this version too.
+
 ## 2.3.2 (2026-12-25)
 
 ### Changed

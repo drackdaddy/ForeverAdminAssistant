@@ -5,10 +5,10 @@ local db = ns.db
 -- Minimap icon
 -- A round button on the minimap's edge with the FAA logo. Left-click and
 -- right-click, each with or without Shift, open the window picked for them on
--- the General tab (see ns.MINIMAP_CLICKS and ns.WINDOWS). Drag: move it around
+-- General > Config (see ns.MINIMAP_CLICKS and ns.WINDOWS). Drag: move it around
 -- the edge; the spot is saved as an angle. Built from plain textures with the
 -- game's own minimap button art, so it needs no library. Hidden with "Show
--- minimap icon" on the General tab.
+-- minimap icon" under General > Config.
 -- Events: none
 -- SavedVariables: minimapOff, minimapAngle, minimapLeft, minimapRight,
 --   minimapShiftLeft, minimapShiftRight
@@ -35,7 +35,7 @@ local function FollowCursor()
   Place()
 end
 
--- Applies the minimap settings; used when built and from the General tab.
+-- Applies the minimap settings; used when built and from General > Config.
 function ns.RefreshMinimap()
   Place()
   button:SetShown(not db.minimapOff)

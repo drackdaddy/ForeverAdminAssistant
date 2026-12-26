@@ -7,10 +7,11 @@
   bar with pull timer and ready check (MarksBar), mouseover auto marking
   (AutoMark), Buff Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
-  (Inspection), a list of the group's FAA versions (Versions), a raid cooldown
+  (Inspection), a list of the group's FAA and DBM versions
+  (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
-  session gold tracker (Looter), a minimap icon (Minimap) and the options
-  window (Options).
+  session gold tracker (Looter), a list of the enemies you fight
+  (EnemyFrames), a minimap icon (Minimap) and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -41,7 +42,7 @@ local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
   minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
   minimapShiftLeft = "options", minimapShiftRight = "tracker",
-  navClosed = false, -- the options sidebar's Raid Tools group is folded up
+  navFolded = {}, -- the options sidebar's groups that are folded up: [name] = true
   -- Invites
   inviteOn = false, inviteWords = { "inv", "invite" }, inviteExact = true, -- keywords, stored lower case
   inviteFrom = "guild", inviteRaid = true, -- who may use them; convert to raid when the party is full
@@ -98,19 +99,40 @@ local defaults = {
   lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 474 },
   lootTrades = false, -- count what you trade away and get in trades
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
+  -- Enemy Frames (see EnemyFrames.lua)
+  efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
+  efCompact = true, efListWidth = 200, -- a list instead of squares; px
+  efTrivial = true, -- also enemies that are gray to you
+  efCC = true, -- crowd control icons
+  efFocusTop = false, -- your focus comes first, above the others
+  efTip = true, efTipClass = true, -- mouseover tooltip; its target in class color
+  efLocked = false, efHideTitle = true, -- efHideTitle: while locked
+  efMax = 20, efPer = 5, -- enemies; squares in a row
+  efSqWidth = 100, efSqHeight = 62, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
+  efDebuffMine = false, -- only your own debuffs show
+  efDebuffMax = 5, efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", -- how many, px, a square's corner
+  efBuffMax = 5, efBuffSize = 12, efBuffPos = "TOPRIGHT",
+  efFont = "game", efFontSize = 10, efTexture = "blizzard",
+  efColors = { tank = { 0, 0.8, 0.2, 1 }, loose = { 0.9, 0.1, 0.1, 1 }, cc = { 0, 0.6, 0.9, 1 },
+    idle = { 0.8, 0.8, 0.4, 1 }, back = { 0, 0, 0, 0.6 }, border = { 0.6, 0.6, 0.6, 0.9 } }, -- r, g, b, opacity
+  efSqLeft = "[name]", efSqRight = "[%]%", -- the labels' text
+  efPos = { x = 300, y = 600 },
   -- Combat logging
   logOn = false, logDungeons = false, logStarted = false, -- logStarted: FAA turned logging on
 }
 
--- The options window's tabs (key, name, true when under Raid Tools), in
--- sidebar order.
+-- The options window's tabs, in sidebar order: key, name, the group it is
+-- under (nil for none) and, when the name says too little without its group,
+-- its name in lists. A group's tabs must follow each other.
 ns.TABS = {
-  { "general", "General" },
-  { "invites", "Invites", true }, { "loot", "Auto Set", true }, { "notes", "Notes", true },
-  { "noteio", "Import/Export", true },
-  { "inspection", "Inspection", true }, { "cooldowns", "Cooldowns", true }, { "logging", "Logging", true },
-  { "versions", "FAA Versions", true },
-  { "tools", "Mark Bar" }, { "marking", "Auto Mark" }, { "tracker", "Instance Tracker" }, { "looter", "Looter" },
+  { "general", "Information", "General", "General Information" }, { "config", "Config", "General", "General Config" },
+  { "notes", "Notes", "Raid Tools" }, { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
+  { "inspection", "Inspection", "Raid Tools" }, { "cooldowns", "Cooldowns", "Raid Tools" },
+  { "logging", "Logging", "Raid Tools" }, { "noteio", "Import/Export", "Raid Tools" },
+  { "tools", "Mark Bar" }, { "marking", "Auto Mark" },
+  { "enemies", "General", "Enemy Frames", "Enemy Frames" },
+  { "enemylook", "Config", "Enemy Frames", "Enemy Frames Config" },
+  { "tracker", "Instance Tracker" }, { "looter", "Looter" },
 }
 
 -- What a click on the minimap icon can open: key, name, and the ns function
@@ -119,7 +141,8 @@ ns.WINDOWS = {
   { "options", "Options", "ToggleOptions" }, { "notes", "Notes", "ToggleNotes" },
   { "buffs", "Buff Inspection", "OpenBuffCheck" }, { "gear", "Gear Inspection", "OpenInspect" },
   { "cooldowns", "Cooldowns", "ToggleCooldowns" }, { "tracker", "Instance Tracker", "ToggleTracker" },
-  { "looter", "Looter", "ToggleLooter" }, { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
+  { "looter", "Looter", "ToggleLooter" }, { "enemies", "Enemy Frames", "ToggleEnemies" },
+  { "tanks", "Main Tanks", "OpenMainTanks" }, { "none", "Nothing" },
 }
 -- The clicks: setting, name.
 ns.MINIMAP_CLICKS = {
@@ -127,16 +150,30 @@ ns.MINIMAP_CLICKS = {
   { "minimapShiftLeft", "Shift + left-click" }, { "minimapShiftRight", "Shift + right-click" },
 }
 
+local CORNERS = { { "TOPLEFT", "Top left" }, { "TOPRIGHT", "Top right" }, { "BOTTOMLEFT", "Bottom left" },
+  { "BOTTOMRIGHT", "Bottom right" } }
+
 -- Choice lists: saved value and display name. Used by validation and dropdowns.
 ns.LISTS = {
   minimapLeft = ns.WINDOWS, minimapRight = ns.WINDOWS, minimapShiftLeft = ns.WINDOWS, minimapShiftRight = ns.WINDOWS,
-  barLogo = ns.TABS,
+  barLogo = {}, -- filled below
   inviteFrom = { { "anyone", "Anyone" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   acceptFrom = { { "off", "Never" }, { "guild", "Guild members" }, { "guildfriends", "Guild and friends" } },
   lootItems = { { "below", "Below" }, { "right", "Right" }, { "left", "Left" }, { "hide", "Hidden" } },
   itStats = { { "off", "Nowhere" }, { "self", "Only to me" }, { "group", "Party chat" } },
+  efDebuffPos = CORNERS, efBuffPos = CORNERS,
+  -- The third value is the file ("game" font: the game's own, for any language).
+  efFont = { { "game", "Game default" }, { "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
+    { "arial", "Arial Narrow", "Fonts\\ARIALN.TTF" }, { "morpheus", "Morpheus", "Fonts\\MORPHEUS.ttf" },
+    { "skurri", "Skurri", "Fonts\\skurri.ttf" } },
+  efTexture = { { "blizzard", "Blizzard", "Interface\\TargetingFrame\\UI-StatusBar" },
+    { "raid", "Raid frames", "Interface\\RaidFrame\\Raid-Bar-Hp-Fill" },
+    { "skills", "Skill bar", "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" },
+    { "flat", "Flat", "Interface\\Buttons\\WHITE8X8" } },
   amModifier = { { "ALT", "Alt" }, { "CTRL", "Ctrl" }, { "SHIFT", "Shift" }, { "OFF", "Off" } },
 }
+
+for i, tab in ipairs(ns.TABS) do ns.LISTS.barLogo[i] = { tab[1], tab[4] or tab[2] } end
 
 local db = {}
 ns.db = db
@@ -625,6 +662,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
     ns.BuildCooldowns()
     ns.BuildLooter()
     ns.BuildTracker()
+    ns.BuildEnemies()
     ns.BuildOptions()
     ns.BuildMinimap()
     for name in pairs(handlers) do

@@ -10,8 +10,9 @@ local db = ns.db
 -- moved in combat unless locked (cdLocked).
 -- Where the times come from:
 --   FAA users: each FAA reads its own player's cooldowns (talents included),
---     reagents (seed, Ankh, soulstone, Symbol of Divinity) and soulstone
---     target, and sends them to the group (addon message CD) when they change
+--     reagents (seed, Ankh, soulstone, Symbol of Divinity; not the ones the
+--     Legacy Tree's Reagent Economy makes free) and soulstone target, and
+--     sends them to the group (addon message CD) when they change
 --     and when someone asks (CR, see ns.Ask in Core.lua), and asks for
 --     everyone's on joining a group. Every FAA user sends them, tracker on or
 --     not, so the leader sees them. CD also carries the sender's FAA version.
@@ -41,9 +42,9 @@ local db = ns.db
 -- ready), with the holders in its tooltip. Names the game keeps
 -- secret in combat are taken from the roster read before the fight.
 -- Events: GROUP_ROSTER_UPDATE, PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED,
---   SPELLS_CHANGED, UNIT_SPELLCAST_SENT, UNIT_SPELLCAST_SUCCEEDED, and
---   SPELL_UPDATE_COOLDOWN and BAG_UPDATE_DELAYED (out of combat, and only
---   when you know a tracked spell)
+--   SPELLS_CHANGED, TRAIT_CONFIG_UPDATED, UNIT_SPELLCAST_SENT,
+--   UNIT_SPELLCAST_SUCCEEDED, and SPELL_UPDATE_COOLDOWN and
+--   BAG_UPDATE_DELAYED (out of combat, and only when you know a tracked spell)
 -- SavedVariables: cdOn, cdGroupOnly, cdLocked, cdCompact, cdPos, cdTrack
 --------------------------------------------------------------------------------
 -- Tracked spells, in the window's order: key (saved in cdTrack and sent in
@@ -87,6 +88,8 @@ for _, e in ipairs(SPELLS) do
   for _, id in ipairs(e.ids) do BY_ID[id] = e end
 end
 
+local REAGENT_ECONOMY = 1225503 -- the Legacy Tree passive's spell ID
+
 local W, W_COMPACT, PAD, HEAD_H, LINE_H, INDENT = 230, 180, 8, 18, 14, 18
 local mine = {} -- [key] = { ends, nr, target }: your known tracked spells (ends: GetTime(), 0 when ready)
 local known = {} -- { e, id }: the tracked spells you know (id: the rank or Create Soulstone you know)
@@ -114,8 +117,24 @@ end
 --------------------------------------------------------------------------------
 -- Your own cooldowns, sent to the group
 --------------------------------------------------------------------------------
--- Whether you carry what e needs: a soulstone, or the reagent of a rank you
--- know (any rank, as each takes its own seed).
+-- Whether you learned Reagent Economy in the Legacy Tree: your spells need no
+-- reagents that vendors sell. Points not applied yet don't count.
+local function NeedsNoReagents()
+  local tree = Constants.LegacyConsts.LEGACY_TREE_PROGRESSION_ID
+  local config = C_Traits.GetConfigIDByTreeID(tree)
+  for _, nodeID in ipairs(config and C_Traits.GetTreeNodes(tree) or {}) do
+    local node = C_Traits.GetNodeInfo(config, nodeID)
+    for _, entryID in ipairs(node and node.entryIDsWithCommittedRanks or {}) do
+      local entry = C_Traits.GetEntryInfo(config, entryID)
+      local info = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+      if info and info.spellID == REAGENT_ECONOMY then return true end
+    end
+  end
+  return false
+end
+
+-- Whether you have what e needs: a soulstone, or the reagent of a rank you know
+-- (any rank, as each takes its own seed) unless you need none.
 local function HasReagent(e)
   if e.items then
     for _, item in ipairs(e.items) do
@@ -123,11 +142,12 @@ local function HasReagent(e)
     end
     return false
   end
-  if type(e.reagent) ~= "table" then return not e.reagent or C_Item.GetItemCount(e.reagent) > 0 end
+  if not e.reagent then return true end
+  if type(e.reagent) ~= "table" then return C_Item.GetItemCount(e.reagent) > 0 or NeedsNoReagents() end
   for id, item in pairs(e.reagent) do
     if IsPlayerSpell(id) and C_Item.GetItemCount(item) > 0 then return true end
   end
-  return false
+  return NeedsNoReagents()
 end
 
 -- The GetTime() your cooldown of e (known as spell id) ends, 0 when ready, or
@@ -615,6 +635,7 @@ function ns.BuildCooldowns()
     ReadKnown()
     ScanSoon()
   end)
+  ns.On("TRAIT_CONFIG_UPDATED", ScanSoon) -- Legacy Tree points applied
   ns.On("SPELL_UPDATE_COOLDOWN", ScanSoon, true)
   ns.On("BAG_UPDATE_DELAYED", ScanSoon, true)
   -- Who your soulstone goes on: the game names the target when the cast starts.

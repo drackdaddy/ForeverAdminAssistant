@@ -2,9 +2,9 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon. Invites, Auto Set, Notes, Inspection, Cooldowns, Logging and FAA Versions are under **Raid Tools** in the sidebar; click it to fold them up.
+Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has **Information** (what FAA does, the Discord link) and **Config** (slash commands, the minimap icon), and **Enemy Frames** has **General** and **Config**; click a group to fold it up.
 
-The minimap icon has four clicks, and you pick what each one opens on the **General** tab: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
+The minimap icon has four clicks, and you pick what each one opens under **General** > **Config**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
 ## Features at a glance
 
@@ -14,8 +14,9 @@ The minimap icon has four clicks, and you pick what each one opens on the **Gene
 - [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
+- [Enemy Frames](#enemy-frames): a list of the enemies you're fighting, colored by who has each one
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
-- [FAA Versions](#faa-versions): who in your group has FAA, and whose is out of date
+- [Version Check](#version-check): who in your group has FAA and DBM, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
 - [Looter](#looter): how much gold you make in a session
 - [Combat logging](#combat-logging): turns on and off by itself
@@ -112,6 +113,31 @@ Hold **Alt** and left-click a mob to mark it. Change the modifier (Alt, Ctrl or 
 
 The game allows one mark per click.
 
+## Enemy Frames
+
+A compact list of the enemies your group is fighting, one thin line each. It's off by default: turn it on under **Enemy Frames** > **General**, with `/faa enemies`, or with a minimap click.
+
+- **Colors:** green when a tank (or a pet) has the enemy, red when someone else does, blue when it's in combat without a target (usually crowd controlled), and yellow when it's idle. You can change them all.
+- **Tanks** are players with the tank role or set as main tank. In a group without one, everything you fight is red. Solo, everything you fight is green.
+- **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
+- **List or squares:** untick **Compact list** on General for squares like the raid frames' instead. **List width** is under it.
+- **Casts:** in the list, a strip fills under the line and the spell's name takes the right label's place. Squares have a cast bar with the name.
+- **Glow:** an enemy's line or square glows gold while it casts a spell that can be interrupted, whether or not your own interrupt is ready.
+- **Debuffs and buffs:** up to 5 of each, with their time left and stacks: yours first, then ones you can apply, then the rest. The list has debuffs beside it on the right and buffs on the left, so it stays clear of the screen's edges by the room they need. Squares have debuffs at the bottom right and buffs at the top right.
+- **Show your focus on top** (General, off by default) puts your focus on a line of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
+- **Raid marks** show on the left.
+- **Crowd control:** the icon and time left of the longest crowd control on the enemy.
+- **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
+- **Labels** (Config): pick the text on the left and on the right (on squares, the left of the first line and the right of the second), using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`. For example, `[%]%` shows 100%, and `[health] ([%]%)` shows 12,000 (100%).
+- **Only my debuffs** (Config, off by default) shows just the debuffs you put on the enemy. Everyone else's are in the tooltip.
+- **Number, size and corner of debuffs and buffs** (Config): pick how many of each show (0 to 5), and make the icons bigger or smaller. The tooltip still lists them all. In the list they're never higher than the line; a bigger text size makes lines higher. On squares you also pick a corner for each kind. There they stay inside the square and behind the text, so with bigger icons fewer fit; a wider square fits more. If you pick the same corner for both, the buffs go above or below the debuffs.
+- **Look** (Config): number, size and spacing, squares in a row and their size, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
+
+Good to know:
+
+- Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
+- The game doesn't let addons count who targets an enemy in a raid, so there's no count.
+
 ## Raid cooldowns
 
 A small window that shows, for each cooldown you track, who in the group has it and when it's ready. It's off by default: turn it on from the **Cooldowns** tab or with `/faa cd`.
@@ -126,7 +152,7 @@ Where the times come from:
 
 | Player | What FAA knows |
 | --- | --- |
-| Runs FAA 1.0.3 or later | Their own FAA sends their exact cooldowns (talents included), missing reagents and soulstone target. |
+| Runs FAA 1.0.3 or later | Their own FAA sends their exact cooldowns (talents included), missing reagents and soulstone target. From 2.4.0, seeds, Ankhs and Symbols don't count as missing for players with **Reagent Economy** in the Legacy Tree. |
 | Doesn't run FAA | A cast the game shows starts the spell's usual cooldown, marked `~` (talents can make it shorter). Who has a spell is worked out from class, level and race; talent spells (Mana Tide, Power Infusion, Last Stand) appear once used. |
 
 Good to know:
@@ -135,9 +161,14 @@ Good to know:
 - During boss fights the game holds addon messages, so updates from FAA users arrive when the fight ends. Casts the game shows still count right away.
 - Dead or offline players don't count as ready. Reincarnation still counts while the shaman is dead.
 
-## FAA Versions
+## Version Check
 
-The **FAA Versions** tab of the options lists everyone in your group with the FAA version they run: out-of-date players first, then those without FAA, then everyone who's current. Opening the tab asks everyone's FAA, so answers take a few seconds; reopen it to ask again. During boss fights answers wait until the fight ends.
+The **Version Check** button at the top right of the options lists everyone in your group with their versions of FAA, **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. Out-of-date players come first, then those missing something, then everyone who's current.
+
+- **Green** is the same as yours or newer, **orange** is older, and **-** means none was seen.
+- **FAA:** opening the page asks everyone's FAA, so answers take a few seconds; reopen it to ask again.
+- **DBM:** you need DBM yourself. Every DBM tells the group its versions when someone joins, and FAA reads them from your DBM, so players without FAA show too. If you don't have DBM - Forever and Vanilla, others' versions show but aren't compared.
+- During boss fights new answers wait until the fight ends.
 
 ## Instance Tracker
 
@@ -192,6 +223,7 @@ Logging turns on in raids (and in dungeons, if you choose) and off when you leav
 | `/faa tanks` | Choose main tanks |
 | `/faa cd` | Turn the cooldown tracker on or off |
 | `/faa runs` | Open or close the Instance Tracker |
+| `/faa enemies` | Turn Enemy Frames on or off |
 | `/faa pull 10` | Pull timer in seconds (0 cancels) |
 
 ## Markdown in notes
@@ -225,11 +257,12 @@ Forever has no realms. Every character has a first name and a surname, and only 
 - Notes and other addon messages go out in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait.
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
+- Enemy Frames hands secret names, health, marks, casts, debuffs and buffs straight to the game's own text, bars and icons to show, and never reads them.
 - The marks bar uses secure buttons, so moving, resizing, showing or hiding it waits until combat ends.
 
 ## Bugs, features and questions
 
-Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also on the General tab in game).
+Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also under General > Information in game).
 
 ## Credits
 
