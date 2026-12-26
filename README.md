@@ -150,7 +150,7 @@ Where the times come from:
 
 | Player | What FAA knows |
 | --- | --- |
-| Runs FAA 1.0.3 or later | Their own FAA sends their exact cooldowns (talents included), missing reagents and soulstone target. |
+| Runs FAA 1.0.3 or later | Their own FAA sends their exact cooldowns (talents included), missing reagents and soulstone target. From 2.4.0, seeds, Ankhs and Symbols don't count as missing for players with **Reagent Economy** in the Legacy Tree. |
 | Doesn't run FAA | A cast the game shows starts the spell's usual cooldown, marked `~` (talents can make it shorter). Who has a spell is worked out from class, level and race; talent spells (Mana Tide, Power Infusion, Last Stand) appear once used. |
 
 Good to know:
