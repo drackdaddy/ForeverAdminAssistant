@@ -12,8 +12,8 @@ local db = ns.db
 -- Squares: health in the color of the mob's status, two labels, the raid mark,
 -- crowd control, a cast bar, and debuffs and buffs: each has a corner, a size
 -- and how many show at most, if they fit. The game sorts them: yours first, then
--- those you can apply, then the rest. The tooltip lists them all. Squares fill a
--- grid, efPer in a row.
+-- those you can apply, then the rest; with efDebuffMine, only your debuffs show.
+-- The tooltip lists them all. Squares fill a grid, efPer in a row.
 -- Focus on top (efFocusTop): your focus comes first, on a line of its own above
 -- the others. It needs no nameplate, and shows while alive and attackable. It
 -- also stays in its usual spot where the game doesn't let addons tell which
@@ -37,9 +37,9 @@ local db = ns.db
 --   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED
 -- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efCC, efTip,
 --   efTipClass, efLocked, efHideTitle, efMax, efSqWidth, efSqHeight,
---   efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax, efBuffSize, efBuffPos,
---   efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
---   efSqLeft, efSqRight, efPos
+--   efDebuffMine, efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax,
+--   efBuffSize, efBuffPos, efPer, efGap, efPad, efScale, efFont, efFontSize,
+--   efTexture, efColors, efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
 local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
@@ -384,6 +384,7 @@ local function PlaceAuras(row, bar)
     end
     past = fit > 0 and db.efDebuffPos == db.efBuffPos and size + 1 or 0
   end
+  row.debuffs.list:SetAuraGroupFilterString("debuffs", db.efDebuffMine and "HARMFUL|PLAYER" or "HARMFUL")
 end
 
 -- Lays out row's square from the settings (see Position for where it goes):

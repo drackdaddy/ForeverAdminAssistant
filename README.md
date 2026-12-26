@@ -127,6 +127,7 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
 - **Labels** (Config): pick the text on the left of the first line and the right of the second, using `[name]`, `[level]`, `[%]`, `[health]`, `[maxhealth]`, `[target]`, `[type]` and `[threat]`. For example, `[%]%` shows 100%, and `[health] ([%]%)` shows 12,000 (100%).
+- **Only my debuffs** (Config, off by default) shows just the debuffs you put on the enemy. Everyone else's are in the tooltip.
 - **Number, size and corner of debuffs and buffs** (Config): pick how many of each show (0 to 5), make the icons bigger or smaller, and pick a corner for each kind. The tooltip still lists them all. They stay beside each other inside the square, so with bigger icons fewer fit; a wider square fits more. Icons go behind the text. If you pick the same corner for both, the buffs go above or below the debuffs.
 - **Look** (Config): number, size and spacing, squares in a row, scale, font, texture, colors and background. **Show test enemies** on General lets you set it up without a fight.
 

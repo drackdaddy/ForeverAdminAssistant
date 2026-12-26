@@ -108,6 +108,7 @@ local defaults = {
   efLocked = false, efHideTitle = true, -- efHideTitle: while locked
   efMax = 20, efPer = 5, -- squares; squares in a row
   efSqWidth = 100, efSqHeight = 62, efGap = 2, efPad = 5, efScale = 100, -- px, then percent
+  efDebuffMine = false, -- only your own debuffs on the squares
   efDebuffMax = 5, efDebuffSize = 18, efDebuffPos = "BOTTOMRIGHT", -- how many, px, corner
   efBuffMax = 5, efBuffSize = 12, efBuffPos = "TOPRIGHT",
   efFont = "game", efFontSize = 10, efTexture = "blizzard",
