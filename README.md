@@ -122,6 +122,7 @@ A compact list of the enemies your group is fighting, one thin line each. It's o
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **List or squares:** untick **Compact list** on General for squares like the raid frames' instead. **List width** is under it.
 - **Casts:** in the list, a strip fills under the line and the spell's name takes the right label's place. Squares have a cast bar with the name.
+- **Glow:** an enemy's line or square glows gold while it casts a spell that can be interrupted, whether or not your own interrupt is ready.
 - **Debuffs and buffs:** up to 5 of each, with their time left and stacks: yours first, then ones you can apply, then the rest. The list has debuffs beside it on the right and buffs on the left, so it stays clear of the screen's edges by the room they need. Squares have debuffs at the bottom right and buffs at the top right.
 - **Show your focus on top** (General, off by default) puts your focus on a line of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
 - **Raid marks** show on the left.

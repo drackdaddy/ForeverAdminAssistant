@@ -6,11 +6,12 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ### Added
 - **Enemy Frames** (new in the sidebar of `/faa`, off by default): a compact list of the enemies you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.
-- Enemy Frames: each enemy has its health, raid mark, casts, crowd control with time left, and up to 5 debuffs and 5 buffs: yours first, then ones you can apply. Hover one for its level, type, target and every debuff and buff.
+- Enemy Frames: each enemy has its health, raid mark, casts, crowd control with time left, and up to 5 debuffs and 5 buffs, yours first. Hover one for its level, type, target and every debuff and buff.
+- Enemy Frames: an enemy glows while it casts a spell that can be interrupted.
 - Enemy Frames: prefer raid-frame style squares? Turn off "Compact list" on the General page.
 - Enemy Frames: your focus can show above the others (off by default).
 - Enemy Frames > Config: size, spacing, font, colors, labels (such as health as 100% or 12,000 (100%)), and which debuffs and buffs show. "Show test enemies" on the General page lets you set it up without a fight.
-- Enemy Frames: enemies that are gray to you show too, unless you turn that off.
+- Enemy Frames: gray (low-level) enemies show too, unless you turn that off.
 - `/faa enemies` turns Enemy Frames on or off, and the minimap icon's clicks can too.
 - Version Check: also shows everyone's versions of **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. It works for players without FAA too, but you need DBM yourself.
 

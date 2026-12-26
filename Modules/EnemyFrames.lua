@@ -14,7 +14,7 @@ local db = ns.db
 -- crowd control, a cast bar, and debuffs and buffs: each has a size and how many
 -- show at most. The game sorts them: yours first, then those you can apply, then
 -- the rest; with efDebuffMine, only your debuffs show. The tooltip lists them
--- all.
+-- all. It glows while it casts a spell that can be interrupted.
 -- List: everything on one line, as high as the text needs. A cast is a strip
 -- under it, with the spell's name in place of the right label. Debuffs hang off
 -- the window's right and buffs off its left, so they cover no text and take no
@@ -351,6 +351,24 @@ local function NewRow()
     return fs
   end
   row.efSqLeft, row.efSqRight = Label(row.top, "LEFT"), Label(row.top, "RIGHT")
+  -- The glow around the row, under its texts. It pulses on a frame of its own, as
+  -- row.glow's opacity is what shows or hides it (see SetCasting).
+  row.glow = CreateFrame("Frame", nil, row)
+  row.glow:SetPoint("TOPLEFT", -6, 6)
+  row.glow:SetPoint("BOTTOMRIGHT", 6, -6)
+  row.glow:SetFrameLevel(row:GetFrameLevel() + 8)
+  local light = CreateFrame("Frame", nil, row.glow, "BackdropTemplate")
+  light:SetAllPoints()
+  light:SetBackdrop({ edgeFile = "Interface\\TutorialFrame\\UI-TutorialFrame-CalloutGlow", edgeSize = 10 })
+  light:SetBorderBlendMode("ADD")
+  local pulse = light:CreateAnimationGroup()
+  pulse:SetLooping("BOUNCE")
+  local alpha = pulse:CreateAnimation("Alpha")
+  alpha:SetFromAlpha(0.4)
+  alpha:SetToAlpha(1)
+  alpha:SetDuration(0.4)
+  light:SetScript("OnShow", function() pulse:Play() end)
+  row.glow:Hide()
   row.castName = Label(row.top, "LEFT")
   row.ccSpot, row.ccBack = CreateFrame("Frame", nil, row), CreateFrame("Frame", nil, row)
   AddCC(row)
@@ -458,10 +476,16 @@ local function PlaceRow(row)
 end
 
 -- Shows whether row's enemy is casting: in the list, the spell's name takes the
--- right label's place.
-local function SetCasting(row, casting)
+-- right label's place. The row glows unless the cast is locked: whether it can't
+-- be interrupted, which may be secret, so the game turns it into an opacity.
+local function SetCasting(row, casting, locked)
   row.casting = casting
   row.efSqRight:SetShown(not (db.efCompact and casting))
+  row.glow:SetShown(casting)
+  if not casting then return end
+  -- The game's own cast bars take nil as interruptible too.
+  if not issecretvalue(locked) and locked == nil then locked = false end
+  row.glow:SetAlphaFromBoolean(locked, 0, 1)
 end
 
 -- Shows what unit (or sample, a test enemy) is casting on row's cast bar. The
@@ -472,21 +496,21 @@ local function DrawCast(row, unit, sample)
     cast:SetMinMaxValues(0, 1)
     cast:SetValue(sample.cast)
     row.castName:SetText(sample.cast > 0 and "Test cast" or "")
-    SetCasting(row, sample.cast > 0)
+    SetCasting(row, sample.cast > 0, sample.locked)
     return
   end
-  local name = UnitCastingInfo(unit)
+  local name, _, _, _, _, _, _, locked = UnitCastingInfo(unit)
   local duration, direction
   if name then
     duration, direction = UnitCastingDuration(unit), Enum.StatusBarTimerDirection.ElapsedTime
   else
-    name = UnitChannelInfo(unit)
+    name, _, _, _, _, _, locked = UnitChannelInfo(unit)
     if name then duration, direction = UnitChannelDuration(unit), Enum.StatusBarTimerDirection.RemainingTime end
   end
   if duration then
     cast:SetTimerDuration(duration, AT_ONCE, direction)
     row.castName:SetText(name)
-    SetCasting(row, true)
+    SetCasting(row, true, locked)
   elseif row.casting ~= false then
     cast:SetMinMaxValues(0, 1)
     cast:SetValue(0)
@@ -670,7 +694,8 @@ function ns.ShowEnemyTest(on)
       local max, percent = 1000 + i * 90, 100 - i * 13 % 90
       test[i] = { name = "Test enemy " .. i, level = 50 + i % 10, type = "Humanoid", target = "Target " .. i,
         maxhealth = max, health = math.floor(max * percent / 100), percent = percent, threat = i * 17 % 100,
-        status = status[(i - 1) % 4 + 1], mark = i <= 8 and 9 - i or nil, cast = i % 3 * 0.35 }
+        status = status[(i - 1) % 4 + 1], mark = i <= 8 and 9 - i or nil, cast = i % 3 * 0.35,
+        locked = i % 2 == 0 }
     end
   end
   ns.RefreshEnemies()

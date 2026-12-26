@@ -1671,6 +1671,7 @@ function ns.BuildOptions()
       Key("Debuffs and buffs") .. ": the number you pick in Config: yours first, then ones you can apply, then the"
         .. " rest. The list has debuffs on its right and buffs on its left. The tooltip has them all, buffs in green.",
       Key("Casts in the list") .. ": the strip under the line fills, and the spell's name replaces the right label.",
+      Key("Glow") .. ": it's casting a spell that can be interrupted.",
       Key("Your focus on top") .. " can also show in its usual spot, as addons can't always tell which nameplate is"
         .. " your focus.",
       Key("Moving it") .. ": drag the window by its title or edge.",
