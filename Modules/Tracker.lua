@@ -929,8 +929,7 @@ local function BuildWindow()
   win.footer:SetJustifyH("LEFT")
   win.footer:SetWordWrap(false)
 
-  win.mine = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
-  win.mine:SetSize(20, 20)
+  win.mine = ns.Switch(win, 16)
   win.mine:SetChecked(db.itMine)
   win.mine:SetScript("OnClick", function(self)
     db.itMine = self:GetChecked()
@@ -939,7 +938,7 @@ local function BuildWindow()
   local label = win.mine:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetPoint("TOPRIGHT", win, "TOPRIGHT", -36, -40)
   label:SetText("This character only")
-  win.mine:SetPoint("RIGHT", label, "LEFT", -2, 0)
+  win.mine:SetPoint("RIGHT", label, "LEFT", -6, 0)
 
   -- The details window is part of the list's: it moves and closes with it.
   side = ns.Window(nil, SIDE_W, 368, "")

@@ -6,7 +6,7 @@ local db = ns.db
 -- The first tab of the inspection window (see Inspection.lua), opened when a
 -- ready check starts: one row per group member
 -- (name in class color, ready check answer and durability), in one of two
--- views, switched with the "Compact view" checkbox at its top right and
+-- views, switched with the "Compact view" switch at its top right and
 -- remembered:
 --   Expanded: a grid with a column for Food, Flask, Elixirs and each class
 --     buff kept on all raid long: Intellect, Fortitude, Spirit, Shadow
@@ -20,7 +20,7 @@ local db = ns.db
 --     when under 5 minutes; hover for its tooltip); a missing one a dim red x.
 --     The Flask and Elixirs cells show the first one with "+n" for more;
 --     hovering lists every flask or elixir that member has.
---   What counts: Food, Flask, Elixirs and Weapon only while ticked as required
+--   What counts: Food, Flask, Elixirs and Weapon only while turned on as required
 --     on the Inspection options tab, and a class's buffs only when someone of
 --     that class is in the group (the other headers are greyed out, their
 --     cells never a red x).
@@ -30,7 +30,7 @@ local db = ns.db
 --     never changed. Without assignments, only as many blessings count as
 --     there are paladins, since each gives a player one (no more than the
 --     blessings that do that player good), and Sanctuary never does.
---     With "Flask or Elixirs" ticked there, the two are one check: a
+--     With "Flask or Elixirs" on there, the two are one check: a
 --     flask passes, and so do buffElixirs elixirs without one.
 --   Compact: a bar of how many of those buffs each member has and, in words,
 --     only the missing ones, each in the giving class's color. A blessing
@@ -576,13 +576,12 @@ function ns.BuildBuffCheck()
   ring:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 3 })
   local close = page:GetParent().close
   close:SetFrameLevel(ring:GetFrameLevel() + 1)
-  -- "Compact view" checkbox at the top right: ticked shows the compact view.
+  -- "Compact view" switch at the top right.
   local toggleLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   toggleLabel:SetPoint("TOPRIGHT", -34, -18)
   toggleLabel:SetText("Compact view")
-  toggle = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-  toggle:SetSize(24, 24)
-  toggle:SetPoint("RIGHT", toggleLabel, "LEFT", -2, 0)
+  toggle = ns.Switch(page, 20)
+  toggle:SetPoint("RIGHT", toggleLabel, "LEFT", -6, 0)
   toggle:SetScript("OnClick", function(self)
     db.buffCompact = self:GetChecked()
     Draw()

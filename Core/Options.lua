@@ -47,7 +47,6 @@ local ICON_GROUPS = {
   { "Classes", { "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid" } },
 }
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
-local SWITCH = "Interface\\AddOns\\" .. addonName .. "\\Assets\\switch" -- on (top half) and off
 
 -- Border and background of the text boxes and lists.
 local BOX = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
@@ -300,42 +299,19 @@ function ns.BuildOptions()
     controls[#controls + 1] = control
   end
 
-  -- Checkbox drawn from get(); set(checked) runs after a click.
+  -- On/off switch drawn from get(); set(on) runs after a click.
   local function Check(label, get, set, disabled)
-    local cb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-    cb:SetSize(26, 26)
-    function cb:Draw() self:SetChecked(get()) end
-    cb:SetScript("OnClick", function(self)
+    local switch = ns.Switch(page, 22)
+    function switch:Draw() self:SetChecked(get()) end
+    switch:SetScript("OnClick", function(self)
       set(self:GetChecked())
       RefreshControls()
     end)
-    -- The checkbox art has a few transparent pixels around the box, so -4
-    -- lines the box up with the text above.
-    AddControl(cb, label, -4, disabled)
+    AddControl(switch, label, 0, disabled)
+    switch.label:SetPoint("LEFT", switch, "RIGHT", 8, 0) -- past the switch, which is wider than LABEL_X
   end
 
-  -- On/off switch, used as Check (the General pages have these).
-  local function Switch(label, get, set, disabled)
-    local sw = CreateFrame("CheckButton", nil, page)
-    sw:SetSize(44, 22)
-    local art = sw:CreateTexture(nil, "ARTWORK")
-    art:SetAllPoints()
-    art:SetTexture(SWITCH)
-    function sw:Draw()
-      local on = get()
-      self:SetChecked(on)
-      art:SetTexCoord(0, 1, on and 0 or 0.5, on and 0.5 or 1)
-      art:SetAlpha(self:IsEnabled() and 1 or 0.4)
-    end
-    sw:SetScript("OnClick", function(self)
-      set(self:GetChecked())
-      RefreshControls()
-    end)
-    AddControl(sw, label, 0, disabled)
-    sw.label:SetPoint("LEFT", sw, "RIGHT", 8, 0) -- wider than a checkbox
-  end
-
-  -- Checkbox for db[key] (true when checked); apply runs after a click.
+  -- Switch for db[key]; apply runs after a click.
   local function Toggle(label, key, apply, disabled)
     Check(label, function() return db[key] end, function(on)
       db[key] = on
@@ -513,7 +489,7 @@ function ns.BuildOptions()
     Command("/faa pull 10", "Pull timer (0 cancels)", 90)
     Begin(right)
     Heading("Minimap icon")
-    Switch("Show minimap icon", function() return not db.minimapOff end, function(on)
+    Check("Show minimap icon", function() return not db.minimapOff end, function(on)
       db.minimapOff = not on
       ns.RefreshMinimap()
     end)
@@ -743,9 +719,8 @@ function ns.BuildOptions()
   local previewLabel = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   previewLabel:SetPoint("RIGHT", helpButton, "LEFT", -16, 0)
   previewLabel:SetText("Preview")
-  local preview = CreateFrame("CheckButton", nil, P, "UICheckButtonTemplate")
-  preview:SetSize(26, 26)
-  preview:SetPoint("RIGHT", previewLabel, "LEFT", -2, 0)
+  local preview = ns.Switch(P, 20)
+  preview:SetPoint("RIGHT", previewLabel, "LEFT", -6, 0)
 
   -- Markdown help: a panel beside the options window, so it can stay open
   -- while you write. Help opens and closes it; it closes with the Notes tab.
@@ -1072,14 +1047,14 @@ function ns.BuildOptions()
   end)
 
   ------------------------------------------------------------------------------
-  -- Import/Export: every note with a checkbox on the left, to export or delete
-  -- the ticked ones; a text box on the right that Export fills (to copy) and
+  -- Import/Export: every note with a switch on the left, to export or delete the
+  -- picked ones; a text box on the right that Export fills (to copy) and
   -- Import reads (see ns.ExportNotes and ns.ImportNotes in Notes.lua).
   ------------------------------------------------------------------------------
   do
     local IO = pages.noteio
     local IO_W, ROW = 250, 22 -- the list's width; its rows' height
-    local picked = {} -- [note id] = true for each ticked note
+    local picked = {} -- [note id] = true for each picked note
     local pickRows = {}
 
     local hint = IO:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -1087,7 +1062,7 @@ function ns.BuildOptions()
     hint:SetPoint("RIGHT", -4, 0)
     hint:SetJustifyH("LEFT")
     hint:SetSpacing(4)
-    hint:SetText("Tick notes to export or delete them. " .. Key("Export") .. " puts them in the box on the right:"
+    hint:SetText("Turn on the notes to export or delete. " .. Key("Export") .. " puts them in the box on the right:"
       .. " press Ctrl+C to copy them. To import, paste exported notes into the box and click " .. Key("Import")
       .. ". An imported note replaces the note you have with the same title.")
 
@@ -1109,19 +1084,19 @@ function ns.BuildOptions()
     textBox:SetPoint("TOPLEFT", IO_W + 16, -70)
     textBox:SetPoint("BOTTOMRIGHT", 0, 34)
 
-    -- Lists every note, ticked as picked says; drops deleted notes from picked.
+    -- Lists every note, turned on as picked says; drops deleted notes from picked.
     local function DrawPicks()
       local ids, still = ns.SortedNotes(), {}
       for i, id in ipairs(ids) do
         local r = pickRows[i]
         if not r then
-          r = CreateFrame("CheckButton", nil, listBody, "UICheckButtonTemplate")
-          r:SetSize(ROW, ROW)
-          r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-          r:SetHitRectInsets(0, -(IO_W - 32 - ROW), 0, 0) -- the note's name is clickable too
+          r = ns.Switch(listBody, 16)
+          r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW - 3)
+          local labelW = IO_W - 32 - 32 - 6 -- the list's inside, less the switch and a gap
+          r:SetHitRectInsets(0, -labelW, -3, -3) -- the note's name is clickable too
           r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-          r.label:SetPoint("LEFT", r, "RIGHT", 2, 0)
-          r.label:SetWidth(IO_W - 32 - ROW - 4)
+          r.label:SetPoint("LEFT", r, "RIGHT", 6, 0)
+          r.label:SetWidth(labelW)
           r.label:SetJustifyH("LEFT")
           r.label:SetWordWrap(false)
           r:SetScript("OnClick", function(self) picked[self.id] = self:GetChecked() or nil end)
@@ -1139,7 +1114,7 @@ function ns.BuildOptions()
       picked = still
     end
 
-    -- The ticked notes' ids, in list order.
+    -- The picked notes' ids, in list order.
     local function Picked()
       local ids = {}
       for _, id in ipairs(ns.SortedNotes()) do
@@ -1166,7 +1141,7 @@ function ns.BuildOptions()
     IOButton("Select none", "BOTTOMLEFT", 128, 34, function() PickAll(false) end)
     IOButton("Export", "BOTTOMLEFT", 0, 4, function()
       local ids = Picked()
-      if not ids[1] then return ns.Print("Tick the notes to export first.") end
+      if not ids[1] then return ns.Print("Turn on the notes to export first.") end
       text:SetText(ns.ExportNotes(ids))
       text:SetFocus()
       text:HighlightText()
@@ -1174,7 +1149,7 @@ function ns.BuildOptions()
     end)
     IOButton("Delete", "BOTTOMLEFT", 128, 4, function()
       local ids = Picked()
-      if not ids[1] then return ns.Print("Tick the notes to delete first.") end
+      if not ids[1] then return ns.Print("Turn on the notes to delete first.") end
       ns.Confirm(("Delete %s? This can't be undone."):format(Count(#ids)), DELETE, CANCEL, function()
         for _, id in ipairs(ids) do ns.DeleteNote(id) end
         DrawPicks()
@@ -1286,7 +1261,7 @@ function ns.BuildOptions()
       return not (db.buffEither and db.buffFlask and db.buffElixir)
     end, 190)
     Toggle("Weapon enhancement", "buffWeapon", ns.RefreshBuffCheck)
-    Note("Untick what your raid doesn't need: Buff Inspection then never counts it as missing.")
+    Note("Turn off what your raid doesn't need: Buff Inspection then never counts it as missing.")
 
     Begin(right)
     Heading("Buff Inspection")
@@ -1330,24 +1305,23 @@ function ns.BuildOptions()
     return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m .. ":14|t "
       .. ns.MARK_NAMES[m]:gsub("^%l", string.upper)
   end
-  Note("Skull first, Star last. Untick the marks you don't use:")
-  -- One checkbox per mark, with its icon, in order: three to a row.
-  for r = 0, 2 do
+  Note("Skull first, Star last. Turn off the marks you don't use:")
+  -- One switch per mark, with its icon, in order: two to a row.
+  for r = 0, 3 do
     local row = CreateFrame("Frame", nil, page)
-    row:SetHeight(26)
-    Place(row, r == 0 and 6 or 2, 0, true)
-    for c = 1, r < 2 and 3 or 2 do
-      local m = ns.MARK_ORDER[r * 3 + c]
-      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-      cb:SetSize(24, 24)
-      cb:SetPoint("LEFT", (c - 1) * 100 - 4, 0)
+    row:SetHeight(22)
+    Place(row, 6, 0, true)
+    for c = 1, 2 do
+      local m = ns.MARK_ORDER[r * 2 + c]
+      local cb = ns.Switch(row, 20)
+      cb:SetPoint("LEFT", (c - 1) * 150, 0)
       cb:SetScript("OnShow", function(self) self:SetChecked(db.amMarks[m]) end)
       cb:SetScript("OnClick", function(self)
         db.amMarks[m] = self:GetChecked()
         ns.ApplyAutoMark()
       end)
       local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
+      label:SetPoint("LEFT", cb, "RIGHT", 6, 0)
       label:SetText(MarkText(m))
     end
   end
@@ -1506,7 +1480,7 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Cooldowns: the tracker's settings and how it works (left); the cooldowns
-  -- to track, one checkbox each with its class color and icon (right). In a
+  -- to track, one switch each with its class color and icon (right). In a
   -- block so its locals don't add to this long function's.
   ------------------------------------------------------------------------------
   do
@@ -1539,16 +1513,15 @@ function ns.BuildOptions()
       local row = CreateFrame("Frame", nil, page)
       row:SetHeight(24)
       Place(row, i == 1 and 6 or 0, 0, true)
-      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-      cb:SetSize(24, 24)
-      cb:SetPoint("LEFT", -4, 0)
+      local cb = ns.Switch(row, 20)
+      cb:SetPoint("LEFT")
       cb:SetScript("OnShow", function(self) self:SetChecked(db.cdTrack[e.key]) end)
       cb:SetScript("OnClick", function(self)
         db.cdTrack[e.key] = self:GetChecked() or nil
         ns.RefreshCooldowns()
       end)
       local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-      label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+      label:SetPoint("LEFT", cb, "RIGHT", 6, 0)
       label:SetText(ns.CooldownLabel(e) .. (e.talent and Muted("  talent") or ""))
     end
   end
@@ -1670,24 +1643,17 @@ function ns.BuildOptions()
     Begin(left)
     Heading("Enemy Frames")
     Text("A raid-frame style square for each enemy you're fighting, so you can see at a glance which ones a tank has.")
-    -- Switch for db[key].
-    local function SwitchFor(label, key, disabled)
-      Switch(label, function() return db[key] end, function(on)
-        db[key] = on
-        Refresh()
-      end, disabled)
-    end
-    SwitchFor("Enable Enemy Frames", "efOn")
-    Switch("Show test enemies", ns.EnemyTestShown, ns.ShowEnemyTest)
-    SwitchFor("Show when not in a group", "efSolo")
-    SwitchFor("Only elites and bosses", "efElite")
-    SwitchFor("Show gray (low-level) enemies", "efTrivial")
-    SwitchFor("Show your focus on top", "efFocusTop")
-    SwitchFor("Crowd control icon and time left", "efCC")
-    SwitchFor("Tooltip on mouseover", "efTip")
-    SwitchFor("Class colors in the tooltip", "efTipClass", function() return not db.efTip end)
-    SwitchFor("Lock its position", "efLocked")
-    SwitchFor("Hide the title when locked", "efHideTitle", function() return not db.efLocked end)
+    Toggle("Enable Enemy Frames", "efOn", Refresh)
+    Check("Show test enemies", ns.EnemyTestShown, ns.ShowEnemyTest)
+    Toggle("Show when not in a group", "efSolo", Refresh)
+    Toggle("Only elites and bosses", "efElite", Refresh)
+    Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
+    Toggle("Show your focus on top", "efFocusTop", Refresh)
+    Toggle("Crowd control icon and time left", "efCC", Refresh)
+    Toggle("Tooltip on mouseover", "efTip", Refresh)
+    Toggle("Class colors in the tooltip", "efTipClass", Refresh, function() return not db.efTip end)
+    Toggle("Lock its position", "efLocked", Refresh)
+    Toggle("Hide the title when locked", "efHideTitle", Refresh, function() return not db.efLocked end)
 
     Begin(right)
     Heading("How it works")
@@ -1795,7 +1761,7 @@ function ns.BuildOptions()
   Toggle("Log combat in dungeons", "logDungeons", ns.RefreshLogging, function() return not db.logOn end)
   Heading("How it works")
   Bullets({
-    Key("Starts and stops") .. ": logging turns on when you enter a raid (or a dungeon, if ticked) and off"
+    Key("Starts and stops") .. ": logging turns on when you enter a raid (or a dungeon, if turned on) and off"
       .. " when you leave.",
     Key("Where the log goes") .. ": Logs\\WoWCombatLog.txt in your game folder, ready to upload to a log site.",
     Key("Advanced Combat Logging") .. ": log sites need it, so FAA turns it on for you if it's off (Options >"

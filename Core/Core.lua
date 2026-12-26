@@ -311,6 +311,31 @@ function ns.GroupUnits()
   return units
 end
 
+-- New on/off switch on parent, h px high and twice as wide: a check button drawn
+-- from FAA's own picture (on in its top half, off in the bottom one). Green is
+-- on, red is off, faded is disabled. Returns the button; set its OnClick.
+function ns.Switch(parent, h)
+  local switch = CreateFrame("CheckButton", nil, parent)
+  switch:SetSize(h * 2, h)
+  local art = switch:CreateTexture(nil, "ARTWORK")
+  art:SetAllPoints()
+  art:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Assets\\switch")
+  local function Draw()
+    local on = switch:GetChecked()
+    art:SetTexCoord(0, 1, on and 0 or 0.5, on and 0.5 or 1)
+  end
+  local SetChecked = switch.SetChecked
+  function switch:SetChecked(on)
+    SetChecked(self, on)
+    Draw()
+  end
+  switch:SetScript("PostClick", Draw)
+  switch:SetScript("OnEnable", function() art:SetAlpha(1) end)
+  switch:SetScript("OnDisable", function() art:SetAlpha(0.4) end)
+  Draw()
+  return switch
+end
+
 -- New movable window in the game's dialog style, size w x h with a title.
 -- With a name, Escape closes it (UISpecialFrames holds frame names). Returns
 -- the frame, hidden.
