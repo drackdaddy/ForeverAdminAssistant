@@ -10,6 +10,12 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.3.2", date = "2026-12-25",
+    changed = {
+      "Looter: two totals instead of one, in the window and in the Instance Tracker's run details. Vendor total is your looted gold plus the vendor price of your items; Auctionator total is your looted gold plus their Auctionator price. Trades count in both, if you have \"Count trades\" on.",
+      "Looter: gold per hour uses the Auctionator total, or the vendor total if you don't use Auctionator prices.",
+    },
+  },
   { version = "2.3.1", date = "2026-12-22",
     added = {
       "Looter: the window can now be resized by dragging its bottom right corner, like the notes window. It remembers its size and place.",

@@ -17,11 +17,12 @@ local db = ns.db
 --   Auctionator loaded, its Auctionator price when that is higher (never for
 --   items that bind when picked up). Crafted items don't count. While a
 --   vendor, mail, bank, guild bank or auction house window is open, items
---   aren't counted, as what you buy or take out isn't loot. The window shows
---   what they are worth at the vendor above what they count for with
---   Auctionator's prices (the one in the total).
+--   aren't counted, as what you buy or take out isn't loot.
+-- Totals: one with the items at their vendor prices, one with Auctionator's
+--   (both add the gold and trades). Gold per hour uses the Auctionator total,
+--   or the vendor total without Auctionator's prices.
 -- Trades: with lootTrades on, the money and items you get in a trade add to
---   the total and those you give subtract from it. The Tracker reads the
+--   the totals and those you give subtract from them. The Tracker reads the
 --   trades (see Tracker.lua).
 -- Instances: with lootAuto on and the Instance Tracker on, each new visit to
 --   an instance starts a fresh session and leaving ends it; the Tracker saves
@@ -41,7 +42,8 @@ local db = ns.db
 --   lootItems, lootWin, and lootSes, the session: { on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
 --   copper), value (items, copper), vendor (the same items at vendor prices),
---   trades (got minus given, copper), items = { [link] = { count, worth (each,
+--   trades (got minus given, copper), vendorTrades (the same with items at
+--   vendor prices), items = { [link] = { count, worth (each,
 --   copper) } } }
 --------------------------------------------------------------------------------
 local EVENTS = { "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "QUEST_TURNED_IN", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
@@ -56,13 +58,14 @@ local PAUSE = {
   [Enum.PlayerInteractionType.Banker] = true, [Enum.PlayerInteractionType.GuildBanker] = true,
   [Enum.PlayerInteractionType.Auctioneer] = true,
 }
-local STATS = { "Time", "Looted gold", "Vendor price", "Auctionator price", "Trades", "Total", "Per hour" }
-local TOTAL = 6 -- the total's place in STATS
+local STATS = { "Time", "Looted gold", "Vendor price", "Auctionator price", "Trades",
+  "Vendor total", "Auctionator total", "Per hour" }
+local TOTALS = { [6] = true, [7] = true } -- the totals' places in STATS
 local GREY = "|cff9d9d9d"
 local ROW_GAP = 6 -- a line is this much higher than its text
 -- The window's size (width, height) when the items move to each place.
-local SIDE = { 560, 260 }
-local SIZES = { below = { 340, 456 }, right = SIDE, left = SIDE, hide = { 340, 248 } }
+local SIDE = { 560, 278 }
+local SIZES = { below = { 340, 474 }, right = SIDE, left = SIDE, hide = { 340, 266 } }
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
@@ -89,10 +92,12 @@ end
 local function Draw()
   local s = db.lootSes
   AddTime()
-  local total, coin = s.money + s.value + s.trades, db.lootFontSize - 1
+  local coin, auction = db.lootFontSize - 1, Auction()
+  local vendorTotal, auctionTotal = s.money + s.vendor + s.vendorTrades, s.money + s.value + s.trades
   local values = { ns.Duration(s.secs), ns.Coins(s.money, coin), ns.Coins(s.vendor, coin),
-    Auction() and ns.Coins(s.value, coin) or "-", ns.Coins(s.trades, coin), ns.Coins(total, coin),
-    s.secs >= 60 and ns.Coins(math.floor(total / s.secs * 3600), coin) or "-" }
+    auction and ns.Coins(s.value, coin) or "-", ns.Coins(auction and s.trades or s.vendorTrades, coin),
+    ns.Coins(vendorTotal, coin), auction and ns.Coins(auctionTotal, coin) or "-",
+    s.secs >= 60 and ns.Coins(math.floor((auction and auctionTotal or vendorTotal) / s.secs * 3600), coin) or "-" }
   for i, fs in ipairs(win.stats) do fs:SetText(values[i]) end
   win.toggle:SetText(s.on and "Pause" or s.secs > 0 and "Resume" or "Start")
   win.status:SetText(not s.on and GREY .. "Not counting.|r"
@@ -128,7 +133,7 @@ end
 -- Empties the session; auto: it starts with an instance.
 local function Clear(auto)
   local s = db.lootSes
-  s.secs, s.money, s.value, s.vendor, s.trades, s.items, s.auto = 0, 0, 0, 0, 0, {}, auto
+  s.secs, s.money, s.value, s.vendor, s.trades, s.vendorTrades, s.items, s.auto = 0, 0, 0, 0, 0, 0, {}, auto
   Redraw(true)
 end
 
@@ -146,10 +151,12 @@ function ns.EndLooterRun()
 end
 
 -- The totals of a session that started with an instance, { money, value,
--- vendor, trades } (copper), or nil for any other session.
+-- vendor, trades, vendorTrades } (copper), or nil for any other session.
 function ns.LooterRun()
   local s = db.lootSes
-  if s.auto then return { money = s.money, value = s.value, vendor = s.vendor, trades = s.trades } end
+  if s.auto then
+    return { money = s.money, value = s.value, vendor = s.vendor, trades = s.trades, vendorTrades = s.vendorTrades }
+  end
 end
 
 -- What one of the item at link is worth, in copper: its vendor price, or
@@ -186,14 +193,15 @@ end
 function ns.LooterTrade(t)
   local s = db.lootSes
   if not (db.lootTrades and s.on) then return end
-  s.trades = s.trades + t.got - t.gave
+  s.trades, s.vendorTrades = s.trades + t.got - t.gave, s.vendorTrades + t.got - t.gave
   local function AddItems(items, sign)
     for _, text in ipairs(items) do -- "link" or "link x2"
       local link, n = text:match("(|c[^|]*|Hitem:.-|h.-|h|r)"), tonumber(text:match("|r x(%d+)$")) or 1
       if link then
         Item:CreateFromItemLink(link):ContinueOnItemLoad(function()
-          local e = s.items[link]
-          s.trades = s.trades + sign * n * (e and e[2] or (Worth(link)))
+          local e, worth, sell = s.items[link], Worth(link)
+          s.trades = s.trades + sign * n * (e and e[2] or worth)
+          s.vendorTrades = s.vendorTrades + sign * n * sell
           Redraw()
         end)
       end
@@ -253,7 +261,7 @@ local function Arrange()
 
   local place, totals, items = db.lootItems, win.totals, win.items
   local totalsW = math.max(250, px * 18)
-  local w, h = totalsW, 116 + px * 11
+  local w, h = totalsW, 122 + px * 12
   totals:ClearAllPoints()
   items:ClearAllPoints()
   if place == "right" then
@@ -275,7 +283,7 @@ local function Arrange()
     totals:SetWidth(totalsW)
     w = totalsW + px * 16
   elseif place == "below" then
-    h = 176 + px * 10
+    h = 182 + px * 11
   end
   items:SetShown(place ~= "hide")
   win.rule:SetShown(place == "below")
@@ -311,7 +319,7 @@ local function BuildWindow()
   win.totals = totals
   win.stats = {}
   for i, name in ipairs(STATS) do
-    local value = totals:CreateFontString(nil, "OVERLAY", i == TOTAL and "GameFontNormal" or "GameFontHighlight")
+    local value = totals:CreateFontString(nil, "OVERLAY", TOTALS[i] and "GameFontNormal" or "GameFontHighlight")
     value.label = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     value.label:SetText(GREY .. name .. "|r")
     win.stats[i] = value

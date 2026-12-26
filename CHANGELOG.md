@@ -2,6 +2,12 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.3.2 (2026-12-25)
+
+### Changed
+- Looter: two totals instead of one, in the window and in the Instance Tracker's run details. **Vendor total** is your looted gold plus the vendor price of your items; **Auctionator total** is your looted gold plus their Auctionator price. Trades count in both, if you have "Count trades" on.
+- Looter: gold per hour uses the Auctionator total, or the vendor total if you don't use Auctionator prices.
+
 ## 2.3.1 (2026-12-22)
 
 ### Added
