@@ -8,7 +8,7 @@ local db = ns.db
 -- Logging you turned on yourself (/combatlog) is left alone.
 -- While "Log combat in raids" is on, the game's Advanced Combat Logging
 -- (Options > System > Network), which log sites need, is turned on too if it
--- is off: when the option is turned on and whenever you change zone.
+-- is off: when the option is ticked and whenever you change zone.
 -- Events: PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA
 -- SavedVariables: logOn, logDungeons, logStarted
 --------------------------------------------------------------------------------

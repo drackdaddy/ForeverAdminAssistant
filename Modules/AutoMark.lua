@@ -10,7 +10,7 @@ local db = ns.db
 -- button, driven by a restricted snippet so it also works in combat:
 --   Modifier + left click (Alt by default, amModifier): marks the mob under
 --     the mouse with the next mark of your order (Skull, Cross, Square,
---     Moon, Triangle, Diamond, Circle, Star; turn off the ones you don't use).
+--     Moon, Triangle, Diamond, Circle, Star; untick the ones you don't use).
 --   Fixed marks: a mob listed in the Fixed marks window (saved as lines
 --     "Mob Name = skull") gets that mark every time. They are looked up out
 --     of combat (mouseover), so set marks before the pull.

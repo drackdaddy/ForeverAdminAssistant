@@ -24,7 +24,6 @@ ns.CHANGELOG = {
       "Options: FAA Versions is now the Version Check button at the top right, next to Change Log, instead of a page under Raid Tools.",
       "Options: under Raid Tools, Notes is now first and Import/Export is last.",
       "Options: General is now two pages, Information and Config.",
-      "On/off switches (green is on, red is off) instead of checkboxes for FAA's settings.",
     },
   },
   { version = "2.3.2", date = "2026-12-25",

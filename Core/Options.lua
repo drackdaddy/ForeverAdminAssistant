@@ -300,19 +300,21 @@ function ns.BuildOptions()
     controls[#controls + 1] = control
   end
 
-  -- On/off switch drawn from get(); set(on) runs after a click.
+  -- Checkbox drawn from get(); set(checked) runs after a click.
   local function Check(label, get, set, disabled)
-    local switch = ns.Switch(page, 22)
-    function switch:Draw() self:SetChecked(get()) end
-    switch:SetScript("OnClick", function(self)
+    local cb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+    cb:SetSize(26, 26)
+    function cb:Draw() self:SetChecked(get()) end
+    cb:SetScript("OnClick", function(self)
       set(self:GetChecked())
       RefreshControls()
     end)
-    AddControl(switch, label, 0, disabled)
-    switch.label:SetPoint("LEFT", switch, "RIGHT", 8, 0) -- past the switch, which is wider than LABEL_X
+    -- The checkbox art has a few transparent pixels around the box, so -4
+    -- lines the box up with the text above.
+    AddControl(cb, label, -4, disabled)
   end
 
-  -- Switch for db[key]; apply runs after a click.
+  -- Checkbox for db[key] (true when checked); apply runs after a click.
   local function Toggle(label, key, apply, disabled)
     Check(label, function() return db[key] end, function(on)
       db[key] = on
@@ -714,8 +716,9 @@ function ns.BuildOptions()
   local previewLabel = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   previewLabel:SetPoint("RIGHT", helpButton, "LEFT", -16, 0)
   previewLabel:SetText("Preview")
-  local preview = ns.Switch(P, 20)
-  preview:SetPoint("RIGHT", previewLabel, "LEFT", -6, 0)
+  local preview = CreateFrame("CheckButton", nil, P, "UICheckButtonTemplate")
+  preview:SetSize(26, 26)
+  preview:SetPoint("RIGHT", previewLabel, "LEFT", -2, 0)
 
   -- Markdown help: a panel beside the options window, so it can stay open
   -- while you write. Help opens and closes it; it closes with the Notes tab.
@@ -1256,7 +1259,7 @@ function ns.BuildOptions()
       return not (db.buffEither and db.buffFlask and db.buffElixir)
     end, 190)
     Toggle("Weapon enhancement", "buffWeapon", ns.RefreshBuffCheck)
-    Note("Turn off what your raid doesn't need: Buff Inspection then never counts it as missing.")
+    Note("Untick what your raid doesn't need: Buff Inspection then never counts it as missing.")
 
     Begin(right)
     Heading("Buff Inspection")
@@ -1300,23 +1303,24 @@ function ns.BuildOptions()
     return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m .. ":14|t "
       .. ns.MARK_NAMES[m]:gsub("^%l", string.upper)
   end
-  Note("Skull first, Star last. Turn off the marks you don't use:")
-  -- One switch per mark, with its icon, in order: two to a row.
-  for r = 0, 3 do
+  Note("Skull first, Star last. Untick the marks you don't use:")
+  -- One checkbox per mark, with its icon, in order: three to a row.
+  for r = 0, 2 do
     local row = CreateFrame("Frame", nil, page)
-    row:SetHeight(22)
-    Place(row, 6, 0, true)
-    for c = 1, 2 do
-      local m = ns.MARK_ORDER[r * 2 + c]
-      local cb = ns.Switch(row, 20)
-      cb:SetPoint("LEFT", (c - 1) * 150, 0)
+    row:SetHeight(26)
+    Place(row, r == 0 and 6 or 2, 0, true)
+    for c = 1, r < 2 and 3 or 2 do
+      local m = ns.MARK_ORDER[r * 3 + c]
+      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+      cb:SetSize(24, 24)
+      cb:SetPoint("LEFT", (c - 1) * 100 - 4, 0)
       cb:SetScript("OnShow", function(self) self:SetChecked(db.amMarks[m]) end)
       cb:SetScript("OnClick", function(self)
         db.amMarks[m] = self:GetChecked()
         ns.ApplyAutoMark()
       end)
       local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      label:SetPoint("LEFT", cb, "RIGHT", 6, 0)
+      label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
       label:SetText(MarkText(m))
     end
   end
@@ -1475,7 +1479,7 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Cooldowns: the tracker's settings and how it works (left); the cooldowns
-  -- to track, one switch each with its class color and icon (right). In a
+  -- to track, one checkbox each with its class color and icon (right). In a
   -- block so its locals don't add to this long function's.
   ------------------------------------------------------------------------------
   do
@@ -1508,15 +1512,16 @@ function ns.BuildOptions()
       local row = CreateFrame("Frame", nil, page)
       row:SetHeight(24)
       Place(row, i == 1 and 6 or 0, 0, true)
-      local cb = ns.Switch(row, 20)
-      cb:SetPoint("LEFT")
+      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+      cb:SetSize(24, 24)
+      cb:SetPoint("LEFT", -4, 0)
       cb:SetScript("OnShow", function(self) self:SetChecked(db.cdTrack[e.key]) end)
       cb:SetScript("OnClick", function(self)
         db.cdTrack[e.key] = self:GetChecked() or nil
         ns.RefreshCooldowns()
       end)
       local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-      label:SetPoint("LEFT", cb, "RIGHT", 6, 0)
+      label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
       label:SetText(ns.CooldownLabel(e) .. (e.talent and Muted("  talent") or ""))
     end
   end
@@ -1757,7 +1762,7 @@ function ns.BuildOptions()
   Toggle("Log combat in dungeons", "logDungeons", ns.RefreshLogging, function() return not db.logOn end)
   Heading("How it works")
   Bullets({
-    Key("Starts and stops") .. ": logging turns on when you enter a raid (or a dungeon, if turned on) and off"
+    Key("Starts and stops") .. ": logging turns on when you enter a raid (or a dungeon, if ticked) and off"
       .. " when you leave.",
     Key("Where the log goes") .. ": Logs\\WoWCombatLog.txt in your game folder, ready to upload to a log site.",
     Key("Advanced Combat Logging") .. ": log sites need it, so FAA turns it on for you if it's off (Options >"

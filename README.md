@@ -88,7 +88,7 @@ Both share one window as two tabs, and their settings are on the **Inspection** 
 - class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and five Blessings (Kings, Might, Wisdom, Light and Sanctuary)
 - durability (from FAA users; others show a dash)
 
-Only buffs that matter are counted. If your raid doesn't need food, flasks, elixirs or weapon enhancements, turn them off under **Required consumables** on the **Inspection** tab. Turn on **Flask or Elixirs** there to pass anyone with a flask, or with 2 elixirs (you can change the number) and no flask. Buffs that do nothing for a class (like Intellect on a Warrior) are ignored, and only buffs your group can give count: no Intellect without a mage, and only as many Blessings as you have Paladins.
+Only buffs that matter are counted. If your raid doesn't need food, flasks, elixirs or weapon enhancements, untick them under **Required consumables** on the **Inspection** tab. Tick **Flask or Elixirs** there to pass anyone with a flask, or with 2 elixirs (you can change the number) and no flask. Buffs that do nothing for a class (like Intellect on a Warrior) are ignored, and only buffs your group can give count: no Intellect without a mage, and only as many Blessings as you have Paladins.
 
 **With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Sanctuary only counts when it's assigned in PallyPower. The **Inspection** tab says whether PallyPower was found.
 
@@ -108,7 +108,7 @@ Armor kits count as enchants. An Enchants column counts how many are done.
 
 Hold **Alt** and left-click a mob to mark it. Change the modifier (Alt, Ctrl or Shift), or turn it off, on the **Auto Mark** tab.
 
-- **Mark order:** each click gives the next mark in your order: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star. Turn off any you don't use. Mobs that already have a mark are skipped (checked out of combat).
+- **Mark order:** each click gives the next mark in your order: Skull, Cross, Square, Moon, Triangle, Diamond, Circle, Star. Untick any you don't use. Mobs that already have a mark are skipped (checked out of combat).
 - **Fixed marks:** always give a mob the same mark. Click **Edit fixed marks** to open a window beside the options with a row per target: its name and a dropdown for its mark. **Add target** adds a row and the **x** removes one.
 
 The game allows one mark per click.
@@ -140,7 +140,7 @@ Good to know:
 
 A small window that shows, for each cooldown you track, who in the group has it and when it's ready. It's off by default: turn it on from the **Cooldowns** tab or with `/faa cd`.
 
-- **What it tracks:** Rebirth, Reincarnation and Soulstone are on by default. You can also track Innervate, Tranquility, Mana Tide Totem, Divine Intervention, Lay on Hands, Blessing of Protection, Fear Ward, Power Infusion, Evocation, Shield Wall, Last Stand, Challenging Shout and Challenging Roar.
+- **What it tracks:** Rebirth, Reincarnation and Soulstone are ticked by default. You can also track Innervate, Tranquility, Mana Tide Totem, Divine Intervention, Lay on Hands, Blessing of Protection, Fear Ward, Power Infusion, Evocation, Shield Wall, Last Stand, Challenging Shout and Challenging Roar.
 - **Each spell** shows how many holders are ready (for example `2/3`), then one line per player: **Ready**, the time left, **Dead**, **Offline**, or a missing reagent (**No seed**, **No Ankh**, **No stone**, **No Symbol**). A warlock's line also shows who has their soulstone.
 - **Click a spell** to post who has it ready to raid or party chat.
 - **Right-click** the window to pick spells, lock it, open the options or hide it.
