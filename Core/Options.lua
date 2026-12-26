@@ -1674,8 +1674,6 @@ function ns.BuildOptions()
       Key("Idle") .. ": not in combat (your target or focus).",
       Key("Debuffs and buffs") .. ": the number you pick in Config, if they fit: yours first, then ones you can"
         .. " apply, then the rest. The tooltip has them all, buffs in green.",
-      Key("Clicking") .. " only works on the squares on top, and targets that enemy. The game doesn't let addons target"
-        .. " the others.",
       Key("Tanks' targets") .. ": what each other tank in the group is attacking (up to 4). Not in battlegrounds or"
         .. " arenas.",
       Key("Squares on top") .. " can show the same enemy more than once, and also in its usual spot, as addons often"

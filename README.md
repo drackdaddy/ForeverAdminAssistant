@@ -122,11 +122,11 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
 - **Debuffs and buffs:** up to 5 of each, if they fit, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
-- **Squares on top** can be clicked to target that enemy. They're on lines of their own above the others, and you turn each kind on or off on General:
+- **Squares on top** are on lines of their own above the others. You turn each kind on or off on General:
   - **Show bosses on top** (on by default): up to 5 bosses during a boss fight.
   - **Show tanks' targets on top** (off by default): what each other tank in the group is attacking, up to 4. Tanks need the tank role or to be set as main tank. Not in battlegrounds or arenas, where the game blocks this for addons.
   - **Show your focus on top** (off by default): your focus, first in line.
-  - They show even without a nameplate, and each has a fixed spot, so one that isn't there leaves a gap. The same enemy can show more than once, and also in its usual spot, as addons often can't tell that it's the same one.
+  - They show even without a nameplate. The same enemy can show more than once, and also in its usual spot, as addons often can't tell that it's the same one.
 - **Raid marks** show in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
@@ -138,7 +138,6 @@ Good to know:
 
 - Enemy nameplates must be on. The game only shows addons enemies that have a nameplate on your screen.
 - The game doesn't let addons count who targets an enemy in a raid, so there's no count.
-- Only the squares on top can be clicked, as the game doesn't let addons target enemies by nameplate. With any of them turned on, the squares can't be moved in combat, group changes wait until combat ends, and the window stays far enough from the screen's right and bottom edges to fit all its squares.
 
 ## Raid cooldowns
 
@@ -260,7 +259,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
 - Enemy Frames hands secret names, health, marks, casts, debuffs and buffs straight to the game's own text, bars and icons to show, and never reads them.
-- Enemy Frames' clickable squares and the marks bar use secure buttons, so moving, resizing, showing or hiding them waits until combat ends.
+- The marks bar uses secure buttons, so moving, resizing, showing or hiding it waits until combat ends.
 
 ## Bugs, features and questions
 
