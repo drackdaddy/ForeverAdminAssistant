@@ -123,7 +123,7 @@ local defaults = {
 -- under (nil for none) and, when the name says too little without its group,
 -- its name in lists. A group's tabs must follow each other.
 ns.TABS = {
-  { "general", "General" },
+  { "general", "Information", "General", "General Information" }, { "config", "Config", "General", "General Config" },
   { "notes", "Notes", "Raid Tools" }, { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
   { "inspection", "Inspection", "Raid Tools" }, { "cooldowns", "Cooldowns", "Raid Tools" },
   { "logging", "Logging", "Raid Tools" }, { "noteio", "Import/Export", "Raid Tools" },

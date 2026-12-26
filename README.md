@@ -2,9 +2,9 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar, and Enemy Frames has its own **General** and **Config** pages; click a group to fold it up.
+Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has **Information** (what FAA does, the Discord link) and **Config** (slash commands, the minimap icon), and **Enemy Frames** has **General** and **Config**; click a group to fold it up.
 
-The minimap icon has four clicks, and you pick what each one opens on the **General** tab: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
+The minimap icon has four clicks, and you pick what each one opens under **General** > **Config**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
 ## Features at a glance
 
@@ -259,7 +259,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 
 ## Bugs, features and questions
 
-Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also on the General tab in game).
+Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also under General > Information in game).
 
 ## Credits
 

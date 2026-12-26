@@ -7,8 +7,9 @@ local db = ns.db
 -- the game's dialog frame, a header band with the logo, name, version and a
 -- Change Log button, a sidebar on the left that picks the tab, and pages that
 -- read like a short readme (gold headings with a rule, then text and
--- settings). Tabs: General (what FAA does, slash commands, the minimap icon
--- and its clicks, the Discord link); under Raid Tools (groups fold up):
+-- settings). Tabs, by group (groups fold up): under General, Information
+-- (what FAA does, the Discord link) and Config (slash commands, the minimap
+-- icon and its clicks); under Raid Tools,
 -- Notes (the note editor, with a Help panel for Markdown), Invites, Auto Set
 -- (master loot, raid assistants, main tanks), Inspection (Buff and Gear
 -- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
@@ -447,7 +448,7 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
-  -- General
+  -- General: Information (what FAA does, the Discord link) and Config
   ------------------------------------------------------------------------------
   Begin(pages.general)
   Heading("About")
@@ -469,38 +470,6 @@ function ns.BuildOptions()
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
     Key("Version Check") .. " (top right): who in your group has FAA and DBM, and whose is out of date.",
   })
-  -- Slash commands (left) and the minimap icon (right) share a strip.
-  do
-    local strip = CreateFrame("Frame", nil, page)
-    strip:SetHeight(206)
-    Place(strip, 14, -4, true)
-    local left, right = Columns(strip)
-    Begin(left)
-    Heading("Slash commands")
-    Command("/faa", "Open or close this window", 90)
-    Command("/faa notes", "Open or close the notes", 90)
-    Command("/faa inspect", "Gear Inspection", 90)
-    Command("/faa buffs", "Buff Inspection", 90)
-    Command("/faa ml", "Set the master looter now", 90)
-    Command("/faa tanks", "Choose main tanks", 90)
-    Command("/faa cd", "Turn cooldowns on or off", 90)
-    Command("/faa runs", "Open or close Instance Tracker", 90)
-    Command("/faa enemies", "Turn Enemy Frames on or off", 90)
-    Command("/faa pull 10", "Pull timer (0 cancels)", 90)
-    Begin(right)
-    Heading("Minimap icon")
-    Check("Show minimap icon", function() return not db.minimapOff end, function(on)
-      db.minimapOff = not on
-      ns.RefreshMinimap()
-    end)
-    for _, click in ipairs(ns.MINIMAP_CLICKS) do
-      Choice(click[2], click[1], Nothing, function() return db.minimapOff end, 150, 150)
-    end
-    page, prev = pages.general, strip
-    local back = page:CreateTexture(nil, "ARTWORK") -- an empty line back at the left edge
-    back:SetHeight(1)
-    Place(back, 0, 4, true)
-  end
   Heading("Bugs, features and questions")
   Text("Join the FAA Discord:")
   -- Addons can't open links, so the link sits in a box to copy from. Typing
@@ -524,6 +493,32 @@ function ns.BuildOptions()
   link:SetScript("OnEscapePressed", link.ClearFocus)
   Place(link, 6, 6)
   Text("Click the link, then press Ctrl+C to copy.", 6, -6)
+
+  -- Config: slash commands (left) and the minimap icon (right).
+  do
+    local left, right = Columns(pages.config)
+    Begin(left)
+    Heading("Slash commands")
+    Command("/faa", "Open or close this window", 90)
+    Command("/faa notes", "Open or close the notes", 90)
+    Command("/faa inspect", "Gear Inspection", 90)
+    Command("/faa buffs", "Buff Inspection", 90)
+    Command("/faa ml", "Set the master looter now", 90)
+    Command("/faa tanks", "Choose main tanks", 90)
+    Command("/faa cd", "Turn cooldowns on or off", 90)
+    Command("/faa runs", "Open or close Instance Tracker", 90)
+    Command("/faa enemies", "Turn Enemy Frames on or off", 90)
+    Command("/faa pull 10", "Pull timer (0 cancels)", 90)
+    Begin(right)
+    Heading("Minimap icon")
+    Check("Show minimap icon", function() return not db.minimapOff end, function(on)
+      db.minimapOff = not on
+      ns.RefreshMinimap()
+    end)
+    for _, click in ipairs(ns.MINIMAP_CLICKS) do
+      Choice(click[2], click[1], Nothing, function() return db.minimapOff end, 150, 150)
+    end
+  end
 
   ------------------------------------------------------------------------------
   -- Invites
