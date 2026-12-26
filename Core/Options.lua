@@ -47,6 +47,7 @@ local ICON_GROUPS = {
   { "Classes", { "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid" } },
 }
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
+local SWITCH = "Interface\\AddOns\\" .. addonName .. "\\Assets\\switch" -- on (top half) and off
 
 -- Border and background of the text boxes and lists.
 local BOX = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
@@ -313,6 +314,27 @@ function ns.BuildOptions()
     AddControl(cb, label, -4, disabled)
   end
 
+  -- On/off switch, used as Check (the General pages have these).
+  local function Switch(label, get, set, disabled)
+    local sw = CreateFrame("CheckButton", nil, page)
+    sw:SetSize(44, 22)
+    local art = sw:CreateTexture(nil, "ARTWORK")
+    art:SetAllPoints()
+    art:SetTexture(SWITCH)
+    function sw:Draw()
+      local on = get()
+      self:SetChecked(on)
+      art:SetTexCoord(0, 1, on and 0 or 0.5, on and 0.5 or 1)
+      art:SetAlpha(self:IsEnabled() and 1 or 0.4)
+    end
+    sw:SetScript("OnClick", function(self)
+      set(self:GetChecked())
+      RefreshControls()
+    end)
+    AddControl(sw, label, 0, disabled)
+    sw.label:SetPoint("LEFT", sw, "RIGHT", 8, 0) -- wider than a checkbox
+  end
+
   -- Checkbox for db[key] (true when checked); apply runs after a click.
   local function Toggle(label, key, apply, disabled)
     Check(label, function() return db[key] end, function(on)
@@ -491,7 +513,7 @@ function ns.BuildOptions()
     Command("/faa pull 10", "Pull timer (0 cancels)", 90)
     Begin(right)
     Heading("Minimap icon")
-    Check("Show minimap icon", function() return not db.minimapOff end, function(on)
+    Switch("Show minimap icon", function() return not db.minimapOff end, function(on)
       db.minimapOff = not on
       ns.RefreshMinimap()
     end)
@@ -1648,17 +1670,24 @@ function ns.BuildOptions()
     Begin(left)
     Heading("Enemy Frames")
     Text("A raid-frame style square for each enemy you're fighting, so you can see at a glance which ones a tank has.")
-    Toggle("Enable Enemy Frames", "efOn", Refresh)
-    Check("Show test enemies", ns.EnemyTestShown, ns.ShowEnemyTest)
-    Toggle("Show when not in a group", "efSolo", Refresh)
-    Toggle("Only elites and bosses", "efElite", Refresh)
-    Toggle("Show gray (low-level) enemies", "efTrivial", Refresh)
-    Toggle("Show your focus on top", "efFocusTop", Refresh)
-    Toggle("Crowd control icon and time left", "efCC", Refresh)
-    Toggle("Tooltip on mouseover", "efTip", Refresh)
-    Toggle("Class colors in the tooltip", "efTipClass", Refresh, function() return not db.efTip end)
-    Toggle("Lock its position", "efLocked", Refresh)
-    Toggle("Hide the title when locked", "efHideTitle", Refresh, function() return not db.efLocked end)
+    -- Switch for db[key].
+    local function SwitchFor(label, key, disabled)
+      Switch(label, function() return db[key] end, function(on)
+        db[key] = on
+        Refresh()
+      end, disabled)
+    end
+    SwitchFor("Enable Enemy Frames", "efOn")
+    Switch("Show test enemies", ns.EnemyTestShown, ns.ShowEnemyTest)
+    SwitchFor("Show when not in a group", "efSolo")
+    SwitchFor("Only elites and bosses", "efElite")
+    SwitchFor("Show gray (low-level) enemies", "efTrivial")
+    SwitchFor("Show your focus on top", "efFocusTop")
+    SwitchFor("Crowd control icon and time left", "efCC")
+    SwitchFor("Tooltip on mouseover", "efTip")
+    SwitchFor("Class colors in the tooltip", "efTipClass", function() return not db.efTip end)
+    SwitchFor("Lock its position", "efLocked")
+    SwitchFor("Hide the title when locked", "efHideTitle", function() return not db.efLocked end)
 
     Begin(right)
     Heading("How it works")
