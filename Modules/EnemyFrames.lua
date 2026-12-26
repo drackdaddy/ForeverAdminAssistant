@@ -14,11 +14,10 @@ local db = ns.db
 -- and how many show at most, if they fit. The game sorts them: yours first, then
 -- those you can apply, then the rest. The tooltip lists them all. Squares fill a
 -- grid, efPer in a row.
--- On top (efFocusTop, efTankTop, efBossTop): your focus, what up to TOP_TANKS
--- of the group's other tanks are targeting and up to 5 bosses come first, on
--- lines of their own above the others. They have units of their own, so they need
--- no nameplate, and show while alive and attackable. A mob shows twice where the
--- game doesn't let addons tell that two units are the same.
+-- Focus on top (efFocusTop): your focus comes first, on a line of its own above
+-- the others. It needs no nameplate, and shows while alive and attackable. It
+-- also stays in its usual spot where the game doesn't let addons tell which
+-- nameplate is your focus.
 -- Colors: idle (not in combat, or nothing below can be told), cc (in combat
 -- without a target; the game doesn't tell addons what holds a mob), tank (a
 -- tank or a pet has it; everything while you are solo) and loose (anyone else
@@ -34,21 +33,17 @@ local db = ns.db
 -- four times a second in combat, else once a second, and does nothing at all
 -- while off.
 -- Events: PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, PLAYER_ROLES_ASSIGNED,
---   NAME_PLATE_UNIT_ADDED, INSTANCE_ENCOUNTER_ENGAGE_UNIT (these only while it
---   runs), GROUP_ROSTER_UPDATE, PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED,
---   PLAYER_ENTERING_WORLD
--- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efTankTop,
---   efBossTop, efCC, efTip, efTipClass, efLocked, efHideTitle, efMax, efSqWidth,
---   efSqHeight, efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax, efBuffSize,
---   efBuffPos, efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
+--   NAME_PLATE_UNIT_ADDED (these only while it runs), GROUP_ROSTER_UPDATE,
+--   PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED
+-- SavedVariables: efOn, efSolo, efElite, efTrivial, efFocusTop, efCC, efTip,
+--   efTipClass, efLocked, efHideTitle, efMax, efSqWidth, efSqHeight,
+--   efDebuffMax, efDebuffSize, efDebuffPos, efBuffMax, efBuffSize, efBuffPos,
+--   efPer, efGap, efPad, efScale, efFont, efFontSize, efTexture, efColors,
 --   efSqLeft, efSqRight, efPos
 --------------------------------------------------------------------------------
-local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED",
-  "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }
+local EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ROLES_ASSIGNED", "NAME_PLATE_UNIT_ADDED" }
 local LABELS = { "efSqLeft", "efSqRight" } -- the label settings, and each row's texts for them
 local MAX_AURAS = 5 -- the most debuffs, and buffs, a square can be set to show
-local BOSSES = 5 -- how many boss units the game has frames for
-local TOP_TANKS = 4 -- how many tanks' targets show on top
 local ICON = 16 -- a debuff's or buff's icon size before scaling (px)
 -- The icons on a square: which auras, the settings for how many, their size and
 -- their corner, the color of their names in the tooltip, and the stand-in for
@@ -69,13 +64,10 @@ for i = 1, 40 do
   UNITS[i] = "nameplate" .. i
   TARGET[UNITS[i]] = UNITS[i] .. "target"
 end
-for i = 1, BOSSES do TARGET["boss" .. i] = "boss" .. i .. "target" end
 
 local win, tip, ticker
-local topUnits = {} -- the units that show on top, in order (see TopUnits)
-local CHAINED = {} -- [unit] = true for a tank's target: the game sends no events for those
 local rows = {} -- the squares
-local onTop, shown = 0, 0 -- how many show on top; how many show in all
+local shown, focusFirst = 0, false -- how many show; the first one is your focus, on top
 local labels = {} -- [label setting] = { format, tokens } (see Compile)
 local tanks, noTank = {}, false -- the group's tanks (units); it surely has none
 local test -- the test enemies while they show, else nil
@@ -174,34 +166,6 @@ local function Wanted(unit)
     and (UnitAffectingCombat(unit) or Is(unit, "target") or Is(unit, "focus"))
 end
 
--- The units that show on top, in order. Reads tanks.
-local function TopUnits()
-  local list = {}
-  if db.efFocusTop then list[1] = "focus" end
-  local _, place = IsInInstance()
-  -- The game blocks a group member's target for addons in PvP matches.
-  if db.efTankTop and place ~= "pvp" and place ~= "arena" then
-    local first = #list
-    for _, tank in ipairs(tanks) do
-      if not Is(tank, "player") and #list - first < TOP_TANKS then
-        local unit = tank .. "target"
-        list[#list + 1] = unit
-        TARGET[unit], CHAINED[unit] = unit .. "target", true
-      end
-    end
-  end
-  if db.efBossTop then
-    for i = 1, BOSSES do list[#list + 1] = "boss" .. i end
-  end
-  return list
-end
-
--- Reads what depends on the group and the place.
-local function ReadGroup()
-  ReadTanks()
-  topUnits = TopUnits()
-end
-
 -- unit's status: a key of STATUS and efColors.
 local function Status(unit)
   if not UnitAffectingCombat(unit) then return "idle" end
@@ -222,12 +186,6 @@ end
 --------------------------------------------------------------------------------
 -- Squares
 --------------------------------------------------------------------------------
--- Shows unit's auras (nil for none) in list, an aura container.
-local function SetAuras(list, unit)
-  list:SetUnit(unit or "none")
-  if CHAINED[unit] then list:UpdateAllAuras() end
-end
-
 -- Fills the tooltip for the row under the mouse.
 local function DrawTip(row)
   local unit, sample = row.unit, row.sample
@@ -246,7 +204,7 @@ local function DrawTip(row)
   local c = db.efColors[row.status]
   tip:AddDoubleLine("Status", STATUS[row.status], nil, nil, nil, c[1], c[2], c[3])
   tip:Show()
-  SetAuras(tip.auras, unit)
+  tip.auras:SetUnit(unit or "none")
 end
 
 -- Shows row's tooltip.
@@ -509,9 +467,9 @@ local function Fill(i, unit, sample)
   else
     row.mark:Hide()
   end
-  SetAuras(row.cc, unit)
+  row.cc:SetUnit(unit or "none")
   for _, kind in ipairs(AURAS) do
-    SetAuras(row[kind.key].list, unit)
+    row[kind.key].list:SetUnit(unit or "none")
     row[kind.key].test:SetShown(sample ~= nil)
   end
   DrawCast(row, unit, sample)
@@ -522,49 +480,43 @@ end
 --------------------------------------------------------------------------------
 -- Window
 --------------------------------------------------------------------------------
--- Puts the squares that show in a grid, those on top on lines of their own, and
--- fits the window to them.
+-- Puts the squares that show in a grid, your focus on a line of its own when it's
+-- on top, and fits the window to them.
 local function Position()
   local per, left, top = db.efPer, db.efPad, db.efPad + win.titleH
   local stepX, stepY = db.efSqWidth + db.efGap, db.efSqHeight + db.efGap
-  local topLines, others = math.ceil(onTop / per), shown - onTop
+  local first = focusFirst and 1 or 0 -- the squares, and lines, above the others
   for i = 1, shown do
-    local spot = i <= onTop and i - 1 or i - 1 - onTop + topLines * per
+    local spot = i <= first and 0 or i - 1 - first + first * per
     rows[i]:ClearAllPoints()
     rows[i]:SetPoint("TOPLEFT", left + spot % per * stepX, -top - math.floor(spot / per) * stepY)
   end
-  local columns = math.max(1, math.min(math.max(onTop, others), per))
-  local lines = topLines + math.ceil(others / per)
-  win:SetWidth(left * 2 + columns * stepX - db.efGap)
+  local others = shown - first
+  local lines = first + math.ceil(others / per)
+  win:SetWidth(left * 2 + math.max(1, math.min(others, per)) * stepX - db.efGap)
   win:SetHeight(math.max(1, left + top + lines * stepY - (lines > 0 and db.efGap or 0)))
 end
 
 -- Draws a square for each enemy.
 local function Draw()
-  local n, top = 0, {} -- top: the units (or test enemies) that show on top
-  local function IsOnTop(enemy)
-    for _, other in ipairs(top) do
-      if enemy == other or not test and Is(enemy, other) then return true end
-    end
-  end
+  local n, focus = 0, nil -- focus: the unit, or test enemy, on top
   local function Show(enemy)
     n = n + 1
     if test then Fill(n, nil, enemy) else Fill(n, enemy) end
   end
-  for i, unit in ipairs(topUnits) do
-    if n < db.efMax and (test or Attackable(unit)) and not IsOnTop(unit) then
-      local enemy = test and test[i] or unit
-      Show(enemy)
-      top[n] = enemy
-    end
+  if db.efFocusTop and (test or Attackable("focus")) then
+    focus = test and test[1] or "focus"
+    Show(focus)
   end
   for _, enemy in ipairs(test or UNITS) do
     if n >= db.efMax then break end
-    if (test or Wanted(enemy)) and not IsOnTop(enemy) then Show(enemy) end
+    local again
+    if test then again = enemy == focus else again = focus and Is(enemy, focus) end
+    if (test or Wanted(enemy)) and not again then Show(enemy) end
   end
   for i = n + 1, shown do rows[i]:Hide() end
-  if n ~= shown or #top ~= onTop then
-    shown, onTop = n, #top
+  if n ~= shown or (focus ~= nil) ~= focusFirst then
+    shown, focusFirst = n, focus ~= nil
     Position()
   end
   win:SetShown(n > 0 or win.titleH > 0)
@@ -607,7 +559,7 @@ local function Run()
   ticker = on and C_Timer.NewTicker(InCombatLockdown() and 0.25 or 1, Draw) or nil
   for _, event in ipairs(EVENTS) do ns.Listen(event, on, "enemies") end
   if on then
-    ReadGroup()
+    ReadTanks()
     Draw()
   elseif win then
     win:Hide()
@@ -675,12 +627,10 @@ end
 
 function ns.BuildEnemies()
   ns.On("PLAYER_TARGET_CHANGED", Draw, true)
-  ns.On("PLAYER_ROLES_ASSIGNED", ReadGroup, true)
-  local function GroupChanged()
-    if Active() ~= (ticker ~= nil) then ns.RefreshEnemies() elseif ticker then ReadGroup() end
-  end
-  ns.On("GROUP_ROSTER_UPDATE", GroupChanged)
-  ns.On("PLAYER_ENTERING_WORLD", GroupChanged)
+  ns.On("PLAYER_ROLES_ASSIGNED", ReadTanks, true)
+  ns.On("GROUP_ROSTER_UPDATE", function()
+    if Active() ~= (ticker ~= nil) then ns.RefreshEnemies() elseif ticker then ReadTanks() end
+  end)
   -- unit is another mob now: the game reads its auras again.
   local function NewMob(unit)
     for _, row in ipairs(rows) do
@@ -694,10 +644,6 @@ function ns.BuildEnemies()
   ns.On("NAME_PLATE_UNIT_ADDED", NewMob, true)
   ns.On("PLAYER_FOCUS_CHANGED", function()
     NewMob("focus")
-    Draw()
-  end, true)
-  ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT", function()
-    for i = 1, BOSSES do NewMob("boss" .. i) end
     Draw()
   end, true)
   -- Out of combat it draws less often.

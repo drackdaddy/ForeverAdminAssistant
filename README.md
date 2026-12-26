@@ -122,11 +122,7 @@ A window with a square, like the raid frames', for each enemy your group is figh
 - **Which enemies:** those in combat, plus your target and focus. On General you can show only elites and bosses, or leave out enemies that are gray to you.
 - **Cast bar:** under each square, with the spell's name.
 - **Debuffs and buffs:** up to 5 of each, if they fit, with their time left and stacks: yours first, then ones you can apply, then the rest. Debuffs are at the bottom right and buffs at the top right.
-- **Squares on top** are on lines of their own above the others. You turn each kind on or off on General:
-  - **Show bosses on top** (on by default): up to 5 bosses during a boss fight.
-  - **Show tanks' targets on top** (off by default): what each other tank in the group is attacking, up to 4. Tanks need the tank role or to be set as main tank. Not in battlegrounds or arenas, where the game blocks this for addons.
-  - **Show your focus on top** (off by default): your focus, first in line.
-  - They show even without a nameplate. The same enemy can show more than once, and also in its usual spot, as addons often can't tell that it's the same one.
+- **Show your focus on top** (General, off by default) puts your focus on a line of its own above the others. It shows there even without a nameplate. In places where the game hides from addons which nameplate is your focus, it also stays in its usual spot.
 - **Raid marks** show in the square's corner.
 - **Crowd control:** the icon and time left of the longest crowd control on the enemy.
 - **Tooltip:** level, type, health, target and status, then every debuff and buff on the enemy with its time left, buffs in green.
