@@ -1047,14 +1047,14 @@ function ns.BuildOptions()
   end)
 
   ------------------------------------------------------------------------------
-  -- Import/Export: every note with a switch on the left, to export or delete the
-  -- picked ones; a text box on the right that Export fills (to copy) and
+  -- Import/Export: every note with a checkbox on the left, to export or delete
+  -- the ticked ones; a text box on the right that Export fills (to copy) and
   -- Import reads (see ns.ExportNotes and ns.ImportNotes in Notes.lua).
   ------------------------------------------------------------------------------
   do
     local IO = pages.noteio
     local IO_W, ROW = 250, 22 -- the list's width; its rows' height
-    local picked = {} -- [note id] = true for each picked note
+    local picked = {} -- [note id] = true for each ticked note
     local pickRows = {}
 
     local hint = IO:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -1062,7 +1062,7 @@ function ns.BuildOptions()
     hint:SetPoint("RIGHT", -4, 0)
     hint:SetJustifyH("LEFT")
     hint:SetSpacing(4)
-    hint:SetText("Turn on the notes to export or delete. " .. Key("Export") .. " puts them in the box on the right:"
+    hint:SetText("Tick notes to export or delete them. " .. Key("Export") .. " puts them in the box on the right:"
       .. " press Ctrl+C to copy them. To import, paste exported notes into the box and click " .. Key("Import")
       .. ". An imported note replaces the note you have with the same title.")
 
@@ -1084,19 +1084,19 @@ function ns.BuildOptions()
     textBox:SetPoint("TOPLEFT", IO_W + 16, -70)
     textBox:SetPoint("BOTTOMRIGHT", 0, 34)
 
-    -- Lists every note, turned on as picked says; drops deleted notes from picked.
+    -- Lists every note, ticked as picked says; drops deleted notes from picked.
     local function DrawPicks()
       local ids, still = ns.SortedNotes(), {}
       for i, id in ipairs(ids) do
         local r = pickRows[i]
         if not r then
-          r = ns.Switch(listBody, 16)
-          r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW - 3)
-          local labelW = IO_W - 32 - 32 - 6 -- the list's inside, less the switch and a gap
-          r:SetHitRectInsets(0, -labelW, -3, -3) -- the note's name is clickable too
+          r = CreateFrame("CheckButton", nil, listBody, "UICheckButtonTemplate")
+          r:SetSize(ROW, ROW)
+          r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
+          r:SetHitRectInsets(0, -(IO_W - 32 - ROW), 0, 0) -- the note's name is clickable too
           r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-          r.label:SetPoint("LEFT", r, "RIGHT", 6, 0)
-          r.label:SetWidth(labelW)
+          r.label:SetPoint("LEFT", r, "RIGHT", 2, 0)
+          r.label:SetWidth(IO_W - 32 - ROW - 4)
           r.label:SetJustifyH("LEFT")
           r.label:SetWordWrap(false)
           r:SetScript("OnClick", function(self) picked[self.id] = self:GetChecked() or nil end)
@@ -1114,7 +1114,7 @@ function ns.BuildOptions()
       picked = still
     end
 
-    -- The picked notes' ids, in list order.
+    -- The ticked notes' ids, in list order.
     local function Picked()
       local ids = {}
       for _, id in ipairs(ns.SortedNotes()) do
@@ -1141,7 +1141,7 @@ function ns.BuildOptions()
     IOButton("Select none", "BOTTOMLEFT", 128, 34, function() PickAll(false) end)
     IOButton("Export", "BOTTOMLEFT", 0, 4, function()
       local ids = Picked()
-      if not ids[1] then return ns.Print("Turn on the notes to export first.") end
+      if not ids[1] then return ns.Print("Tick the notes to export first.") end
       text:SetText(ns.ExportNotes(ids))
       text:SetFocus()
       text:HighlightText()
@@ -1149,7 +1149,7 @@ function ns.BuildOptions()
     end)
     IOButton("Delete", "BOTTOMLEFT", 128, 4, function()
       local ids = Picked()
-      if not ids[1] then return ns.Print("Turn on the notes to delete first.") end
+      if not ids[1] then return ns.Print("Tick the notes to delete first.") end
       ns.Confirm(("Delete %s? This can't be undone."):format(Count(#ids)), DELETE, CANCEL, function()
         for _, id in ipairs(ids) do ns.DeleteNote(id) end
         DrawPicks()

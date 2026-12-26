@@ -46,7 +46,7 @@ Notes are written in [Markdown](#markdown-in-notes) and filed by raid.
 - **Edit any note:** leaders and assistants can edit and re-share any note, even one someone else wrote. The note's author can always push updates, even when not leading.
 - **Send to one player:** anyone can send a note to a single player, in the group or not. They're asked whether to keep it.
 - **Sample notes:** four examples are filed under the raid **Sample**: how notes work, boss assignments, a trash kill order and raid rules. Copy from them, edit them or delete them; deleted samples don't come back.
-- **Import/Export** (under Raid Tools): turn on the notes to export as text you can copy, or to delete all at once (Select all / Select none). Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
+- **Import/Export** (under Raid Tools): tick notes to export them as text you can copy, or to delete them all at once (Select all / Select none). Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
 - **Notes window:** move, resize and lock it, make its background see-through and change the text size. Its menu lists your notes by raid so you can switch between them.
 
 ## Marks bar
