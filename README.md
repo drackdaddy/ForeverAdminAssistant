@@ -98,7 +98,8 @@ Only buffs that matter are counted. If your raid doesn't need food, flasks, elix
 - Players no set covers follow **Required consumables**. Turn custom sets off and everyone does; your sets are kept.
 - Hover a player's Flask or Elixirs cell to see their set and what's missing.
 - A player's spec is the talent tree with the most points. FAA 2.5.0 or newer sends it; other players are inspected when they're near you and out of combat. Until it's known, only their class's **All specs** set applies. Feral Druid tanks and cats share a tree, so they share a set.
-- Your sets are yours: they aren't sent to other FAA users.
+- **Clear this set** empties the raid, class and spec you're looking at. **Clear all sets** empties every one (it asks first).
+- **Share custom sets** sends all your sets to one player (your target, or a name you type) or, if you lead the group or are a raid assistant, to the raid. They need FAA 2.5.0 or newer. Each player is asked first: accepting replaces all of their own sets and turns custom sets on.
 
 **With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Sanctuary only counts when it's assigned in PallyPower. The **Inspection** tab says whether PallyPower was found.
 

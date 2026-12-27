@@ -417,6 +417,15 @@ function ns.BuildOptions()
     return b
   end
 
+  -- Who to send to: the name typed in box, or your target when it is empty.
+  -- With neither, says so in chat (what: the thing being sent) and returns nil.
+  local function Recipient(box, what)
+    local name = strtrim(box:GetText())
+    if name == "" then name = UnitIsPlayer("target") and ns.FullName("target") or nil end
+    if not name then ns.Print("Type a first and last name, or target a player, to send " .. what .. ".") end
+    return name
+  end
+
   -- New panel beside the options window with a title and a close button, so it
   -- can stay open while you use page p; it closes with that page. Returns it,
   -- hidden.
@@ -1038,13 +1047,8 @@ function ns.BuildOptions()
     end)
   end)
   sendButton:SetScript("OnClick", function()
-    local target = strtrim(nameBox:GetText())
-    if target == "" then target = UnitIsPlayer("target") and ns.FullName("target") or nil end
-    if target then
-      ns.SendNote(selected, target)
-    else
-      ns.Print("Type a first and last name, or target a player, to send a note.")
-    end
+    local target = Recipient(nameBox, "a note")
+    if target then ns.SendNote(selected, target) end
   end)
   P:SetScript("OnShow", function()
     LoadNote()
@@ -1270,10 +1274,11 @@ function ns.BuildOptions()
 
     Begin(right)
     Heading("Custom flasks and elixirs")
-    Toggle("Use custom sets by class, spec and raid", "buffCustom", function()
+    local function ApplySets()
       ns.InspectSpecs()
       ns.RefreshBuffCheck()
-    end)
+    end
+    Toggle("Use custom sets by class, spec and raid", "buffCustom", ApplySets)
     -- The button opens the Custom consumables panel (below); the count beside it.
     local setPanel = SidePanel(pages.inspection, "Custom consumables")
     local setButton = Action("Edit custom sets", function() setPanel:SetShown(not setPanel:IsShown()) end, 160)
@@ -1284,6 +1289,38 @@ function ns.BuildOptions()
       setCount:SetText(n == 0 and Muted("None yet") or n == 1 and "1 set" or n .. " sets")
     end
     setButton:SetScript("OnShow", DrawSetCount)
+    -- Share window: send your sets to one player or the raid. It closes with
+    -- the Inspection tab.
+    local share = ns.Window("FAAShareSets", 340, 150, "Share custom sets")
+    share:SetFrameStrata("DIALOG")
+    pages.inspection:HookScript("OnHide", function() share:Hide() end)
+    Action("Share custom sets", function() share:SetShown(not share:IsShown()) end, 160)
+    local shareTo = share:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    shareTo:SetPoint("TOPLEFT", 20, -48)
+    shareTo:SetText("Send to")
+    local shareName = CreateFrame("EditBox", nil, share, "InputBoxTemplate")
+    shareName:SetSize(160, 20)
+    shareName:SetPoint("LEFT", shareTo, "RIGHT", 12, 0)
+    shareName:SetAutoFocus(false)
+    shareName:SetScript("OnEnterPressed", shareName.ClearFocus)
+    shareName:SetScript("OnEscapePressed", shareName.ClearFocus)
+    local shareSend = CreateFrame("Button", nil, share, "UIPanelButtonTemplate")
+    shareSend:SetSize(70, 22)
+    shareSend:SetPoint("LEFT", shareName, "RIGHT", 6, 0)
+    shareSend:SetText("Send")
+    shareSend:SetScript("OnClick", function()
+      local target = Recipient(shareName, "your sets")
+      if target then ns.SendSets(target) end
+    end)
+    local shareHint = share:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    shareHint:SetPoint("TOPLEFT", 20, -76)
+    shareHint:SetText("First Last; empty = your target")
+    shareHint:SetTextColor(RGB("muted"))
+    local shareRaid = CreateFrame("Button", nil, share, "UIPanelButtonTemplate")
+    shareRaid:SetSize(140, 22)
+    shareRaid:SetPoint("BOTTOM", 0, 20)
+    shareRaid:SetText("Share with Raid")
+    shareRaid:SetScript("OnClick", function() ns.SendSets() end)
     Heading("Buff Inspection")
     Text("A row per player: ready answer, food, flask, elixirs, weapon stones or oils, the class buffs your"
       .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing."
@@ -1315,6 +1352,14 @@ function ns.BuildOptions()
     -- gold star in the dropdowns marks where sets are. Every click is saved at once.
     local raid, class, spec = 0, select(2, UnitClass("player")), 0
     local ticks, dropdowns = {}, {}
+    -- Clear buttons over the note at the panel's bottom (placed below).
+    local function ClearButton(text)
+      local b = CreateFrame("Button", nil, setPanel, "UIPanelButtonTemplate")
+      b:SetSize(150, 22)
+      b:SetText(text)
+      return b
+    end
+    local clearSet, clearAll = ClearButton("Clear this set"), ClearButton("Clear all sets")
     local function DrawSet()
       local saved = ns.SavedSet(raid, class, spec) or {}
       for _, t in ipairs(ticks) do
@@ -1325,8 +1370,29 @@ function ns.BuildOptions()
         t.name:SetAlpha(t.blocker and 0.35 or 1)
       end
       for _, dd in ipairs(dropdowns) do dd:GenerateMenu() end
+      clearSet:SetEnabled(next(saved) ~= nil)
+      clearAll:SetEnabled(ns.CountSets() > 0)
       DrawSetCount()
     end
+    -- Redraws the tab after your sets change other than by a tick.
+    function ns.RefreshSets()
+      if pages.inspection:IsVisible() then
+        RefreshControls()
+        DrawSet()
+      end
+      ApplySets()
+    end
+    clearSet:SetScript("OnClick", function()
+      ns.ClearSet(raid, class, spec)
+      ns.RefreshSets()
+    end)
+    clearAll:SetScript("OnClick", function()
+      ns.Confirm(("Clear all your custom sets (%d), for every raid, class and spec?"):format(ns.CountSets()), "Clear all",
+        CANCEL, function()
+          ns.ReplaceSets({})
+          ns.RefreshSets()
+        end)
+    end)
     -- Dropdown labelled text at y, showing current(). Choices() returns its
     -- { value, name, whether a set is there } entries; pick(value) runs on a
     -- click.
@@ -1378,10 +1444,13 @@ function ns.BuildOptions()
       .. " then their spec before All specs. Players no set covers follow Required consumables."
       .. " |cff" .. COLORS.accent .. "*|r marks where you have sets.")
 
+    clearSet:SetPoint("BOTTOMLEFT", setNote, "TOPLEFT", 0, 10)
+    clearAll:SetPoint("LEFT", clearSet, "RIGHT", 8, 0)
+
     local scroll = CreateFrame("ScrollFrame", nil, setPanel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 18, -142)
     scroll:SetPoint("RIGHT", -40, 0)
-    scroll:SetPoint("BOTTOM", setNote, "TOP", 0, 10)
+    scroll:SetPoint("BOTTOM", clearSet, "TOP", 0, 10)
     local list = CreateFrame("Frame", nil, scroll)
     scroll:SetScrollChild(list)
     local y = 0

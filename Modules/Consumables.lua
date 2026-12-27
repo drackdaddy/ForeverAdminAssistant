@@ -22,7 +22,10 @@ local db = ns.db
 -- the talent tree they have the most points in. FAA users send theirs (with
 -- DU, see BuffCheck.lua); everyone else's is read by inspecting them (see
 -- Inspect.lua). While it isn't known, only sets for their whole class apply.
--- Events: GROUP_ROSTER_UPDATE
+-- Sharing: all your sets go to one player (anyone can send them), or to the
+-- group when you lead it or are a raid assistant. Whoever gets them is asked
+-- first: accepting replaces all of their sets and turns custom sets on.
+-- Events: GROUP_ROSTER_UPDATE (addon message CS, see Core.lua)
 -- SavedVariables: buffCustom, buffSets ([raid][class][spec][buff's spell ID] =
 --   true; raid is an instance ID or 0 for all, spec a tree's number or 0 for
 --   all)
@@ -114,10 +117,9 @@ function ns.Blocker(saved, kind, c)
 end
 
 -- Adds the consumable whose buff is spellID to the set for raid, class and
--- spec, or removes it. Sets and tables left empty are dropped, so an empty set
--- never hides a broader one.
-function ns.SetConsumable(raid, class, spec, spellID, on)
-  local sets = db.buffSets
+-- spec in sets (laid out as db.buffSets), or removes it. Sets and tables left
+-- empty are dropped, so an empty set never hides a broader one.
+local function Put(sets, raid, class, spec, spellID, on)
   sets[raid] = sets[raid] or {}
   sets[raid][class] = sets[raid][class] or {}
   sets[raid][class][spec] = sets[raid][class][spec] or {}
@@ -125,13 +127,31 @@ function ns.SetConsumable(raid, class, spec, spellID, on)
   if not next(sets[raid][class][spec]) then sets[raid][class][spec] = nil end
   if not next(sets[raid][class]) then sets[raid][class] = nil end
   if not next(sets[raid]) then sets[raid] = nil end
+end
+
+-- Adds a consumable to one of your sets, or removes it (see Put).
+function ns.SetConsumable(raid, class, spec, spellID, on)
+  Put(db.buffSets, raid, class, spec, spellID, on)
   wipe(cache)
 end
 
--- How many sets are saved.
-function ns.CountSets()
+-- Empties your set for raid, class and spec.
+function ns.ClearSet(raid, class, spec)
+  for spellID in pairs(ns.SavedSet(raid, class, spec) or {}) do
+    ns.SetConsumable(raid, class, spec, spellID, false)
+  end
+end
+
+-- Replaces all your sets with sets (an empty table clears them).
+function ns.ReplaceSets(sets)
+  db.buffSets = sets
+  wipe(cache)
+end
+
+-- How many sets are in sets (yours when nil).
+function ns.CountSets(sets)
   local n = 0
-  for _, byClass in pairs(db.buffSets) do
+  for _, byClass in pairs(sets or db.buffSets) do
     for _, bySpec in pairs(byClass) do
       for _ in pairs(bySpec) do n = n + 1 end
     end
@@ -206,6 +226,71 @@ end
 function ns.SpecOf(name)
   local s = specs[ns.Key(name)]
   if s then return s[1], s[2] end
+end
+
+-- Sends your sets to target (a full name, "First Last"), or to the group when
+-- target is nil: "raid:class:spec:spell ID,spell ID;" for each set.
+function ns.SendSets(target)
+  local channel = ns.GroupChannel()
+  if ns.CountSets() == 0 then
+    ns.Print("You have no custom sets to share yet.")
+    return
+  elseif not target and not (channel and ns.IsLead("player")) then
+    ns.Print("Only the group leader or a raid assistant can share custom sets with the raid.")
+    return
+  end
+  local parts = {}
+  for raid, byClass in pairs(db.buffSets) do
+    for class, bySpec in pairs(byClass) do
+      for spec, saved in pairs(bySpec) do
+        local ids = {}
+        for spellID in pairs(saved) do ids[#ids + 1] = spellID end
+        parts[#parts + 1] = raid .. ":" .. class .. ":" .. spec .. ":" .. table.concat(ids, ",") .. ";"
+      end
+    end
+  end
+  ns.Send("CS", table.concat(parts), target and "WHISPER" or channel, target)
+  ns.Print(("Sending your custom sets to %s. They need FAA 2.5.0 or newer, and are asked before using them.")
+    :format(target or "the raid"))
+end
+
+-- The sets in payload (from ns.SendSets), leaving out anything this FAA doesn't
+-- know or that can't be in one set.
+local function ReadSets(payload)
+  local sets, raids = {}, {}
+  for _, r in ipairs(ns.SET_RAIDS) do raids[r[1]] = true end
+  for raid, class, spec, ids in payload:gmatch("(%d+):(%u+):(%d):([%d,]+);") do
+    raid, spec = tonumber(raid), tonumber(spec)
+    if raids[raid] and ns.SPECS[class] and spec <= #ns.SPECS[class] then
+      local wanted, saved = {}, {}
+      for id in ids:gmatch("%d+") do wanted[tonumber(id)] = true end
+      for kind, list in pairs(ns.CONSUMABLES) do
+        for _, c in ipairs(list) do
+          if wanted[c[2]] and not ns.Blocker(saved, kind, c) then
+            saved[c[2]] = true
+            Put(sets, raid, class, spec, c[2], true)
+          end
+        end
+      end
+    end
+  end
+  return sets
+end
+
+-- Someone shared their sets: to you alone, or to the group as its leader or an
+-- assistant.
+ns.comm.CS = function(sender, payload, channel)
+  local unit = ns.UnitByName(sender)
+  if channel ~= "WHISPER" and not (unit and ns.IsLead(unit)) then return end
+  local sets = ReadSets(payload)
+  local n, mine = ns.CountSets(sets), ns.CountSets()
+  if n == 0 then return end
+  ns.Confirm(("%s shared custom flask and elixir sets with you (%d). Use them for Buff Inspection?%s"):format(sender, n,
+    mine > 0 and (" This replaces your own sets (%d)."):format(mine) or ""), ACCEPT, DECLINE, function()
+    ns.ReplaceSets(sets)
+    db.buffCustom = true
+    ns.RefreshSets()
+  end)
 end
 
 ns.On("GROUP_ROSTER_UPDATE", function()
