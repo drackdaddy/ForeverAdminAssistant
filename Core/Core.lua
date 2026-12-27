@@ -43,6 +43,7 @@ local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
   minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
   minimapShiftLeft = "options", minimapShiftRight = "tracker",
+  optScale = 1, inspScale = 1, -- size of the options and Inspection windows (1: normal)
   navFolded = {}, -- the options sidebar's groups that are folded up: [name] = true
   -- Invites
   inviteOn = false, inviteWords = { "inv", "invite" }, inviteExact = true, -- keywords, stored lower case
@@ -394,6 +395,64 @@ function ns.Adjustable(f, key, Menu)
   f.grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
   f.grip:SetScript("OnMouseUp", Stop)
   Look(f, key)
+end
+
+-- Lets the player scale window f, contents and all, by dragging a grip in its
+-- bottom left corner; right-clicking the grip sets it back to normal. For
+-- windows with a fixed layout, which can't be resized as ns.Adjustable's can.
+-- The top right corner stays where it is. key: the setting that keeps the
+-- scale, limited each time the window opens to what fits the screen.
+function ns.Scalable(f, key)
+  local function Apply(scale)
+    local fits = math.min(UIParent:GetHeight() / f:GetHeight(), UIParent:GetWidth() / f:GetWidth())
+    f:SetScale(math.max(0.6, math.min(scale, fits)))
+  end
+  local grip = CreateFrame("Button", nil, f)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMLEFT", 14, 14)
+  grip:SetFrameLevel(f:GetFrameLevel() + 20) -- over the window's pages
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  -- The art is for a bottom right corner: mirror it.
+  for _, tex in ipairs({ grip:GetNormalTexture(), grip:GetHighlightTexture(), grip:GetPushedTexture() }) do
+    tex:SetTexCoord(1, 0, 0, 1)
+  end
+  -- Scales f, keeping its top right corner at right, top (screen pixels, as
+  -- GetCursorPosition gives them).
+  local function ScaleTo(scale, right, top)
+    Apply(scale)
+    local px = f:GetEffectiveScale()
+    f:ClearAllPoints()
+    f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right / px, top / px)
+    db[key] = f:GetScale()
+  end
+  local function Corner()
+    local px = f:GetEffectiveScale()
+    return f:GetRight() * px, f:GetTop() * px
+  end
+  local function Stop() grip:SetScript("OnUpdate", nil) end
+  grip:SetScript("OnMouseDown", function(_, button)
+    if button ~= "LeftButton" then return end
+    local right, top = Corner()
+    local start, width = f:GetScale(), right - GetCursorPosition()
+    grip:SetScript("OnUpdate", function()
+      ScaleTo(start * (right - GetCursorPosition()) / width, right, top)
+    end)
+  end)
+  grip:SetScript("OnMouseUp", function(_, button)
+    Stop()
+    if button == "RightButton" then ScaleTo(1, Corner()) end
+  end)
+  grip:SetScript("OnHide", Stop)
+  grip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Drag to make the window larger or smaller", 1, 1, 1)
+    GameTooltip:AddLine("Right-click: normal size")
+    GameTooltip:Show()
+  end)
+  grip:SetScript("OnLeave", GameTooltip_Hide)
+  f:HookScript("OnShow", function() Apply(db[key]) end)
 end
 
 -- Adds the look settings of window f (see ns.Adjustable) to its menu root:

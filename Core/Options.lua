@@ -22,7 +22,8 @@ local db = ns.db
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
--- SavedVariables: minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
+-- Drag its bottom left corner to scale it (see ns.Scalable).
+-- SavedVariables: optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
 --   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
@@ -97,6 +98,7 @@ function ns.BuildOptions()
   opt:SetScript("OnDragStop", opt.StopMovingOrSizing)
   opt:Hide()
   tinsert(UISpecialFrames, "FAAOptionsFrame")
+  ns.Scalable(opt, "optScale")
   local close = CreateFrame("Button", nil, opt, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -2, -4)
   local INSET = 11
