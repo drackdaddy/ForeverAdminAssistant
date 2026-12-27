@@ -30,8 +30,8 @@ local db = ns.db
 --   true; raid is an instance ID or 0 for all, spec a tree's number or 0 for
 --   all)
 --------------------------------------------------------------------------------
--- The consumables to pick from: item ID (false for none), the spell ID of its
--- buff, name and, for elixirs, the stats it raises (crit left out).
+-- The consumables to pick from: item ID, the spell ID of its buff, name and,
+-- for elixirs, the stats it raises (crit left out).
 ns.CONSUMABLES = {
   flask = {
     { 13510, 17626, "Flask of the Titans" }, { 13512, 17628, "Flask of Supreme Power" },
@@ -59,7 +59,6 @@ ns.CONSUMABLES = {
     { 13454, 17539, "Greater Arcane Elixir", "spell" },
     { 9155, 11390, "Arcane Elixir", "spell" },
     { 6373, 7844, "Elixir of Fire Power", "fire" },
-    { false, 26276, "Elixir of Greater Firepower", "fire" }, -- the buff exists, but 1.60.1 has no item that gives it
     { 17708, 21920, "Elixir of Frost Power", "frost" },
     { 21546, 1310077, "Elixir of Holy Power", "holy" },
     { 250343, 1250972, "Elixir of Nature Power", "nature" },
@@ -92,11 +91,9 @@ local specs = {} -- [name key] = { their talent tree's number, whether their FAA
 local cache = {} -- what ns.CustomSet made of each saved set: [set] = its result
 
 -- The icon and name of consumable c (an entry of ns.CONSUMABLES) as text, the
--- icon size px high (its buff's when it has no item); a question mark when the
--- client doesn't know it.
+-- icon size px high; a question mark when the client doesn't know the item.
 function ns.ConsumableText(c, size)
-  local icon = c[1] and C_Item.GetItemIconByID(c[1]) or C_Spell.GetSpellTexture(c[2]) or 134400
-  return "|T" .. icon .. ":" .. size .. "|t " .. c[3]
+  return "|T" .. (C_Item.GetItemIconByID(c[1]) or 134400) .. ":" .. size .. "|t " .. c[3]
 end
 
 -- The saved set for raid, class and spec, or nil.
