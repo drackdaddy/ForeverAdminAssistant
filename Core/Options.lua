@@ -1474,7 +1474,7 @@ function ns.BuildOptions()
         end)
         tick:SetScript("OnEnter", function(self)
           GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-          GameTooltip:SetItemByID(c[1])
+          if c[1] then GameTooltip:SetItemByID(c[1]) else GameTooltip:SetSpellByID(c[2]) end
           if self.blocker then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine((kind[1] == "flask" and "Only one flask works at a time. Untick %s first."
