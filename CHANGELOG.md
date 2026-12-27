@@ -6,15 +6,18 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ### Added
 - **Custom flasks and elixirs** for Buff Inspection: choose exactly which flasks and elixirs to check for, by raid, class and spec. Tick "Use custom sets by class, spec and raid" on the **Inspection** tab of `/faa`, then click **Edit custom sets**. Off by default, and with it off nothing changes.
-- Custom sets: pick one flask, and every elixir they need. Elixirs that raise the same stat don't stack, so once you tick one, the others are grayed out. Make a set for one raid or all of them, and for one spec or the whole class; the closest one is used. Players without a set follow Required consumables as before.
+- Custom sets: pick one flask, and every elixir they need. Elixirs that raise the same stat don't stack, so once you tick one, the others are grayed out. Make a set for one raid or all of them, and for one spec or the whole class; the closest one is used. Players without a set follow Required consumables.
 - Custom sets: **Clear this set** empties the one you're editing; **Clear all sets** empties every one.
 - Share your custom sets, under Edit custom sets: **Send** them to your target or a name, or **Share with Raid** if you lead or assist. Players are asked before using them, since they replace their own.
 - Buff Inspection: with custom sets on, hover a player's Flask or Elixirs cell for their set and what's missing.
-- Specs come from each player's talents: sent by FAA 2.5.0 or newer, or read by inspecting players nearby, out of combat.
+- Specs come from talents: sent by FAA 2.5.0 or newer, or read by inspecting nearby players out of combat.
 - The options window and the Inspection window (Buff and Gear Inspection) can be made larger or smaller: drag the bottom right corner. Right-click it for normal size. Each remembers its size.
 
+### Changed
+- Options: General is one page again, with the slash commands and minimap icon settings. What FAA does and the Discord link moved to the new About button at the top right.
+
 ### Removed
-- Buff Inspection: the Blessing of Sanctuary column. Sanctuary no longer counts as missing, even when PallyPower assigns it.
+- Buff Inspection: the Blessing of Sanctuary column, even when PallyPower assigns it.
 
 ## 2.4.0 (2026-12-26)
 

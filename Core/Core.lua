@@ -128,7 +128,7 @@ local defaults = {
 -- under (nil for none) and, when the name says too little without its group,
 -- its name in lists. A group's tabs must follow each other.
 ns.TABS = {
-  { "general", "Information", "General", "General Information" }, { "config", "Config", "General", "General Config" },
+  { "general", "General" },
   { "notes", "Notes", "Raid Tools" }, { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
   { "inspection", "Inspection", "Raid Tools" }, { "cooldowns", "Cooldowns", "Raid Tools" },
   { "logging", "Logging", "Raid Tools" }, { "noteio", "Import/Export", "Raid Tools" },
@@ -195,6 +195,7 @@ local function LoadDB(saved)
   for k, v in pairs(defaults.lootSes) do
     if db.lootSes[k] == nil then db.lootSes[k] = v end
   end
+  if db.barLogo == "config" then db.barLogo = "general" end -- a page of its own before 2.5.0
   for key, list in pairs(ns.LISTS) do
     local valid
     for _, o in ipairs(list) do valid = valid or o[1] == db[key] end

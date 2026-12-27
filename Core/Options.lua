@@ -3,26 +3,26 @@ local db = ns.db
 
 --------------------------------------------------------------------------------
 -- Options window
--- Laid out like WU - Warrior Utilities' options page in its Standard look:
--- the game's dialog frame, a header band with the logo, name, version and a
--- Change Log button, a sidebar on the left that picks the tab, and pages that
--- read like a short readme (gold headings with a rule, then text and
--- settings). Tabs, by group (groups fold up): under General, Information
--- (what FAA does, the Discord link) and Config (slash commands, the minimap
--- icon and its clicks); under Raid Tools,
--- Notes (the note editor, with a Help panel for Markdown), Invites, Auto Set
--- (master loot, raid assistants, main tanks), Inspection (Buff and Gear
--- Inspection, with a panel for custom consumables), Cooldowns (the raid cooldown tracker and what it tracks),
--- Logging, Import/Export (copy notes out as text, paste them in, delete many
--- at once); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
--- marking and its settings), under Enemy Frames, General and Config
--- (the enemies you fight); then Instance Tracker and Looter (session gold
--- tracker, see Looter.lua). The header's Version Check button opens the list
--- of the group's FAA and DBM versions (see Versions.lua). It is its own window, opened
--- and closed with /faa or the minimap icon, so it opens in combat too.
--- Settings that change secure frames wait for combat to end where they are
--- applied (see MarksBar.lua). The header reads the version from the TOC.
--- Drag its bottom right corner to scale it (see ns.Scalable).
+-- Laid out like WU - Warrior Utilities' options page in its Standard look: the
+-- game's dialog frame, a header band with the logo, name, version and the
+-- Version Check, Change Log and About buttons, a sidebar on the left that
+-- picks the tab, and pages that read like a short readme (gold headings with a
+-- rule, then text and settings). Tabs, by group (groups fold up): General
+-- (slash commands, the minimap icon and its clicks); under Raid Tools, Notes
+-- (the note editor, with a Help panel for Markdown), Invites, Auto Set (master
+-- loot, raid assistants, main tanks), Inspection (Buff and Gear Inspection,
+-- with a panel for custom consumables), Cooldowns (the raid cooldown tracker
+-- and what it tracks), Logging, Import/Export (copy notes out as text, paste
+-- them in, delete many at once); then Mark Bar (marks bar, pull timer), Auto
+-- Mark (modifier-click marking and its settings), under Enemy Frames, General
+-- and Config (the enemies you fight); then Instance Tracker and Looter
+-- (session gold tracker, see Looter.lua). The header's About button opens what
+-- FAA does and the Discord link, and Version Check the list of the group's FAA
+-- and DBM versions (see Versions.lua). It is its own window, opened and closed
+-- with /faa or the minimap icon, so it opens in combat too. Settings that
+-- change secure frames wait for combat to end where they are applied (see
+-- MarksBar.lua). The header reads the version from the TOC. Drag its bottom
+-- right corner to scale it (see ns.Scalable).
 -- SavedVariables: optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
 --   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
@@ -150,7 +150,7 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Pages: one per tab, picked by the sidebar (built at the end). Version
-  -- Check and the change log are pages too, opened by the header's buttons.
+  -- Check, the change log and About are pages too, opened by the header's buttons.
   ------------------------------------------------------------------------------
   local TABS = ns.TABS
   local pages = {}
@@ -171,8 +171,9 @@ function ns.BuildOptions()
     b:SetPoint("RIGHT", head, "RIGHT", x, 0)
     b:SetScript("OnClick", function() Select(key) end)
   end
-  HeadButton("Change Log", "changelog", -40)
-  HeadButton("Version Check", "versions", -156)
+  HeadButton("About", "about", -40)
+  HeadButton("Change Log", "changelog", -156)
+  HeadButton("Version Check", "versions", -272)
 
   ------------------------------------------------------------------------------
   -- Page builders
@@ -479,9 +480,9 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
-  -- General: Information (what FAA does, the Discord link) and Config
+  -- About: what FAA does and the Discord link.
   ------------------------------------------------------------------------------
-  Begin(pages.general)
+  Begin(NewPage("about"))
   Heading("About")
   Text("Raid admin tools for WoW: Forever. Pick a tab on the left:")
   Bullets({
@@ -525,9 +526,11 @@ function ns.BuildOptions()
   Place(link, 6, 6)
   Text("Click the link, then press Ctrl+C to copy.", 6, -6)
 
-  -- Config: slash commands (left) and the minimap icon (right).
+  ------------------------------------------------------------------------------
+  -- General: slash commands (left) and the minimap icon (right).
+  ------------------------------------------------------------------------------
   do
-    local left, right = Columns(pages.config)
+    local left, right = Columns(pages.general)
     Begin(left)
     Heading("Slash commands")
     Command("/faa", "Open or close this window", 90)
