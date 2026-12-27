@@ -749,7 +749,7 @@ function ns.BuildBuffCheck()
   -- durability, weapons and spec.
   local refresh = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
   refresh:SetSize(90, 22)
-  refresh:SetPoint("BOTTOMRIGHT", -20, 18)
+  refresh:SetPoint("BOTTOMRIGHT", -28, 18)
   refresh:SetText("Refresh")
   refresh:SetScript("OnClick", function()
     ns.InspectSpecs(true)

@@ -398,9 +398,9 @@ function ns.Adjustable(f, key, Menu)
 end
 
 -- Lets the player scale window f, contents and all, by dragging a grip in its
--- bottom left corner; right-clicking the grip sets it back to normal. For
+-- bottom right corner; right-clicking the grip sets it back to normal. For
 -- windows with a fixed layout, which can't be resized as ns.Adjustable's can.
--- The top right corner stays where it is. key: the setting that keeps the
+-- The top left corner stays where it is. key: the setting that keeps the
 -- scale, limited each time the window opens to what fits the screen.
 function ns.Scalable(f, key)
   local function Apply(scale)
@@ -409,35 +409,31 @@ function ns.Scalable(f, key)
   end
   local grip = CreateFrame("Button", nil, f)
   grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMLEFT", 14, 14)
+  grip:SetPoint("BOTTOMRIGHT", -8, 8)
   grip:SetFrameLevel(f:GetFrameLevel() + 20) -- over the window's pages
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
   grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  -- The art is for a bottom right corner: mirror it.
-  for _, tex in ipairs({ grip:GetNormalTexture(), grip:GetHighlightTexture(), grip:GetPushedTexture() }) do
-    tex:SetTexCoord(1, 0, 0, 1)
-  end
-  -- Scales f, keeping its top right corner at right, top (screen pixels, as
+  -- Scales f, keeping its top left corner at left, top (screen pixels, as
   -- GetCursorPosition gives them).
-  local function ScaleTo(scale, right, top)
+  local function ScaleTo(scale, left, top)
     Apply(scale)
     local px = f:GetEffectiveScale()
     f:ClearAllPoints()
-    f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right / px, top / px)
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / px, top / px)
     db[key] = f:GetScale()
   end
   local function Corner()
     local px = f:GetEffectiveScale()
-    return f:GetRight() * px, f:GetTop() * px
+    return f:GetLeft() * px, f:GetTop() * px
   end
   local function Stop() grip:SetScript("OnUpdate", nil) end
   grip:SetScript("OnMouseDown", function(_, button)
     if button ~= "LeftButton" then return end
-    local right, top = Corner()
-    local start, width = f:GetScale(), right - GetCursorPosition()
+    local left, top = Corner()
+    local start, width = f:GetScale(), GetCursorPosition() - left
     grip:SetScript("OnUpdate", function()
-      ScaleTo(start * (right - GetCursorPosition()) / width, right, top)
+      ScaleTo(start * (GetCursorPosition() - left) / width, left, top)
     end)
   end)
   grip:SetScript("OnMouseUp", function(_, button)

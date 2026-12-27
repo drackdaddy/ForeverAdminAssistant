@@ -6,7 +6,7 @@ local _, ns = ...
 -- one ready checks open; see BuffCheck.lua) and Gear Inspection, with
 -- enchants (see Inspect.lua). The tabs sit in the title row; the open one is gold and
 -- underlined. A tab click goes through that feature's own opener. Escape
--- closes the window. Drag its bottom left corner to scale it (see
+-- closes the window. Drag its bottom right corner to scale it (see
 -- ns.Scalable).
 -- Fade out: Buff Inspection can fade the window out and close it after a
 -- ready check; showing it again stops the fade.

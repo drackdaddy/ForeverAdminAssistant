@@ -400,12 +400,12 @@ function ns.BuildInspect()
   end
 
   status = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  status:SetPoint("BOTTOMLEFT", 36, 24) -- right of the window's scale grip
+  status:SetPoint("BOTTOMLEFT", 22, 24)
   status:SetPoint("RIGHT", -120, 0)
   status:SetJustifyH("LEFT")
   local refresh = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
   refresh:SetSize(90, 22)
-  refresh:SetPoint("BOTTOMRIGHT", -20, 18)
+  refresh:SetPoint("BOTTOMRIGHT", -28, 18)
   refresh:SetText("Refresh")
   refresh:SetScript("OnClick", function() Refresh(true) end)
 

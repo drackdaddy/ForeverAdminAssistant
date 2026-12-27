@@ -11,7 +11,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - Share your custom sets, under Edit custom sets: **Send** them to your target or a name, or **Share with Raid** if you lead or assist. Players are asked before using them, since they replace their own.
 - Buff Inspection: with custom sets on, hover a player's Flask or Elixirs cell for their set and what's missing.
 - Specs come from each player's talents: sent by FAA 2.5.0 or newer, or read by inspecting players nearby, out of combat.
-- The options window and the Inspection window (Buff and Gear Inspection) can be made larger or smaller: drag the bottom left corner. Right-click it for normal size. Each remembers its size.
+- The options window and the Inspection window (Buff and Gear Inspection) can be made larger or smaller: drag the bottom right corner. Right-click it for normal size. Each remembers its size.
 
 ### Removed
 - Buff Inspection: the Blessing of Sanctuary column. Sanctuary no longer counts as missing, even when PallyPower assigns it.

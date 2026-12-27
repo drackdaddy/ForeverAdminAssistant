@@ -2,7 +2,7 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has **Information** (what FAA does, the Discord link) and **Config** (slash commands, the minimap icon), and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom left corner to make it larger or smaller (right-click it for normal size).
+Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has **Information** (what FAA does, the Discord link) and **Config** (slash commands, the minimap icon), and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom right corner to make it larger or smaller (right-click it for normal size).
 
 The minimap icon has four clicks, and you pick what each one opens under **General** > **Config**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
@@ -78,7 +78,7 @@ One panel with a row of group buttons and two rows of marks.
 
 ## Buff and Gear Inspection
 
-Both share one window as two tabs, and their settings are on the **Inspection** tab of the options. Anyone can open it at any time. On ready checks it pops up for leaders and assistants, and for everyone when the raid leader ticks **Pop up for all Raiders**. Drag the window's bottom left corner to make it larger or smaller; right-click the corner for normal size.
+Both share one window as two tabs, and their settings are on the **Inspection** tab of the options. Anyone can open it at any time. On ready checks it pops up for leaders and assistants, and for everyone when the raid leader ticks **Pop up for all Raiders**. Drag the window's bottom right corner to make it larger or smaller; right-click the corner for normal size.
 
 **Buff Inspection** pops up when a ready check starts (anyone can turn the pop-up off for themselves). Once everyone answers (or time runs out), it fades out and closes after 15 seconds; change the time, or set 0 to keep it open, on the **Inspection** tab. Each player gets a row showing:
 

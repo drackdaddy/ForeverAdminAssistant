@@ -22,7 +22,7 @@ local db = ns.db
 -- and closed with /faa or the minimap icon, so it opens in combat too.
 -- Settings that change secure frames wait for combat to end where they are
 -- applied (see MarksBar.lua). The header reads the version from the TOC.
--- Drag its bottom left corner to scale it (see ns.Scalable).
+-- Drag its bottom right corner to scale it (see ns.Scalable).
 -- SavedVariables: optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
 --   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
@@ -1166,7 +1166,7 @@ function ns.BuildOptions()
         DrawPicks()
       end)
     end)
-    IOButton("Import", "BOTTOMRIGHT", 0, 4, function()
+    IOButton("Import", "BOTTOMRIGHT", -8, 4, function()
       local added, replaced = ns.ImportNotes(text:GetText())
       if added + replaced == 0 then
         return ns.Print("No notes found. Paste notes exported from FAA's Import/Export tab.")
