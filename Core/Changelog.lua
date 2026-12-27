@@ -10,6 +10,14 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.5.0", date = "2026-12-27",
+    added = {
+      "Custom flasks and elixirs for Buff Inspection: choose exactly which flasks and elixirs to check for, by raid, class and spec. Tick \"Use custom sets by class, spec and raid\" on the Inspection tab of /faa, then click Edit custom sets. Off by default, and with it off nothing changes.",
+      "Custom sets: any ticked flask passes, and every ticked elixir is needed. Make a set for one raid or all of them, and for one spec or the whole class; the closest one is used. Players without a set follow Required consumables as before.",
+      "Buff Inspection: with custom sets on, hover a player's Flask or Elixirs cell for their set and what's missing.",
+      "Specs come from each player's talents: sent by FAA 2.5.0 or newer, or read by inspecting players nearby, out of combat.",
+    },
+  },
   { version = "2.4.0", date = "2026-12-26",
     added = {
       "Enemy Frames (new in the sidebar of /faa, off by default): a compact list of the enemies you're fighting. Green: a tank has it. Red: someone else does. Blue: it's in combat without a target, usually crowd controlled. You need enemy nameplates on.",

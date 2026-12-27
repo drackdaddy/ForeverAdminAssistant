@@ -1,4 +1,5 @@
 local _, ns = ...
+local db = ns.db
 
 --------------------------------------------------------------------------------
 -- Gear Inspection
@@ -31,10 +32,14 @@ local _, ns = ...
 -- A member who doesn't answer (the server can drop inspect requests) is
 -- tried once more at the end. Members out of inspect range are skipped;
 -- Refresh tries again.
+-- Specs: every inspect also reads the player's spec for custom consumables
+-- (see Consumables.lua). While those are on, Buff Inspection inspects the
+-- members whose spec isn't known yet, the same way: one at a time, out of
+-- combat, while the window is open.
 -- Anyone can open it.
 -- Events: INSPECT_READY, PLAYER_REGEN_ENABLED, GROUP_ROSTER_UPDATE,
 --   GET_ITEM_INFO_RECEIVED (only while the tab shows)
--- SavedVariables: none
+-- SavedVariables: buffCustom (read only)
 --------------------------------------------------------------------------------
 -- Gear slots in the order shown: head, neck, shoulders, back, chest, wrist,
 -- hands, waist, legs, feet, rings, trinkets, main hand, off hand, ranged.
@@ -218,15 +223,21 @@ local function Draw()
   end
 end
 
--- Inspects the next queued member, if the tab is open and it is allowed now.
+-- Inspects the next queued member, if the window is open and it is allowed now.
 local function Next()
   current = nil
-  if page:IsVisible() and not InCombatLockdown() and not (InspectFrame and InspectFrame:IsShown()) then
+  if page:GetParent():IsVisible() and not InCombatLockdown() and not (InspectFrame and InspectFrame:IsShown()) then
     while queue[1] do
       local unit = table.remove(queue, 1)
-      local items = gear[UnitGUID(unit)]
-      local recent = items and GetTime() - items.at < ns.ASK_GAP -- shared or read just now
-      if not recent and UnitIsConnected(unit) and UnitIsVisible(unit) and CanInspect(unit) then
+      local skip
+      if page:IsVisible() then
+        local items = gear[UnitGUID(unit)]
+        skip = items and GetTime() - items.at < ns.ASK_GAP -- shared or read just now
+      else
+        local name = ns.FullName(unit)
+        skip = not name or select(2, ns.SpecOf(name)) -- their FAA sent it
+      end
+      if not skip and UnitIsConnected(unit) and UnitIsVisible(unit) and CanInspect(unit) then
         current = { unit = unit, guid = UnitGUID(unit) }
         NotifyInspect(unit)
         -- No answer: try them once more at the end of the queue, and go on.
@@ -241,7 +252,7 @@ local function Next()
       end
     end
   end
-  Draw()
+  if page:IsVisible() then Draw() end
 end
 
 -- Asks FAA users for their gear and queues group members for inspecting:
@@ -264,6 +275,28 @@ local function Refresh(all)
     end)
   elseif not current then
     Next()
+  end
+end
+
+-- For custom consumables on the Buff Inspection tab: reads your spec and queues
+-- group members for inspecting whose spec isn't known, or with all, everyone
+-- whose FAA didn't send it. Waits for those answers first, as Refresh does.
+function ns.InspectSpecs(all)
+  if not db.buffCustom or page:IsVisible() or not page:GetParent():IsVisible() then return end
+  wipe(queue)
+  wipe(retried)
+  ns.SawSpec(ns.me, ns.ReadSpec())
+  for _, unit in ipairs(ns.GroupUnits()) do
+    local name = ns.FullName(unit)
+    if name and not UnitIsUnit(unit, "player") then
+      local spec, sent = ns.SpecOf(name)
+      if not spec or all and not sent then queue[#queue + 1] = unit end
+    end
+  end
+  if queue[1] then
+    C_Timer.After(SHARE_WAIT, function()
+      if not current then Next() end
+    end)
   end
 end
 
@@ -379,13 +412,17 @@ function ns.BuildInspect()
   ns.On("INSPECT_READY", function(guid)
     if not current or guid ~= current.guid then return end
     timeout:Cancel()
-    if UnitGUID(current.unit) == guid then Read(current.unit) end
+    if UnitGUID(current.unit) == guid then
+      Read(current.unit)
+      ns.SawSpec(ns.FullName(current.unit), ns.ReadSpec(true))
+      ns.RefreshBuffCheck()
+    end
     ClearInspectPlayer()
     current = nil
     C_Timer.After(0.5, Next)
   end)
   ns.On("PLAYER_REGEN_ENABLED", function()
-    if page:IsVisible() and not current then Next() end
+    if not current then Next() end
   end)
   local function DrawSoon()
     if not page:IsVisible() or drawSoon then return end

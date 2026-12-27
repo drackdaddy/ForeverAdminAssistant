@@ -5,7 +5,8 @@
   a main tank prompt (AutoRoles), automatic combat logging (Logging),
   shared Markdown raid notes with a notes window (Markdown, Notes), a marks
   bar with pull timer and ready check (MarksBar), mouseover auto marking
-  (AutoMark), Buff Inspection (BuffCheck)
+  (AutoMark), custom flasks and elixirs to check for (Consumables), Buff
+  Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
   (Inspection), a list of the group's FAA and DBM versions
   (Versions), a raid cooldown
@@ -79,6 +80,7 @@ local defaults = {
   buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
   buffFood = true, buffFlask = true, buffElixir = true, buffWeapon = true, -- the consumables the raid requires
   buffEither = false, buffElixirs = 2, -- a flask, or this many elixirs without one, is enough
+  buffCustom = false, buffSets = {}, -- check your own flasks and elixirs by raid, class and spec (see Consumables.lua)
   -- Raid cooldowns: tracker window, its spot, and the spells tracked ([key] = true, see Cooldowns.lua)
   cdOn = false, cdGroupOnly = true, cdLocked = false, cdCompact = false, -- cdCompact: one line per spell
   cdPos = { point = "CENTER", x = -360, y = 80 },

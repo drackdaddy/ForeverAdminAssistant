@@ -2,6 +2,14 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.5.0 (2026-12-27)
+
+### Added
+- **Custom flasks and elixirs** for Buff Inspection: choose exactly which flasks and elixirs to check for, by raid, class and spec. Tick "Use custom sets by class, spec and raid" on the **Inspection** tab of `/faa`, then click **Edit custom sets**. Off by default, and with it off nothing changes.
+- Custom sets: any ticked flask passes, and every ticked elixir is needed. Make a set for one raid or all of them, and for one spec or the whole class; the closest one is used. Players without a set follow Required consumables as before.
+- Buff Inspection: with custom sets on, hover a player's Flask or Elixirs cell for their set and what's missing.
+- Specs come from each player's talents: sent by FAA 2.5.0 or newer, or read by inspecting players nearby, out of combat.
+
 ## 2.4.0 (2026-12-26)
 
 ### Added
