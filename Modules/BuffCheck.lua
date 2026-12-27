@@ -34,7 +34,7 @@ local db = ns.db
 --     flask passes, and so do buffElixirs elixirs without one.
 --     With "Use custom sets" ticked there, the Flask and Elixirs of a member
 --     covered by one of your sets are checked against it instead (see
---     Consumables.lua): any one of its flasks, and every one of its elixirs. A
+--     Consumables.lua): they need its flask and every one of its elixirs. A
 --     cell with only some of them shows a red "1/2"; hover it for the set and
 --     what is missing.
 --   Compact: a bar of how many of those buffs each member has and, in words,
@@ -285,16 +285,15 @@ local function ReadBuffs(unit)
 end
 
 -- How many of the consumables in list (one kind of a custom set, see
--- ns.CustomSet) are among byID (ReadBuffs' auras by spell ID), how many are
--- needed, and the first one's aura.
-local function CheckSet(kind, list, byID)
+-- ns.CustomSet) are among byID (ReadBuffs' auras by spell ID), and the first
+-- one's aura.
+local function CheckSet(list, byID)
   local have, first = 0, nil
   for _, c in ipairs(list) do
     local aura = byID[c[2]]
     if aura then have, first = have + 1, first or aura end
   end
-  if kind == "flask" then return math.min(have, 1), 1, first end
-  return have, #list, first
+  return have, first
 end
 
 -- Shows aura in grid cell b (unit for its tooltip); with no aura, a dim red x
@@ -439,7 +438,8 @@ local function Draw()
             row.cells[c].more:SetText("|cffff4040" .. done .. "/" .. need .. "|r")
           end
         elseif counts and e.set and e.set[col.kind] then
-          local have, need, aura = CheckSet(col.kind, e.set[col.kind], byID)
+          local need = #e.set[col.kind]
+          local have, aura = CheckSet(e.set[col.kind], byID)
           local cell = row.cells[c]
           Fill(cell, e.unit, aura, known, kinds[col.kind])
           cell.set, cell.byID = known and e.set, byID
@@ -465,7 +465,7 @@ local function Draw()
           counts, has = need > 0, need > 0 and done == need
           if done > 0 and not has then label = label .. (" (%d of %d)"):format(done, need) end
         elseif e.set and e.set[col.kind] then
-          local have, need = CheckSet(col.kind, e.set[col.kind], byID)
+          local have, need = CheckSet(e.set[col.kind], byID), #e.set[col.kind]
           has = have >= need
           if col.kind == "elixir" then label = label .. (" (%d of %d)"):format(have, need) end
         elseif either and col.kind == "flask" then
@@ -602,7 +602,7 @@ local function Cell(parent, x, col)
       GameTooltip:SetText(col.label, 1, 1, 1)
       if self.set then
         GameTooltip:AddLine("Custom set: " .. self.set.label, 0.6, 0.6, 0.6)
-        GameTooltip:AddLine(col.kind == "flask" and "Any one of:" or "All of:")
+        GameTooltip:AddLine("Needs:")
         for _, c in ipairs(self.set[col.kind]) do
           local on = self.byID[c[2]] ~= nil
           GameTooltip:AddLine(ns.ConsumableText(c, 14), on and 0.44 or 1, on and 0.83 or 0.42, on and 0.44 or 0.42)

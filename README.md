@@ -92,7 +92,8 @@ Only buffs that matter are counted. If your raid doesn't need food, flasks, elix
 
 **Custom flasks and elixirs:** to check for specific ones instead of any flask or elixir, tick **Use custom sets by class, spec and raid** on the **Inspection** tab and click **Edit custom sets**. A window opens beside the options: pick a raid, class and spec, then tick what they should have.
 
-- Any one of the ticked flasks passes; every ticked elixir is needed.
+- Pick one flask, and every elixir they need. Once you tick a flask, the others are grayed out; untick it to change it.
+- Elixirs that raise the same stat don't stack, so those are grayed out too: hover one to see what it clashes with. Two elixirs that only share the 2% crit (such as Mongoose and Grizzly) are allowed: you lose the second crit, not its stat.
 - A set can be for one raid or **All raids**, and for one spec or **All specs**. Each player is checked against the closest one: the raid you're in before All raids, then their spec before All specs. Raid sets only count while you're inside that raid.
 - Players no set covers follow **Required consumables**. Turn custom sets off and everyone does; your sets are kept.
 - Hover a player's Flask or Elixirs cell to see their set and what's missing.

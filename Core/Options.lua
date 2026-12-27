@@ -1310,13 +1310,20 @@ function ns.BuildOptions()
       .. " only show for players running FAA.")
 
     -- Custom consumables panel: pick a raid, class and spec, then tick the
-    -- flasks and elixirs of that set (see Consumables.lua). A gold star in the
-    -- dropdowns marks where sets are. Every click is saved at once.
+    -- flask and elixirs of that set (see Consumables.lua). What can't be added
+    -- to it (a second flask, an elixir that doesn't stack) is greyed out. A
+    -- gold star in the dropdowns marks where sets are. Every click is saved at once.
     local raid, class, spec = 0, select(2, UnitClass("player")), 0
     local ticks, dropdowns = {}, {}
     local function DrawSet()
       local saved = ns.SavedSet(raid, class, spec) or {}
-      for _, t in ipairs(ticks) do t:SetChecked(saved[t.spellID] == true) end
+      for _, t in ipairs(ticks) do
+        local on = saved[t.spellID] == true
+        t.blocker = not on and ns.Blocker(saved, t.kind, t.consumable) or nil
+        t:SetChecked(on)
+        t:SetEnabled(not t.blocker)
+        t.name:SetAlpha(t.blocker and 0.35 or 1)
+      end
       for _, dd in ipairs(dropdowns) do dd:GenerateMenu() end
       DrawSetCount()
     end
@@ -1378,7 +1385,7 @@ function ns.BuildOptions()
     local list = CreateFrame("Frame", nil, scroll)
     scroll:SetScrollChild(list)
     local y = 0
-    for _, kind in ipairs({ { "flask", "Flasks (any ticked one passes)" }, { "elixir", "Elixirs (all ticked are needed)" } }) do
+    for _, kind in ipairs({ { "flask", "Flask (pick one)" }, { "elixir", "Elixirs (every ticked one is needed)" } }) do
       local head = list:CreateFontString(nil, "OVERLAY", "GameFontNormal")
       head:SetPoint("TOPLEFT", 6, y - 6)
       head:SetText(kind[2])
@@ -1388,10 +1395,12 @@ function ns.BuildOptions()
         tick:SetSize(24, 24)
         tick:SetPoint("TOPLEFT", 2, y)
         tick:SetHitRectInsets(0, -260, 0, 0) -- the icon and name are clickable too
-        tick.spellID = c[2]
+        tick:SetMotionScriptsWhileDisabled(true) -- so a greyed out one can say why
+        tick.kind, tick.consumable, tick.spellID = kind[1], c, c[2]
         local name = tick:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         name:SetPoint("LEFT", tick, "RIGHT", 4, 0)
         name:SetText(ns.ConsumableText(c, 16))
+        tick.name = name
         tick:SetScript("OnClick", function(self)
           ns.SetConsumable(raid, class, spec, c[2], self:GetChecked())
           DrawSet()
@@ -1400,6 +1409,11 @@ function ns.BuildOptions()
         tick:SetScript("OnEnter", function(self)
           GameTooltip:SetOwner(self, "ANCHOR_LEFT")
           GameTooltip:SetItemByID(c[1])
+          if self.blocker then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine((kind[1] == "flask" and "Only one flask works at a time. Untick %s first."
+              or "Doesn't stack with %s: they raise the same stat."):format(self.blocker[3]), 1, 0.42, 0.42, true)
+          end
           GameTooltip:Show()
         end)
         tick:SetScript("OnLeave", GameTooltip_Hide)

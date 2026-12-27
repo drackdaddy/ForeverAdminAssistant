@@ -7,11 +7,14 @@ local db = ns.db
 -- of any flask and any elixir. Buff Inspection uses them while "Use custom
 -- sets" is on (see BuffCheck.lua); the Inspection options tab opens the window
 -- that edits them (see Options.lua).
--- A set lists consumables: any one of its flasks passes, and every one of its
--- elixirs is needed. A set is for one raid or all of them, and one spec or the
--- whole class. The closest one that exists is used: this raid and spec, this
--- raid and class, all raids and spec, all raids and class. With none, the
--- required consumables on the options tab apply, as with custom sets off.
+-- A set lists consumables a player needs, all of them: at most one flask, and
+-- elixirs that stack. Two elixirs that raise the same stat don't (only the
+-- higher counts), so ns.Blocker keeps them out of one set. A shared 2% crit is
+-- allowed: only the second crit is lost, not the elixir's stat. A set is for
+-- one raid or all of them, and one spec or the whole class. The closest one
+-- that exists is used: this raid and spec, this raid and class, all raids and
+-- spec, all raids and class. With none, the required consumables on the
+-- options tab apply, as with custom sets off.
 -- Consumables are recognized by the spell ID of their buff, not its name: in
 -- the client, Flask of Natural Swiftness gives a buff named "Flask of Natural
 -- Accuracy".
@@ -24,7 +27,8 @@ local db = ns.db
 --   true; raid is an instance ID or 0 for all, spec a tree's number or 0 for
 --   all)
 --------------------------------------------------------------------------------
--- The consumables to pick from: item ID, the spell ID of its buff, name.
+-- The consumables to pick from: item ID, the spell ID of its buff, name and,
+-- for elixirs, the stats it raises (crit left out).
 ns.CONSUMABLES = {
   flask = {
     { 13510, 17626, "Flask of the Titans" }, { 13512, 17628, "Flask of Supreme Power" },
@@ -34,27 +38,40 @@ ns.CONSUMABLES = {
   },
   elixir = {
     -- Strength, agility and attack power
-    { 250351, 1250986, "Elixir of the Grizzly" }, { 9206, 11405, "Elixir of Greater Strength" },
-    { 13453, 17537, "Elixir of Brute Force" }, { 250350, 1250985, "Elixir of Ferocity" },
-    { 13452, 17538, "Elixir of the Mongoose" }, { 9187, 11334, "Elixir of Greater Agility" },
-    { 250328, 1250918, "Elixir of Cunning" },
-    { 246948, 17038, "Distilled or Winterfall Firewater" }, -- both give the same buff
+    { 250351, 1250986, "Elixir of the Grizzly", "str" },
+    { 9206, 11405, "Elixir of Greater Strength", "str" },
+    { 13453, 17537, "Elixir of Brute Force", "sta str" },
+    { 250350, 1250985, "Elixir of Ferocity", "agi str" },
+    { 13452, 17538, "Elixir of the Mongoose", "agi" },
+    { 9187, 11334, "Elixir of Greater Agility", "agi" },
+    { 250328, 1250918, "Elixir of Cunning", "agi int" },
+    { 246948, 17038, "Distilled or Winterfall Firewater", "power" }, -- both give the same buff
     -- Health and armor
-    { 250329, 1250920, "Elixir of the Phalanx" }, { 250335, 1250931, "Elixir of Greater Fortitude" },
-    { 250334, 1250928, "Elixir of Fortitude" }, { 13445, 11348, "Elixir of Greater Defense" },
-    { 20004, 24361, "Major Troll's Blood Elixir" },
+    { 250329, 1250920, "Elixir of the Phalanx", "armor health" },
+    { 250335, 1250931, "Elixir of Greater Fortitude", "health" },
+    { 250334, 1250928, "Elixir of Fortitude", "health" },
+    { 13445, 11348, "Elixir of Greater Defense", "armor" },
+    { 20004, 24361, "Major Troll's Blood Elixir", "regen" },
     -- Spell damage and healing
-    { 13454, 17539, "Greater Arcane Elixir" }, { 9155, 11390, "Arcane Elixir" },
-    { 6373, 7844, "Elixir of Fire Power" }, { 17708, 21920, "Elixir of Frost Power" },
-    { 21546, 1310077, "Elixir of Holy Power" }, { 250343, 1250972, "Elixir of Nature Power" },
-    { 9264, 11474, "Elixir of Shadow Power" },
-    { 250333, 1250926, "Greater Cleric's Elixir" }, { 250332, 1250925, "Cleric's Elixir" },
+    { 13454, 17539, "Greater Arcane Elixir", "spell" },
+    { 9155, 11390, "Arcane Elixir", "spell" },
+    { 6373, 7844, "Elixir of Fire Power", "fire" },
+    { 17708, 21920, "Elixir of Frost Power", "frost" },
+    { 21546, 1310077, "Elixir of Holy Power", "holy" },
+    { 250343, 1250972, "Elixir of Nature Power", "nature" },
+    { 9264, 11474, "Elixir of Shadow Power", "shadow" },
+    { 250333, 1250926, "Greater Cleric's Elixir", "healing" },
+    { 250332, 1250925, "Cleric's Elixir", "healing" },
     -- Intellect, spirit and mana
-    { 250337, 1250940, "Elixir of the Owl" }, { 9179, 11396, "Elixir of Greater Intellect" },
-    { 250338, 1250941, "Elixir of Sages" }, { 13447, 17535, "Elixir of the Sages" },
-    { 250348, 1250981, "Elixir of the Whale" }, { 250347, 1250979, "Elixir of Greater Spirit" },
-    { 250341, 1250948, "Greater Mageblood Elixir" }, { 20007, 24363, "Mageblood Elixir" },
-    { 250336, 1250932, "Elixir of Wicked Regeneration" },
+    { 250337, 1250940, "Elixir of the Owl", "int" },
+    { 9179, 11396, "Elixir of Greater Intellect", "int" },
+    { 250338, 1250941, "Elixir of Sages", "spi" },
+    { 13447, 17535, "Elixir of the Sages", "int spi" },
+    { 250348, 1250981, "Elixir of the Whale", "spi" },
+    { 250347, 1250979, "Elixir of Greater Spirit", "spi" },
+    { 250341, 1250948, "Greater Mageblood Elixir", "mp5" },
+    { 20007, 24363, "Mageblood Elixir", "mp5" },
+    { 250336, 1250932, "Elixir of Wicked Regeneration", "mp5 regen" },
   },
 }
 -- The raids sets can be for: instance ID (0 for all) and name.
@@ -80,6 +97,20 @@ end
 function ns.SavedSet(raid, class, spec)
   local byClass = db.buffSets[raid]
   return byClass and byClass[class] and byClass[class][spec]
+end
+
+-- The consumable of saved (a set, see ns.SavedSet) that keeps c, one of kind,
+-- out of it: another flask, or an elixir that raises the same stat. Nil when
+-- c can be added.
+function ns.Blocker(saved, kind, c)
+  for _, other in ipairs(ns.CONSUMABLES[kind]) do
+    if other ~= c and saved[other[2]] then
+      if kind == "flask" then return other end
+      for stat in c[4]:gmatch("%a+") do
+        if (" " .. other[4] .. " "):find(" " .. stat .. " ", 1, true) then return other end
+      end
+    end
+  end
 end
 
 -- Adds the consumable whose buff is spellID to the set for raid, class and
