@@ -10,7 +10,8 @@ local db = ns.db
 -- remembered:
 --   Expanded: a grid with a column for Food, Flask, Elixirs and each class
 --     buff kept on all raid long: Intellect, Fortitude, Spirit, Shadow
---     Protection, Mark of the Wild and five Blessings (not Salvation).
+--     Protection, Mark of the Wild and four Blessings (not Salvation or
+--     Sanctuary).
 --     Columns are grouped under the giving class's icon, with a
 --     class-colored underline and a faint band of that color behind them,
 --     and each column is headed by its
@@ -29,7 +30,7 @@ local db = ns.db
 --     assigned to them. Its saved tables are read again on every redraw and
 --     never changed. Without assignments, only as many blessings count as
 --     there are paladins, since each gives a player one (no more than the
---     blessings that do that player good), and Sanctuary never does.
+--     blessings that do that player good).
 --     With "Flask or Elixirs" ticked there, the two are one check: a
 --     flask passes, and so do buffElixirs elixirs without one.
 --     With "Use custom sets" ticked there, the Flask and Elixirs of a member
@@ -91,8 +92,7 @@ local I = "Interface\\Icons\\"
 -- the buff names that fill it (or kind "flask"/"elixir"), the classes it is
 -- ignored for and the header icon (the game's usual icon for the buff).
 -- Consumables also have need, the setting that says the raid requires them.
--- Blessings also have pp, PallyPower's number for them; with assignedOnly, one
--- counts only when assigned there.
+-- Blessings also have pp, PallyPower's number for them.
 local GROUPS = {
   { cols = {
     { label = "Food", need = "buffFood", names = { "Well Fed" }, icon = I .. "Spell_Misc_Food" },
@@ -120,9 +120,7 @@ local GROUPS = {
     { label = "Wisdom", pp = 1, names = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }, skip = NO_MANA,
       icon = I .. "Spell_Holy_SealOfWisdom" },
     { label = "Light", pp = 5, names = { "Blessing of Light", "Greater Blessing of Light" },
-      icon = I .. "Spell_Holy_PrayerOfHealing02" },
-    { label = "Sanc", pp = 6, names = { "Blessing of Sanctuary", "Greater Blessing of Sanctuary" }, assignedOnly = true,
-      icon = I .. "Spell_Nature_LightningShield" } } },
+      icon = I .. "Spell_Holy_PrayerOfHealing02" } } },
 }
 local STATUS = {
   ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
@@ -313,7 +311,7 @@ end
 -- have. What a paladin is assigned for one player replaces what they are
 -- assigned for that player's class. Only paladins in the group count:
 -- PallyPower keeps old assignments of guild paladins. Blessings with no column
--- (Salvation, and Sacrifice, a short one) are nothing to wait for.
+-- (Salvation, Sanctuary, and Sacrifice, a short one) are nothing to wait for.
 -- Returns the columns assigned to anyone, or nil when PallyPower isn't loaded,
 -- is turned off in its options, or has nothing assigned to these paladins.
 local function ReadAssignments(list)
@@ -368,7 +366,7 @@ local function Draw()
   local function Possible(c, col)
     if col.need then return db[col.need] end
     if col.pp and assigned then return assigned[c] == true end
-    return not col.group.class or givers[col.group.class] ~= nil and not col.assignedOnly
+    return not col.group.class or givers[col.group.class] ~= nil
   end
   local inSet = {} -- [kind] = someone's custom set has some
   for _, e in ipairs(list) do

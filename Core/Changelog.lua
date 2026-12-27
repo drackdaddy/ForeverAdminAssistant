@@ -19,6 +19,9 @@ ns.CHANGELOG = {
       "Buff Inspection: with custom sets on, hover a player's Flask or Elixirs cell for their set and what's missing.",
       "Specs come from each player's talents: sent by FAA 2.5.0 or newer, or read by inspecting players nearby, out of combat.",
     },
+    removed = {
+      "Buff Inspection: the Blessing of Sanctuary column. Sanctuary no longer counts as missing, even when PallyPower assigns it.",
+    },
   },
   { version = "2.4.0", date = "2026-12-26",
     added = {
