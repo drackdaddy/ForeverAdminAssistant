@@ -500,7 +500,8 @@ function ns.BuildOptions()
     Key("Enemy Frames") .. ": a list of the enemies you're fighting, colored by who has each one.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
-    Key("Version Check") .. " (top right): who in your group has FAA and DBM, and whose is out of date.",
+    Key("Version Check") .. " (top right): who in your group has FAA, DBM and PallyPower, and whose is"
+      .. " out of date.",
   })
   Heading("Bugs, features and questions")
   Text("Join the FAA Discord:")
@@ -1981,14 +1982,15 @@ function ns.BuildOptions()
     local counts = Text("")
     local versions = ns.BuildVersions(page, BOX, counts)
     Place(versions, 8, 0, true)
-    versions:SetPoint("BOTTOM", 0, 40)
+    versions:SetPoint("BOTTOM", 0, 56)
     local note = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     note:SetPoint("TOPLEFT", versions, "BOTTOMLEFT", 0, -6)
     note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
     note:SetJustifyH("LEFT")
     note:SetTextColor(RGB("muted"))
-    note:SetText("FAA versions take a few seconds to come in; reopen this page to ask again. DBM versions come from"
-      .. " your own DBM, which gets them when someone joins. Both wait during boss fights.")
+    note:SetText("FAA and PallyPower versions take a few seconds to come in; reopen this page to ask again. DBM versions"
+      .. " come from your own DBM, which gets them when someone joins. All wait during boss fights. PallyPower needs"
+      .. " FAA 2.6.0 or newer on their side; only paladins are checked, against the newest in the group.")
   end
 
   ------------------------------------------------------------------------------

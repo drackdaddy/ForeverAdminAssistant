@@ -10,6 +10,15 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.6.0", date = "2026-12-28",
+    added = {
+      "Version Check: also shows everyone's version of PallyPower. Only paladins are marked out of date, or missing it, compared with the newest version in your group. For other classes it just shows, in gray.",
+      "Version Check: you don't need PallyPower yourself to check it, but players need FAA 2.6.0 or newer for theirs to show.",
+    },
+    changed = {
+      "Version Check: the last column is now called Status, and says Up to date instead of Same as yours.",
+    },
+  },
   { version = "2.5.0", date = "2026-12-27",
     added = {
       "Custom flasks and elixirs for Buff Inspection: choose exactly which flasks and elixirs to check for, by raid, class and spec. Tick \"Use custom sets by class, spec and raid\" on the Inspection tab of /faa, then click Edit custom sets. Off by default, and with it off nothing changes.",

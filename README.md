@@ -16,7 +16,7 @@ The minimap icon has four clicks, and you pick what each one opens under **Gener
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
 - [Enemy Frames](#enemy-frames): a list of the enemies you're fighting, colored by who has each one
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
-- [Version Check](#version-check): who in your group has FAA and DBM, and whose is out of date
+- [Version Check](#version-check): who in your group has FAA, DBM and PallyPower, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
 - [Looter](#looter): how much gold you make in a session
 - [Combat logging](#combat-logging): turns on and off by itself
@@ -174,11 +174,12 @@ Good to know:
 
 ## Version Check
 
-The **Version Check** button at the top right of the options lists everyone in your group with their versions of FAA, **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. Out-of-date players come first, then those missing something, then everyone who's current.
+The **Version Check** button at the top right of the options lists everyone in your group with their versions of FAA, **DBM Core** and **DBM - Forever and Vanilla**, compared with yours, and of **PallyPower**. Out-of-date players come first, then those missing something, then everyone who's current.
 
 - **Green** is the same as yours or newer, **orange** is older, and **-** means none was seen.
 - **FAA:** opening the page asks everyone's FAA, so answers take a few seconds; reopen it to ask again.
 - **DBM:** you need DBM yourself. Every DBM tells the group its versions when someone joins, and FAA reads them from your DBM, so players without FAA show too. If you don't have DBM - Forever and Vanilla, others' versions show but aren't compared.
+- **PallyPower:** only paladins can be out of date or missing it, compared with the newest version in your group, so you don't need it yourself. Other classes' versions show in gray and are never a problem. PallyPower doesn't share its version, so FAA does: players without FAA 2.6.0 or newer show **-**.
 - During boss fights new answers wait until the fight ends.
 
 ## Instance Tracker

@@ -2,6 +2,15 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.6.0 (2026-12-28)
+
+### Added
+- Version Check: also shows everyone's version of **PallyPower**. Only paladins are marked out of date, or missing it, compared with the newest version in your group. For other classes it just shows, in gray.
+- Version Check: you don't need PallyPower yourself to check it, but players need FAA 2.6.0 or newer for theirs to show.
+
+### Changed
+- Version Check: the last column is now called Status, and says Up to date instead of Same as yours.
+
 ## 2.5.0 (2026-12-27)
 
 ### Added
