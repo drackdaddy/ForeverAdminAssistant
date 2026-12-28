@@ -6,11 +6,12 @@ local _, ns = ...
 -- one ready checks open; see BuffCheck.lua) and Gear Inspection, with
 -- enchants (see Inspect.lua). The tabs sit in the title row; the open one is gold and
 -- underlined. A tab click goes through that feature's own opener. Escape
--- closes the window.
+-- closes the window. Drag its bottom right corner to scale it (see
+-- ns.Scalable).
 -- Fade out: Buff Inspection can fade the window out and close it after a
 -- ready check; showing it again stops the fade.
 -- Events: none
--- SavedVariables: none
+-- SavedVariables: inspScale
 --------------------------------------------------------------------------------
 local win, selected, lastTab, fade
 local pages, tabs = {}, {}
@@ -51,7 +52,10 @@ end
 -- tab labelled label that calls open(). Tabs line up in the order added.
 -- Returns the page: a frame covering the window, shown while its tab is open.
 function ns.InspectionPage(key, label, w, h, open)
-  win = win or ns.Window("FAAInspectionFrame", w, h)
+  if not win then
+    win = ns.Window("FAAInspectionFrame", w, h)
+    ns.Scalable(win, "inspScale")
+  end
   win:SetSize(math.max(win:GetWidth(), w), math.max(win:GetHeight(), h))
   local page = CreateFrame("Frame", nil, win)
   page:SetAllPoints()

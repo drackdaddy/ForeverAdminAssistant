@@ -2,9 +2,9 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has **Information** (what FAA does, the Discord link) and **Config** (slash commands, the minimap icon), and **Enemy Frames** has **General** and **Config**; click a group to fold it up.
+Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has the slash commands and the minimap icon, and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom right corner to make it larger or smaller (right-click it for normal size). Buttons at the top right open **Version Check**, the **Change Log** and **About** (what FAA does, the Discord link).
 
-The minimap icon has four clicks, and you pick what each one opens under **General** > **Config**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
+The minimap icon has four clicks, and you pick what each one opens under **General**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
 ## Features at a glance
 
@@ -78,19 +78,30 @@ One panel with a row of group buttons and two rows of marks.
 
 ## Buff and Gear Inspection
 
-Both share one window as two tabs, and their settings are on the **Inspection** tab of the options. Anyone can open it at any time. On ready checks it pops up for leaders and assistants, and for everyone when the raid leader ticks **Pop up for all Raiders**.
+Both share one window as two tabs, and their settings are on the **Inspection** tab of the options. Anyone can open it at any time. On ready checks it pops up for leaders and assistants, and for everyone when the raid leader ticks **Pop up for all Raiders**. Drag the window's bottom right corner to make it larger or smaller; right-click the corner for normal size.
 
 **Buff Inspection** pops up when a ready check starts (anyone can turn the pop-up off for themselves). Once everyone answers (or time runs out), it fades out and closes after 15 seconds; change the time, or set 0 to keep it open, on the **Inspection** tab. Each player gets a row showing:
 
 - their ready answer
 - food, flask and elixirs (hover to list them)
 - weapon stones or oils (from FAA users; both hands when dual wielding)
-- class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and five Blessings (Kings, Might, Wisdom, Light and Sanctuary)
+- class buffs: Intellect, Fortitude, Spirit, Shadow Protection, Mark of the Wild and four Blessings (Kings, Might, Wisdom and Light)
 - durability (from FAA users; others show a dash)
 
 Only buffs that matter are counted. If your raid doesn't need food, flasks, elixirs or weapon enhancements, untick them under **Required consumables** on the **Inspection** tab. Tick **Flask or Elixirs** there to pass anyone with a flask, or with 2 elixirs (you can change the number) and no flask. Buffs that do nothing for a class (like Intellect on a Warrior) are ignored, and only buffs your group can give count: no Intellect without a mage, and only as many Blessings as you have Paladins.
 
-**With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Sanctuary only counts when it's assigned in PallyPower. The **Inspection** tab says whether PallyPower was found.
+**Custom flasks and elixirs:** to check for specific ones instead of any flask or elixir, tick **Use custom sets by class, spec and raid** on the **Inspection** tab and click **Edit custom sets**. A window opens beside the options: pick a raid, class and spec, then tick what they should have.
+
+- Pick one flask, and every elixir they need. Once you tick a flask, the others are grayed out; untick it to change it.
+- Elixirs that raise the same stat don't stack, so those are grayed out too: hover one to see what it clashes with. Two elixirs that only share the 2% crit (such as Mongoose and Grizzly) are allowed: you lose the second crit, not its stat.
+- A set can be for one raid or **All raids**, and for one spec or **All specs**. Each player is checked against the closest one: the raid you're in before All raids, then their spec before All specs. Raid sets only count while you're inside that raid.
+- Players no set covers follow **Required consumables**. Turn custom sets off and everyone does; your sets are kept.
+- **Compact view** names the flask and elixirs a player is missing. In the full view, hover their Flask or Elixirs cell to see their set and what's missing.
+- A player's spec is the talent tree with the most points. FAA 2.5.0 or newer sends it; other players are inspected when they're near you and out of combat. Until it's known, only their class's **All specs** set applies. Feral Druid tanks and cats share a tree, so they share a set.
+- **Clear this set** empties the raid, class and spec you're looking at. **Clear all sets** empties every one (it asks first).
+- To share all your sets, use the row under **Edit custom sets**: type a name (or leave it empty for your target) and click **Send**, or click **Share with Raid** if you lead the group or are a raid assistant. They need FAA 2.5.0 or newer. Each player is asked first: accepting replaces all of their own sets and turns custom sets on.
+
+**With [PallyPower](https://www.curseforge.com/wow/addons/pally-power):** if you have it and Blessings are assigned in it, each player is checked for exactly the Blessings assigned to them, including single-player assignments. FAA only reads the assignments, and reads them again every time it checks buffs. Without PallyPower, or with nothing assigned, Blessings are counted as above. Salvation and Sanctuary are never checked, even when assigned. The **Inspection** tab says whether PallyPower was found.
 
 The ring around the inside of the window is **green** when everyone has every buff that counts and **red** when anyone is missing one. No ring means someone can't be checked (offline, out of range or in combat) and no one else is missing anything.
 
@@ -262,7 +273,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 
 ## Bugs, features and questions
 
-Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also under General > Information in game).
+Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also under **About** in game, at the top right of the options).
 
 ## Credits
 

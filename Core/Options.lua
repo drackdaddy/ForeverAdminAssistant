@@ -3,32 +3,33 @@ local db = ns.db
 
 --------------------------------------------------------------------------------
 -- Options window
--- Laid out like WU - Warrior Utilities' options page in its Standard look:
--- the game's dialog frame, a header band with the logo, name, version and a
--- Change Log button, a sidebar on the left that picks the tab, and pages that
--- read like a short readme (gold headings with a rule, then text and
--- settings). Tabs, by group (groups fold up): under General, Information
--- (what FAA does, the Discord link) and Config (slash commands, the minimap
--- icon and its clicks); under Raid Tools,
--- Notes (the note editor, with a Help panel for Markdown), Invites, Auto Set
--- (master loot, raid assistants, main tanks), Inspection (Buff and Gear
--- Inspection), Cooldowns (the raid cooldown tracker and what it tracks),
--- Logging, Import/Export (copy notes out as text, paste them in, delete many
--- at once); then Mark Bar (marks bar, pull timer), Auto Mark (modifier-click
--- marking and its settings), under Enemy Frames, General and Config
--- (the enemies you fight); then Instance Tracker and Looter (session gold
--- tracker, see Looter.lua). The header's Version Check button opens the list
--- of the group's FAA and DBM versions (see Versions.lua). It is its own window, opened
--- and closed with /faa or the minimap icon, so it opens in combat too.
--- Settings that change secure frames wait for combat to end where they are
--- applied (see MarksBar.lua). The header reads the version from the TOC.
--- SavedVariables: minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
+-- Laid out like WU - Warrior Utilities' options page in its Standard look: the
+-- game's dialog frame, a header band with the logo, name, version and the
+-- Version Check, Change Log and About buttons, a sidebar on the left that
+-- picks the tab, and pages that read like a short readme (gold headings with a
+-- rule, then text and settings). Tabs, by group (groups fold up): General
+-- (slash commands, the minimap icon and its clicks); under Raid Tools, Notes
+-- (the note editor, with a Help panel for Markdown), Invites, Auto Set (master
+-- loot, raid assistants, main tanks), Inspection (Buff and Gear Inspection,
+-- with a panel for custom consumables), Cooldowns (the raid cooldown tracker
+-- and what it tracks), Logging, Import/Export (copy notes out as text, paste
+-- them in, delete many at once); then Mark Bar (marks bar, pull timer), Auto
+-- Mark (modifier-click marking and its settings), under Enemy Frames, General
+-- and Config (the enemies you fight); then Instance Tracker and Looter
+-- (session gold tracker, see Looter.lua). The header's About button opens what
+-- FAA does and the Discord link, and Version Check the list of the group's FAA
+-- and DBM versions (see Versions.lua). It is its own window, opened and closed
+-- with /faa or the minimap icon, so it opens in combat too. Settings that
+-- change secure frames wait for combat to end where they are applied (see
+-- MarksBar.lua). The header reads the version from the TOC. Drag its bottom
+-- right corner to scale it (see ns.Scalable).
+-- SavedVariables: optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
 --   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
 --   barLocked, barScale, barLogo, barVertical, barCompact, barButtonsBottom, barHide, barAlpha,
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
---   buffWeapon, buffEither, buffElixirs, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
+--   buffWeapon, buffEither, buffElixirs, buffCustom, buffSets, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
 --   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, logOn,
 --   logDungeons, and Enemy Frames' (see EnemyFrames.lua)
@@ -52,7 +53,7 @@ local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
 -- Border and background of the text boxes and lists.
 local BOX = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
   insets = { left = 3, right = 3, top = 3, bottom = 3 } }
--- The game's dark dialog frame, for the window and its Help panel.
+-- The game's dark dialog frame, for the window and its side panels.
 local DIALOG = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
   edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
   insets = { left = 11, right = 11, top = 11, bottom = 11 } }
@@ -97,6 +98,7 @@ function ns.BuildOptions()
   opt:SetScript("OnDragStop", opt.StopMovingOrSizing)
   opt:Hide()
   tinsert(UISpecialFrames, "FAAOptionsFrame")
+  ns.Scalable(opt, "optScale")
   local close = CreateFrame("Button", nil, opt, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -2, -4)
   local INSET = 11
@@ -148,7 +150,7 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Pages: one per tab, picked by the sidebar (built at the end). Version
-  -- Check and the change log are pages too, opened by the header's buttons.
+  -- Check, the change log and About are pages too, opened by the header's buttons.
   ------------------------------------------------------------------------------
   local TABS = ns.TABS
   local pages = {}
@@ -169,8 +171,9 @@ function ns.BuildOptions()
     b:SetPoint("RIGHT", head, "RIGHT", x, 0)
     b:SetScript("OnClick", function() Select(key) end)
   end
-  HeadButton("Change Log", "changelog", -40)
-  HeadButton("Version Check", "versions", -156)
+  HeadButton("About", "about", -40)
+  HeadButton("Change Log", "changelog", -156)
+  HeadButton("Version Check", "versions", -272)
 
   ------------------------------------------------------------------------------
   -- Page builders
@@ -417,6 +420,33 @@ function ns.BuildOptions()
     return b
   end
 
+  -- Who to send to: the name typed in box, or your target when it is empty.
+  -- With neither, says so in chat (what: the thing being sent) and returns nil.
+  local function Recipient(box, what)
+    local name = strtrim(box:GetText())
+    if name == "" then name = UnitIsPlayer("target") and ns.FullName("target") or nil end
+    if not name then ns.Print("Type a first and last name, or target a player, to send " .. what .. ".") end
+    return name
+  end
+
+  -- New panel beside the options window with a title and a close button, so it
+  -- can stay open while you use page p; it closes with that page. Returns it,
+  -- hidden.
+  local function SidePanel(p, text)
+    local panel = CreateFrame("Frame", nil, p, "BackdropTemplate")
+    panel:SetSize(360, HEIGHT)
+    panel:SetPoint("TOPLEFT", opt, "TOPRIGHT", -4, 0)
+    panel:SetBackdrop(DIALOG)
+    panel:EnableMouse(true)
+    panel:Hide()
+    p:HookScript("OnHide", function() panel:Hide() end)
+    CreateFrame("Button", nil, panel, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -2, -4)
+    local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    fs:SetPoint("TOPLEFT", 22, -20)
+    fs:SetText(text)
+    return panel
+  end
+
   -- Multi-line text box with a border and a scroll bar on parent. onChange
   -- (text) runs on every change the player types. Returns the border frame
   -- (to place and size) and the edit box.
@@ -450,9 +480,9 @@ function ns.BuildOptions()
   end
 
   ------------------------------------------------------------------------------
-  -- General: Information (what FAA does, the Discord link) and Config
+  -- About: what FAA does and the Discord link.
   ------------------------------------------------------------------------------
-  Begin(pages.general)
+  Begin(NewPage("about"))
   Heading("About")
   Text("Raid admin tools for WoW: Forever. Pick a tab on the left:")
   Bullets({
@@ -496,9 +526,11 @@ function ns.BuildOptions()
   Place(link, 6, 6)
   Text("Click the link, then press Ctrl+C to copy.", 6, -6)
 
-  -- Config: slash commands (left) and the minimap icon (right).
+  ------------------------------------------------------------------------------
+  -- General: slash commands (left) and the minimap icon (right).
+  ------------------------------------------------------------------------------
   do
-    local left, right = Columns(pages.config)
+    local left, right = Columns(pages.general)
     Begin(left)
     Heading("Slash commands")
     Command("/faa", "Open or close this window", 90)
@@ -723,22 +755,11 @@ function ns.BuildOptions()
   -- Markdown help: a panel beside the options window, so it can stay open
   -- while you write. Help opens and closes it; it closes with the Notes tab.
   -- Each section is a table: what you type (on a faint chip) and what you get.
-  local help = CreateFrame("Frame", nil, P, "BackdropTemplate")
-  help:SetSize(360, HEIGHT)
-  help:SetPoint("TOPLEFT", opt, "TOPRIGHT", -4, 0)
-  help:SetBackdrop(DIALOG)
-  help:EnableMouse(true)
-  help:Hide()
-  local helpClose = CreateFrame("Button", nil, help, "UIPanelCloseButton")
-  helpClose:SetPoint("TOPRIGHT", -2, -4)
-  local helpTitle = help:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  helpTitle:SetPoint("TOPLEFT", 22, -20)
-  helpTitle:SetText("Writing notes")
+  local help = SidePanel(P, "Writing notes")
   local helpBody = CreateFrame("Frame", nil, help)
   helpBody:SetPoint("TOPLEFT", 18, -40)
   helpBody:SetPoint("BOTTOMRIGHT", -18, 16)
   helpButton:SetScript("OnClick", function() help:SetShown(not help:IsShown()) end)
-  P:HookScript("OnHide", function() help:Hide() end)
 
   -- One table row: code (what you type) on a chip, then result.
   -- Each row is its own frame so every row starts at the same left edge.
@@ -1031,13 +1052,8 @@ function ns.BuildOptions()
     end)
   end)
   sendButton:SetScript("OnClick", function()
-    local target = strtrim(nameBox:GetText())
-    if target == "" then target = UnitIsPlayer("target") and ns.FullName("target") or nil end
-    if target then
-      ns.SendNote(selected, target)
-    else
-      ns.Print("Type a first and last name, or target a player, to send a note.")
-    end
+    local target = Recipient(nameBox, "a note")
+    if target then ns.SendNote(selected, target) end
   end)
   P:SetScript("OnShow", function()
     LoadNote()
@@ -1153,7 +1169,7 @@ function ns.BuildOptions()
         DrawPicks()
       end)
     end)
-    IOButton("Import", "BOTTOMRIGHT", 0, 4, function()
+    IOButton("Import", "BOTTOMRIGHT", -8, 4, function()
       local added, replaced = ns.ImportNotes(text:GetText())
       if added + replaced == 0 then
         return ns.Print("No notes found. Paste notes exported from FAA's Import/Export tab.")
@@ -1228,8 +1244,8 @@ function ns.BuildOptions()
   })
 
   ------------------------------------------------------------------------------
-  -- Inspection: the inspection window's settings and buttons (left); what
-  -- each of its tabs shows (right). In a block so its locals don't add to this
+  -- Inspection: the inspection window's settings and buttons (left); custom
+  -- consumables and what each of the window's tabs shows (right). In a block so its locals don't add to this
   -- long function's.
   ------------------------------------------------------------------------------
   do
@@ -1262,6 +1278,49 @@ function ns.BuildOptions()
     Note("Untick what your raid doesn't need: Buff Inspection then never counts it as missing.")
 
     Begin(right)
+    Heading("Custom flasks and elixirs")
+    local function ApplySets()
+      ns.InspectSpecs()
+      ns.RefreshBuffCheck()
+    end
+    Toggle("Use custom sets by class, spec and raid", "buffCustom", ApplySets)
+    -- The button opens the Custom consumables panel (below); the count beside it.
+    local setPanel = SidePanel(pages.inspection, "Custom consumables")
+    local setButton = Action("Edit custom sets", function() setPanel:SetShown(not setPanel:IsShown()) end, 160)
+    local setCount = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    setCount:SetPoint("LEFT", setButton, "RIGHT", 10, 0)
+    local function DrawSetCount()
+      local n = ns.CountSets()
+      setCount:SetText(n == 0 and Muted("None yet") or n == 1 and "1 set" or n .. " sets")
+    end
+    setButton:SetScript("OnShow", DrawSetCount)
+    -- Sharing your sets, as on the Notes tab: with one player (the name typed,
+    -- or your target), or with the raid.
+    local sendRow = CreateFrame("Frame", nil, page)
+    sendRow:SetSize(300, 22)
+    Place(sendRow, 10)
+    local sendTo = sendRow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    sendTo:SetPoint("LEFT")
+    sendTo:SetText("Send to")
+    local sendName = CreateFrame("EditBox", nil, sendRow, "InputBoxTemplate")
+    sendName:SetSize(150, 20)
+    sendName:SetPoint("LEFT", sendTo, "RIGHT", 12, 0)
+    sendName:SetAutoFocus(false)
+    sendName:SetScript("OnEnterPressed", sendName.ClearFocus)
+    sendName:SetScript("OnEscapePressed", sendName.ClearFocus)
+    local sendSets = CreateFrame("Button", nil, sendRow, "UIPanelButtonTemplate")
+    sendSets:SetSize(70, 22)
+    sendSets:SetPoint("LEFT", sendName, "RIGHT", 6, 0)
+    sendSets:SetText("Send")
+    sendSets:SetScript("OnClick", function()
+      local target = Recipient(sendName, "your sets")
+      if target then ns.SendSets(target) end
+    end)
+    local shareRaid = Action("Share with Raid", function() ns.SendSets() end, 140)
+    local sendNote = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sendNote:SetPoint("LEFT", shareRaid, "RIGHT", 10, 0)
+    sendNote:SetText("First Last; empty = target")
+    sendNote:SetTextColor(RGB("muted"))
     Heading("Buff Inspection")
     Text("A row per player: ready answer, food, flask, elixirs, weapon stones or oils, the class buffs your"
       .. " group can give and durability. " .. Key("Compact view") .. " shows only what's missing."
@@ -1286,6 +1345,154 @@ function ns.BuildOptions()
     Heading("Who can open it")
     Note("Anyone, any time, with the buttons here, /faa buffs or the marks bar. Weapon stones and durability"
       .. " only show for players running FAA.")
+
+    -- Custom consumables panel: pick a raid, class and spec, then tick the
+    -- flask and elixirs of that set (see Consumables.lua). What can't be added
+    -- to it (a second flask, an elixir that doesn't stack) is greyed out. A
+    -- gold star in the dropdowns marks where sets are. Every click is saved at once.
+    local raid, class, spec = 0, select(2, UnitClass("player")), 0
+    local ticks, dropdowns = {}, {}
+    -- Clear buttons over the note at the panel's bottom (placed below).
+    local function ClearButton(text)
+      local b = CreateFrame("Button", nil, setPanel, "UIPanelButtonTemplate")
+      b:SetSize(150, 22)
+      b:SetText(text)
+      return b
+    end
+    local clearSet, clearAll = ClearButton("Clear this set"), ClearButton("Clear all sets")
+    local function DrawSet()
+      local saved = ns.SavedSet(raid, class, spec) or {}
+      for _, t in ipairs(ticks) do
+        local on = saved[t.spellID] == true
+        t.blocker = not on and ns.Blocker(saved, t.kind, t.consumable) or nil
+        t:SetChecked(on)
+        t:SetEnabled(not t.blocker)
+        t.name:SetAlpha(t.blocker and 0.35 or 1)
+      end
+      for _, dd in ipairs(dropdowns) do dd:GenerateMenu() end
+      clearSet:SetEnabled(next(saved) ~= nil)
+      clearAll:SetEnabled(ns.CountSets() > 0)
+      DrawSetCount()
+    end
+    -- Redraws the tab after your sets change other than by a tick.
+    function ns.RefreshSets()
+      if pages.inspection:IsVisible() then
+        RefreshControls()
+        DrawSet()
+      end
+      ApplySets()
+    end
+    clearSet:SetScript("OnClick", function()
+      ns.ClearSet(raid, class, spec)
+      ns.RefreshSets()
+    end)
+    clearAll:SetScript("OnClick", function()
+      ns.Confirm(("Clear all your custom sets (%d), for every raid, class and spec?"):format(ns.CountSets()), "Clear all",
+        CANCEL, function()
+          ns.ReplaceSets({})
+          ns.RefreshSets()
+        end)
+    end)
+    -- Dropdown labelled text at y, showing current(). Choices() returns its
+    -- { value, name, whether a set is there } entries; pick(value) runs on a
+    -- click.
+    local function Picker(text, y, Choices, current, pick)
+      local label = setPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      label:SetPoint("TOPLEFT", 24, y - 6)
+      label:SetText(text)
+      local dd = CreateFrame("DropdownButton", nil, setPanel, "WowStyle1DropdownTemplate")
+      dd:SetWidth(230)
+      dd:SetPoint("TOPLEFT", 90, y)
+      dd:SetupMenu(function(_, root)
+        for _, c in ipairs(Choices()) do
+          root:CreateRadio(c[2] .. (c[3] and " |cff" .. COLORS.accent .. "*|r" or ""),
+            function() return current() == c[1] end, function()
+              pick(c[1])
+              DrawSet()
+            end)
+        end
+      end)
+      dropdowns[#dropdowns + 1] = dd
+    end
+    Picker("Raid", -48, function()
+      local list = {}
+      for i, r in ipairs(ns.SET_RAIDS) do list[i] = { r[1], r[2], db.buffSets[r[1]] ~= nil } end
+      return list
+    end, function() return raid end, function(v) raid = v end)
+    Picker("Class", -78, function()
+      local list = {}
+      for token in pairs(ns.SPECS) do
+        list[#list + 1] = { token, C_ClassColor.GetClassColor(token):WrapTextInColorCode(LOCALIZED_CLASS_NAMES_MALE[token]),
+          db.buffSets[raid] and db.buffSets[raid][token] ~= nil }
+      end
+      table.sort(list, function(a, b) return a[1] < b[1] end)
+      return list
+    end, function() return class end, function(v) class, spec = v, 0 end)
+    Picker("Spec", -108, function()
+      local list = { { 0, "All specs", ns.SavedSet(raid, class, 0) } }
+      for i, name in ipairs(ns.SPECS[class]) do list[i + 1] = { i, name, ns.SavedSet(raid, class, i) } end
+      return list
+    end, function() return spec end, function(v) spec = v end)
+
+    local setNote = setPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    setNote:SetPoint("BOTTOMLEFT", 22, 20)
+    setNote:SetPoint("BOTTOMRIGHT", -22, 20)
+    setNote:SetJustifyH("LEFT")
+    setNote:SetSpacing(3)
+    setNote:SetTextColor(RGB("muted"))
+    setNote:SetText("Each player is checked against one set, the closest there is: the raid you're in before All raids,"
+      .. " then their spec before All specs. Players no set covers follow Required consumables."
+      .. " |cff" .. COLORS.accent .. "*|r marks where you have sets.")
+
+    clearSet:SetPoint("BOTTOMLEFT", setNote, "TOPLEFT", 0, 10)
+    clearAll:SetPoint("LEFT", clearSet, "RIGHT", 8, 0)
+
+    local scroll = CreateFrame("ScrollFrame", nil, setPanel, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 18, -142)
+    scroll:SetPoint("RIGHT", -40, 0)
+    scroll:SetPoint("BOTTOM", clearSet, "TOP", 0, 10)
+    local list = CreateFrame("Frame", nil, scroll)
+    scroll:SetScrollChild(list)
+    local y = 0
+    for _, kind in ipairs({ { "flask", "Flask (pick one)" }, { "elixir", "Elixirs (every ticked one is needed)" } }) do
+      local head = list:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      head:SetPoint("TOPLEFT", 6, y - 6)
+      head:SetText(kind[2])
+      y = y - 26
+      for _, c in ipairs(ns.CONSUMABLES[kind[1]]) do
+        local tick = CreateFrame("CheckButton", nil, list, "UICheckButtonTemplate")
+        tick:SetSize(24, 24)
+        tick:SetPoint("TOPLEFT", 2, y)
+        tick:SetHitRectInsets(0, -260, 0, 0) -- the icon and name are clickable too
+        tick:SetMotionScriptsWhileDisabled(true) -- so a greyed out one can say why
+        tick.kind, tick.consumable, tick.spellID = kind[1], c, c[2]
+        local name = tick:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        name:SetPoint("LEFT", tick, "RIGHT", 4, 0)
+        name:SetText(ns.ConsumableText(c, 16))
+        tick.name = name
+        tick:SetScript("OnClick", function(self)
+          ns.SetConsumable(raid, class, spec, c[2], self:GetChecked())
+          DrawSet()
+          ns.RefreshBuffCheck()
+        end)
+        tick:SetScript("OnEnter", function(self)
+          GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+          GameTooltip:SetItemByID(c[1])
+          if self.blocker then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine((kind[1] == "flask" and "Only one flask works at a time. Untick %s first."
+              or "Doesn't stack with %s: they raise the same stat."):format(self.blocker[3]), 1, 0.42, 0.42, true)
+          end
+          GameTooltip:Show()
+        end)
+        tick:SetScript("OnLeave", GameTooltip_Hide)
+        ticks[#ticks + 1] = tick
+        y = y - 24
+      end
+      y = y - 8
+    end
+    list:SetSize(300, -y)
+    setPanel:SetScript("OnShow", DrawSet)
   end
 
   ------------------------------------------------------------------------------
@@ -1353,17 +1560,7 @@ function ns.BuildOptions()
     -- row; the x on a row removes it. It closes with the Auto Mark tab.
     local fixed = {} -- the rows being edited: { name, raid target number }
     local rows, ROW_H = {}, 28
-    fixedPanel = CreateFrame("Frame", nil, pages.marking, "BackdropTemplate")
-    fixedPanel:SetSize(360, HEIGHT)
-    fixedPanel:SetPoint("TOPLEFT", opt, "TOPRIGHT", -4, 0)
-    fixedPanel:SetBackdrop(DIALOG)
-    fixedPanel:EnableMouse(true)
-    fixedPanel:Hide()
-    pages.marking:HookScript("OnHide", function() fixedPanel:Hide() end)
-    CreateFrame("Button", nil, fixedPanel, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -2, -4)
-    local fixedTitle = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    fixedTitle:SetPoint("TOPLEFT", 22, -20)
-    fixedTitle:SetText("Fixed marks")
+    fixedPanel = SidePanel(pages.marking, "Fixed marks")
     for _, col in ipairs({ { "Target name", 24 }, { "Mark", 190 } }) do
       local fs = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
       fs:SetPoint("TOPLEFT", col[2], -52)

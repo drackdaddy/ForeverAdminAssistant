@@ -5,7 +5,8 @@
   a main tank prompt (AutoRoles), automatic combat logging (Logging),
   shared Markdown raid notes with a notes window (Markdown, Notes), a marks
   bar with pull timer and ready check (MarksBar), mouseover auto marking
-  (AutoMark), Buff Inspection (BuffCheck)
+  (AutoMark), custom flasks and elixirs to check for (Consumables), Buff
+  Inspection (BuffCheck)
   and Gear Inspection with enchants (Inspect) as tabs of one window
   (Inspection), a list of the group's FAA and DBM versions
   (Versions), a raid cooldown
@@ -42,6 +43,7 @@ local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
   minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
   minimapShiftLeft = "options", minimapShiftRight = "tracker",
+  optScale = 1, inspScale = 1, -- size of the options and Inspection windows (1: normal)
   navFolded = {}, -- the options sidebar's groups that are folded up: [name] = true
   -- Invites
   inviteOn = false, inviteWords = { "inv", "invite" }, inviteExact = true, -- keywords, stored lower case
@@ -79,6 +81,7 @@ local defaults = {
   buffClose = 15, -- seconds after a ready check ends that the window fades and closes; 0: never
   buffFood = true, buffFlask = true, buffElixir = true, buffWeapon = true, -- the consumables the raid requires
   buffEither = false, buffElixirs = 2, -- a flask, or this many elixirs without one, is enough
+  buffCustom = false, buffSets = {}, -- check your own flasks and elixirs by raid, class and spec (see Consumables.lua)
   -- Raid cooldowns: tracker window, its spot, and the spells tracked ([key] = true, see Cooldowns.lua)
   cdOn = false, cdGroupOnly = true, cdLocked = false, cdCompact = false, -- cdCompact: one line per spell
   cdPos = { point = "CENTER", x = -360, y = 80 },
@@ -125,7 +128,7 @@ local defaults = {
 -- under (nil for none) and, when the name says too little without its group,
 -- its name in lists. A group's tabs must follow each other.
 ns.TABS = {
-  { "general", "Information", "General", "General Information" }, { "config", "Config", "General", "General Config" },
+  { "general", "General" },
   { "notes", "Notes", "Raid Tools" }, { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
   { "inspection", "Inspection", "Raid Tools" }, { "cooldowns", "Cooldowns", "Raid Tools" },
   { "logging", "Logging", "Raid Tools" }, { "noteio", "Import/Export", "Raid Tools" },
@@ -192,6 +195,7 @@ local function LoadDB(saved)
   for k, v in pairs(defaults.lootSes) do
     if db.lootSes[k] == nil then db.lootSes[k] = v end
   end
+  if db.barLogo == "config" then db.barLogo = "general" end -- a page of its own before 2.5.0
   for key, list in pairs(ns.LISTS) do
     local valid
     for _, o in ipairs(list) do valid = valid or o[1] == db[key] end
@@ -392,6 +396,60 @@ function ns.Adjustable(f, key, Menu)
   f.grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
   f.grip:SetScript("OnMouseUp", Stop)
   Look(f, key)
+end
+
+-- Lets the player scale window f, contents and all, by dragging a grip in its
+-- bottom right corner; right-clicking the grip sets it back to normal. For
+-- windows with a fixed layout, which can't be resized as ns.Adjustable's can.
+-- The top left corner stays where it is. key: the setting that keeps the
+-- scale, limited each time the window opens to what fits the screen.
+function ns.Scalable(f, key)
+  local function Apply(scale)
+    local fits = math.min(UIParent:GetHeight() / f:GetHeight(), UIParent:GetWidth() / f:GetWidth())
+    f:SetScale(math.max(0.6, math.min(scale, fits)))
+  end
+  local grip = CreateFrame("Button", nil, f)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -8, 8)
+  grip:SetFrameLevel(f:GetFrameLevel() + 20) -- over the window's pages
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  -- Scales f, keeping its top left corner at left, top (screen pixels, as
+  -- GetCursorPosition gives them).
+  local function ScaleTo(scale, left, top)
+    Apply(scale)
+    local px = f:GetEffectiveScale()
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / px, top / px)
+    db[key] = f:GetScale()
+  end
+  local function Corner()
+    local px = f:GetEffectiveScale()
+    return f:GetLeft() * px, f:GetTop() * px
+  end
+  local function Stop() grip:SetScript("OnUpdate", nil) end
+  grip:SetScript("OnMouseDown", function(_, button)
+    if button ~= "LeftButton" then return end
+    local left, top = Corner()
+    local start, width = f:GetScale(), GetCursorPosition() - left
+    grip:SetScript("OnUpdate", function()
+      ScaleTo(start * (GetCursorPosition() - left) / width, left, top)
+    end)
+  end)
+  grip:SetScript("OnMouseUp", function(_, button)
+    Stop()
+    if button == "RightButton" then ScaleTo(1, Corner()) end
+  end)
+  grip:SetScript("OnHide", Stop)
+  grip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Drag to make the window larger or smaller", 1, 1, 1)
+    GameTooltip:AddLine("Right-click: normal size")
+    GameTooltip:Show()
+  end)
+  grip:SetScript("OnLeave", GameTooltip_Hide)
+  f:HookScript("OnShow", function() Apply(db[key]) end)
 end
 
 -- Adds the look settings of window f (see ns.Adjustable) to its menu root:

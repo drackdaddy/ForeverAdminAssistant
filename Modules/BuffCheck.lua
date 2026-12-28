@@ -10,7 +10,8 @@ local db = ns.db
 -- remembered:
 --   Expanded: a grid with a column for Food, Flask, Elixirs and each class
 --     buff kept on all raid long: Intellect, Fortitude, Spirit, Shadow
---     Protection, Mark of the Wild and five Blessings (not Salvation).
+--     Protection, Mark of the Wild and four Blessings (not Salvation or
+--     Sanctuary).
 --     Columns are grouped under the giving class's icon, with a
 --     class-colored underline and a faint band of that color behind them,
 --     and each column is headed by its
@@ -29,12 +30,18 @@ local db = ns.db
 --     assigned to them. Its saved tables are read again on every redraw and
 --     never changed. Without assignments, only as many blessings count as
 --     there are paladins, since each gives a player one (no more than the
---     blessings that do that player good), and Sanctuary never does.
+--     blessings that do that player good).
 --     With "Flask or Elixirs" ticked there, the two are one check: a
 --     flask passes, and so do buffElixirs elixirs without one.
+--     With "Use custom sets" ticked there, the Flask and Elixirs of a member
+--     covered by one of your sets are checked against it instead (see
+--     Consumables.lua): they need its flask and every one of its elixirs. A
+--     cell with only some of them shows a red "1/2"; hover it for the set and
+--     what is missing.
 --   Compact: a bar of how many of those buffs each member has and, in words,
 --     only the missing ones, each in the giving class's color. A blessing
---     assigned in PallyPower is followed by its paladin's first name.
+--     assigned in PallyPower is followed by its paladin's first name. With a
+--     custom set, its missing flask and elixirs are named.
 -- Buffs that do nothing for a member's class are ignored for them (never
 -- "missing", not counted; the icon still shows when they have one):
 -- Intellect, Wisdom and Spirit for Warriors and Rogues, Might for Mages,
@@ -51,8 +58,8 @@ local db = ns.db
 -- the game only tells an addon its own player's, so each FAA user sends
 -- theirs (one short addon message, DU) when a ready check starts, and when
 -- someone opens the window by hand or clicks Refresh (they ask with DR, see
--- ns.Ask in Core.lua). DU also carries the sender's FAA version. Members
--- without FAA show "-" for durability and a blank Weapon cell.
+-- ns.Ask in Core.lua). DU also carries the sender's FAA version and spec.
+-- Members without FAA show "-" for durability and a blank Weapon cell.
 -- Weapon counts only hands holding a weapon (a shield or off-hand item can't
 -- take a stone or oil), so dual wielders need both done; one done of two shows
 -- the icon with a red "1/2". No weapon at all: the cell stays blank.
@@ -68,7 +75,7 @@ local db = ns.db
 --   GROUP_ROSTER_UPDATE, UNIT_AURA (only while the tab shows: it fires
 --   constantly in raids)
 -- SavedVariables: buffWindow, buffOpen, buffCompact, buffClose, buffFood,
---   buffFlask, buffElixir, buffWeapon, buffEither, buffElixirs
+--   buffFlask, buffElixir, buffWeapon, buffEither, buffElixirs, buffCustom
 -- Read from PallyPower: PallyPower_Assignments, PallyPower_NormalAssignments
 --------------------------------------------------------------------------------
 -- Flask buffs: any name with "Flask" in it, and these (named after their
@@ -86,8 +93,7 @@ local I = "Interface\\Icons\\"
 -- the buff names that fill it (or kind "flask"/"elixir"), the classes it is
 -- ignored for and the header icon (the game's usual icon for the buff).
 -- Consumables also have need, the setting that says the raid requires them.
--- Blessings also have pp, PallyPower's number for them; with assignedOnly, one
--- counts only when assigned there.
+-- Blessings also have pp, PallyPower's number for them.
 local GROUPS = {
   { cols = {
     { label = "Food", need = "buffFood", names = { "Well Fed" }, icon = I .. "Spell_Misc_Food" },
@@ -115,9 +121,7 @@ local GROUPS = {
     { label = "Wisdom", pp = 1, names = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }, skip = NO_MANA,
       icon = I .. "Spell_Holy_SealOfWisdom" },
     { label = "Light", pp = 5, names = { "Blessing of Light", "Greater Blessing of Light" },
-      icon = I .. "Spell_Holy_PrayerOfHealing02" },
-    { label = "Sanc", pp = 6, names = { "Blessing of Sanctuary", "Greater Blessing of Sanctuary" }, assignedOnly = true,
-      icon = I .. "Spell_Nature_LightningShield" } } },
+      icon = I .. "Spell_Holy_PrayerOfHealing02" } } },
 }
 local STATUS = {
   ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
@@ -195,13 +199,14 @@ local function MyWeapons()
   return main, off
 end
 
--- Sends your durability, weapon enhancements and FAA version to the group
--- (DU).
+-- Sends your durability, weapon enhancements, FAA version and spec to the
+-- group (DU).
 local function SendMine()
   local channel = ns.GroupChannel()
   if not channel then return end
   local main, off = MyWeapons()
-  ns.Send("DU", (ns.MyDurability() or "") .. "," .. (main or "") .. "," .. (off or "") .. "," .. ns.version, channel)
+  ns.Send("DU", (ns.MyDurability() or "") .. "," .. (main or "") .. "," .. (off or "") .. "," .. ns.version
+    .. "," .. (ns.ReadSpec() or ""), channel)
 end
 
 -- Saves the weapon enhancements of the player with name key key, given as
@@ -246,13 +251,14 @@ local function Kind(name)
 end
 
 -- unit's buffs: the aura filling each column (by column index), whether they
--- could all be read (in range and none secret), and their flasks and elixirs
--- (lists of auras, by kind).
+-- could all be read (in range and none secret), their flasks and elixirs
+-- (lists of auras, by kind), and every aura by its spell ID.
 -- Each index is checked before it is read: the game raises an error when an
 -- addon reads an aura that is secret (in combat), so a secret one stops the
 -- read and leaves the rest unknown.
 local function ReadBuffs(unit)
-  local byName, kinds, known = {}, { flask = {}, elixir = {} }, UnitIsConnected(unit) and UnitIsVisible(unit)
+  local byName, byID, kinds = {}, {}, { flask = {}, elixir = {} }
+  local known = UnitIsConnected(unit) and UnitIsVisible(unit)
   if known then
     for index = 1, 40 do
       if C_Secrets.ShouldUnitAuraIndexBeSecret(unit, index, "HELPFUL") then
@@ -261,7 +267,7 @@ local function ReadBuffs(unit)
       end
       local aura = C_UnitAuras.GetAuraDataByIndex(unit, index, "HELPFUL")
       if not aura then break end
-      byName[aura.name] = aura
+      byName[aura.name], byID[aura.spellId] = aura, aura
       local kind = Kind(aura.name)
       if kind then table.insert(kinds[kind], aura) end
     end
@@ -274,14 +280,26 @@ local function ReadBuffs(unit)
       for _, name in ipairs(col.names) do found[i] = found[i] or byName[name] end
     end
   end
-  return found, known, kinds
+  return found, known, kinds, byID
+end
+
+-- How many of the consumables in list (one kind of a custom set, see
+-- ns.CustomSet) are among byID (ReadBuffs' auras by spell ID), the first one's
+-- aura, and the names of those that aren't.
+local function CheckSet(list, byID)
+  local have, first, lacks = 0, nil, {}
+  for _, c in ipairs(list) do
+    local aura = byID[c[2]]
+    if aura then have, first = have + 1, first or aura else lacks[#lacks + 1] = c[3] end
+  end
+  return have, first, lacks
 end
 
 -- Shows aura in grid cell b (unit for its tooltip); with no aura, a dim red x
 -- when known missing, or blank.
 -- list: every flask or elixir they have, for the Flask and Elixirs cells.
 local function Fill(b, unit, aura, known, list)
-  b.unit, b.auraID, b.list = unit, aura and aura.auraInstanceID, list
+  b.unit, b.auraID, b.list, b.set = unit, aura and aura.auraInstanceID, list, nil
   b.icon:SetTexture(aura and aura.icon)
   b.time:SetText(aura and Left(aura) or "")
   b.more:SetText(list and #list > 1 and "+" .. (#list - 1) or "")
@@ -294,7 +312,7 @@ end
 -- have. What a paladin is assigned for one player replaces what they are
 -- assigned for that player's class. Only paladins in the group count:
 -- PallyPower keeps old assignments of guild paladins. Blessings with no column
--- (Salvation, and Sacrifice, a short one) are nothing to wait for.
+-- (Salvation, Sanctuary, and Sacrifice, a short one) are nothing to wait for.
 -- Returns the columns assigned to anyone, or nil when PallyPower isn't loaded,
 -- is turned off in its options, or has nothing assigned to these paladins.
 local function ReadAssignments(list)
@@ -330,7 +348,10 @@ local function Draw()
   local list, units = {}, ns.GroupUnits()
   for _, unit in ipairs(units) do
     local name = ns.FullName(unit)
-    if name then list[#list + 1] = { unit = unit, name = name, class = select(2, UnitClass(unit)) } end
+    if name then
+      local class = select(2, UnitClass(unit))
+      list[#list + 1] = { unit = unit, name = name, class = class, set = ns.CustomSet(class, (ns.SpecOf(name))) }
+    end
   end
   table.sort(list, function(a, b) return a.name < b.name end)
   durability[ns.Key(ns.me)] = ns.MyDurability()
@@ -346,15 +367,18 @@ local function Draw()
   local function Possible(c, col)
     if col.need then return db[col.need] end
     if col.pp and assigned then return assigned[c] == true end
-    return not col.group.class or givers[col.group.class] ~= nil and not col.assignedOnly
+    return not col.group.class or givers[col.group.class] ~= nil
+  end
+  local inSet = {} -- [kind] = someone's custom set has some
+  for _, e in ipairs(list) do
+    for kind in pairs(ns.CONSUMABLES) do inSet[kind] = inSet[kind] or e.set and e.set[kind][1] ~= nil end
   end
   for c, col in ipairs(columns) do
-    headIcons[c]:SetDesaturated(not Possible(c, col))
-    headIcons[c]:SetAlpha(Possible(c, col) and 1 or 0.35)
+    local on = Possible(c, col) or inSet[col.kind]
+    headIcons[c]:SetDesaturated(not on)
+    headIcons[c]:SetAlpha(on and 1 or 0.35)
   end
 
-  -- Whether a flask or enough elixirs is one check instead of two.
-  local either = db.buffEither and db.buffFlask and db.buffElixir
   -- For the ring: whether anyone misses a buff, and whether anyone can't be
   -- checked (the game keeps some names secret in combat, which leaves them out
   -- of list).
@@ -367,15 +391,18 @@ local function Draw()
       row.name:SetText(color and color:WrapTextInColorCode(e.name) or e.name)
       row.status:SetTexture(STATUS[GetReadyCheckStatus(e.unit) or ""])
       local inRange = UnitIsConnected(e.unit) and UnitIsVisible(e.unit)
-      local found, known, kinds = ReadBuffs(e.unit)
+      local found, known, kinds, byID = ReadBuffs(e.unit)
       -- Weapon enhancements come from the member's FAA, not their buffs.
       local w = weapons[ns.Key(e.name)]
       row.note:SetText(inRange and "" or "out of range")
 
+      -- Whether a flask or enough elixirs is one check instead of two.
+      local either = db.buffEither and db.buffFlask and db.buffElixir and not e.set
       local passes = either and (kinds.flask[1] ~= nil or #kinds.elixir >= db.buffElixirs)
       -- Whether this member should have column c's buff.
       local function Counts(c, col)
         if col.pp and assigned then return e.want[c] ~= nil end
+        if e.set and e.set[col.kind] then return e.set[col.kind][1] ~= nil end
         return Possible(c, col) and not col.skip[e.class]
       end
 
@@ -409,6 +436,15 @@ local function Draw()
           if counts and done > 0 and done < need then
             row.cells[c].more:SetText("|cffff4040" .. done .. "/" .. need .. "|r")
           end
+        elseif counts and e.set and e.set[col.kind] then
+          local need = #e.set[col.kind]
+          local have, aura = CheckSet(e.set[col.kind], byID)
+          local cell = row.cells[c]
+          Fill(cell, e.unit, aura, known, kinds[col.kind])
+          cell.set, cell.byID = known and e.set, byID
+          if have < need then
+            cell.more:SetText(have > 0 and "|cffff4040" .. have .. "/" .. need .. "|r" or "")
+          end
         else
           Fill(row.cells[c], e.unit, found[c], counts and known, col.kind and kinds[col.kind])
           -- Once someone has a buff, its header shows the real icon.
@@ -427,6 +463,9 @@ local function Draw()
           if w then need, done = WeaponState(w, col.icon) end
           counts, has = need > 0, need > 0 and done == need
           if done > 0 and not has then label = label .. (" (%d of %d)"):format(done, need) end
+        elseif e.set and e.set[col.kind] then
+          local _, _, lacks = CheckSet(e.set[col.kind], byID)
+          has, label = not lacks[1], table.concat(lacks, ", ")
         elseif either and col.kind == "flask" then
           has, label = passes, ("Flask or Elixirs (%d of %d)"):format(#kinds.elixir, db.buffElixirs)
         elseif either and col.kind == "elixir" then
@@ -491,6 +530,7 @@ end
 
 local function Open()
   ns.ShowInspection("buffs")
+  ns.InspectSpecs()
   Draw()
 end
 
@@ -507,14 +547,17 @@ ns.comm.BP = function(sender, payload)
   if db.buffWindow and not ns.IsLead("player") then Open() end
 end
 
--- A group member's durability, weapon enhancements and FAA version:
--- "percent,main,off,version" (percent empty when nothing they wear has
+-- A group member's durability, weapon enhancements, FAA version and spec:
+-- "percent,main,off,version,spec" (percent empty when nothing they wear has
 -- durability; main and off the seconds left on each hand's enhancement, 0 for
--- none, -1 for no weapon; no version from FAA older than 1.0.2).
+-- none, -1 for no weapon; no version from FAA older than 1.0.2; spec
+-- their talent tree's number, empty when no points are spent, none from FAA
+-- older than 2.5.0).
 ns.comm.DU = function(sender, payload)
   if not ns.UnitByName(sender) then return end
-  local pct, main, off, version = strsplit(",", payload)
+  local pct, main, off, version, spec = strsplit(",", payload)
   ns.SawVersion(sender, version)
+  ns.SawSpec(sender, tonumber(spec), true)
   local key = ns.Key(sender)
   durability[key] = tonumber(pct)
   SaveWeapons(key, tonumber(main), tonumber(off))
@@ -525,8 +568,9 @@ end
 ns.OnAsk("DR", SendMine)
 
 -- New grid cell on parent at x px from its left, with a tooltip for its buff
--- (or, for Flask and Elixirs, a list headed title of every one they have).
-local function Cell(parent, x, title)
+-- (or, for col Flask or Elixirs, a list of every one they have, after their
+-- custom set if one is checked).
+local function Cell(parent, x, col)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(ICON, ICON)
   b:SetPoint("LEFT", x + (COL - ICON) / 2, 0)
@@ -542,7 +586,7 @@ local function Cell(parent, x, title)
   b.x:SetText("x")
   b.x:SetTextColor(0.8, 0.15, 0.15, 0.75)
   b:SetScript("OnEnter", function(self)
-    if not self.auraID and not self.weapon then return end
+    if not self.auraID and not self.weapon and not self.set then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if self.weapon then
       GameTooltip:SetText("Weapon enhancements", 1, 1, 1)
@@ -553,7 +597,16 @@ local function Cell(parent, x, title)
           or left > 0 and SecondsToTime(left) or "|cffff4040none|r"))
       end
     elseif self.list then
-      GameTooltip:SetText(title, 1, 1, 1)
+      GameTooltip:SetText(col.label, 1, 1, 1)
+      if self.set then
+        GameTooltip:AddLine("Custom set: " .. self.set.label, 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("Needs:")
+        for _, c in ipairs(self.set[col.kind]) do
+          local on = self.byID[c[2]] ~= nil
+          GameTooltip:AddLine(ns.ConsumableText(c, 14), on and 0.44 or 1, on and 0.83 or 0.42, on and 0.44 or 0.42)
+        end
+        if self.list[1] then GameTooltip:AddLine("Has:") end
+      end
       for _, aura in ipairs(self.list) do
         local left = Left(aura)
         GameTooltip:AddLine("|T" .. aura.icon .. ":14|t " .. aura.name .. (left ~= "" and "  (" .. left .. ")" or ""))
@@ -663,6 +716,10 @@ function ns.BuildBuffCheck()
         GameTooltip:SetText(col.names[1], GroupColor(col.group):GetRGB())
         for i = 2, #col.names do GameTooltip:AddLine("or " .. col.names[i]) end
       end
+      if db.buffCustom and ns.CONSUMABLES[col.kind] then
+        GameTooltip:AddLine("Checked against your custom sets (Inspection tab in /faa), for players one covers.",
+          0.6, 0.6, 0.6, true)
+      end
       if col.need and not db[col.need] then
         GameTooltip:AddLine("Not required (Inspection tab in /faa).", 0.6, 0.6, 0.6, true)
       end
@@ -689,12 +746,13 @@ function ns.BuildBuffCheck()
   scroll:SetPoint("TOPLEFT", LEFT, TOP)
   scroll:SetPoint("BOTTOMRIGHT", -36, 48)
   -- Refresh: reads everyone's buffs again and asks FAA users for their
-  -- durability and weapons.
+  -- durability, weapons and spec.
   local refresh = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
   refresh:SetSize(90, 22)
-  refresh:SetPoint("BOTTOMRIGHT", -20, 18)
+  refresh:SetPoint("BOTTOMRIGHT", -28, 18)
   refresh:SetText("Refresh")
   refresh:SetScript("OnClick", function()
+    ns.InspectSpecs(true)
     Draw()
     ns.Ask("DR")
   end)
@@ -736,7 +794,7 @@ function ns.BuildBuffCheck()
     row.grid = CreateFrame("Frame", nil, row)
     row.grid:SetAllPoints()
     row.cells = {}
-    for c, col in ipairs(columns) do row.cells[c] = Cell(row.grid, GRID_X + col.x, col.label) end
+    for c, col in ipairs(columns) do row.cells[c] = Cell(row.grid, GRID_X + col.x, col) end
 
     row.summary = CreateFrame("Frame", nil, row)
     row.summary:SetAllPoints()
