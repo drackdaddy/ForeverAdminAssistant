@@ -98,7 +98,7 @@ local function Entry(unit, name, dbm, newest)
   local e = { name = color and color:WrapTextInColorCode(name) or name, sort = name, cells = {} }
   local missing, old, newer = {}, false, false
   -- Adds a cell: text (nil when they don't have it), diff (below 0 when older
-  -- than yours, above 0 when newer, nil when you have none to compare with)
+  -- than yours, above 0 when newer, nil when there is none to compare with
   -- or it doesn't matter) and what is missing without it.
   local function Cell(text, diff, what)
     if not text then

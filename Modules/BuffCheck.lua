@@ -549,8 +549,8 @@ ns.comm.BP = function(sender, payload)
 end
 
 -- A group member's durability, weapon enhancements, FAA version, spec and
--- PallyPower version: "percent,main,off,version,spec,pally" (percent empty when nothing they wear has
--- durability; main and off the seconds left on each hand's enhancement, 0 for
+-- PallyPower version: "percent,main,off,version,spec,pally" (percent
+-- empty when nothing they wear has durability; main and off the seconds left on each hand's enhancement, 0 for
 -- none, -1 for no weapon; no version from FAA older than 1.0.2; spec
 -- their talent tree's number, empty when no points are spent, none from FAA
 -- older than 2.5.0; pally empty without PallyPower, none from FAA older than
