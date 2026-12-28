@@ -96,7 +96,7 @@ Only buffs that matter are counted. If your raid doesn't need food, flasks, elix
 - Elixirs that raise the same stat don't stack, so those are grayed out too: hover one to see what it clashes with. Two elixirs that only share the 2% crit (such as Mongoose and Grizzly) are allowed: you lose the second crit, not its stat.
 - A set can be for one raid or **All raids**, and for one spec or **All specs**. Each player is checked against the closest one: the raid you're in before All raids, then their spec before All specs. Raid sets only count while you're inside that raid.
 - Players no set covers follow **Required consumables**. Turn custom sets off and everyone does; your sets are kept.
-- Hover a player's Flask or Elixirs cell to see their set and what's missing.
+- **Compact view** names the flask and elixirs a player is missing. In the full view, hover their Flask or Elixirs cell to see their set and what's missing.
 - A player's spec is the talent tree with the most points. FAA 2.5.0 or newer sends it; other players are inspected when they're near you and out of combat. Until it's known, only their class's **All specs** set applies. Feral Druid tanks and cats share a tree, so they share a set.
 - **Clear this set** empties the raid, class and spec you're looking at. **Clear all sets** empties every one (it asks first).
 - To share all your sets, use the row under **Edit custom sets**: type a name (or leave it empty for your target) and click **Send**, or click **Share with Raid** if you lead the group or are a raid assistant. They need FAA 2.5.0 or newer. Each player is asked first: accepting replaces all of their own sets and turns custom sets on.

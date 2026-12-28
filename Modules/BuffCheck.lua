@@ -40,7 +40,8 @@ local db = ns.db
 --     what is missing.
 --   Compact: a bar of how many of those buffs each member has and, in words,
 --     only the missing ones, each in the giving class's color. A blessing
---     assigned in PallyPower is followed by its paladin's first name.
+--     assigned in PallyPower is followed by its paladin's first name. With a
+--     custom set, its missing flask and elixirs are named.
 -- Buffs that do nothing for a member's class are ignored for them (never
 -- "missing", not counted; the icon still shows when they have one):
 -- Intellect, Wisdom and Spirit for Warriors and Rogues, Might for Mages,
@@ -283,15 +284,15 @@ local function ReadBuffs(unit)
 end
 
 -- How many of the consumables in list (one kind of a custom set, see
--- ns.CustomSet) are among byID (ReadBuffs' auras by spell ID), and the first
--- one's aura.
+-- ns.CustomSet) are among byID (ReadBuffs' auras by spell ID), the first one's
+-- aura, and the names of those that aren't.
 local function CheckSet(list, byID)
-  local have, first = 0, nil
+  local have, first, lacks = 0, nil, {}
   for _, c in ipairs(list) do
     local aura = byID[c[2]]
-    if aura then have, first = have + 1, first or aura end
+    if aura then have, first = have + 1, first or aura else lacks[#lacks + 1] = c[3] end
   end
-  return have, first
+  return have, first, lacks
 end
 
 -- Shows aura in grid cell b (unit for its tooltip); with no aura, a dim red x
@@ -463,9 +464,8 @@ local function Draw()
           counts, has = need > 0, need > 0 and done == need
           if done > 0 and not has then label = label .. (" (%d of %d)"):format(done, need) end
         elseif e.set and e.set[col.kind] then
-          local have, need = CheckSet(e.set[col.kind], byID), #e.set[col.kind]
-          has = have >= need
-          if col.kind == "elixir" then label = label .. (" (%d of %d)"):format(have, need) end
+          local _, _, lacks = CheckSet(e.set[col.kind], byID)
+          has, label = not lacks[1], table.concat(lacks, ", ")
         elseif either and col.kind == "flask" then
           has, label = passes, ("Flask or Elixirs (%d of %d)"):format(#kinds.elixir, db.buffElixirs)
         elseif either and col.kind == "elixir" then
