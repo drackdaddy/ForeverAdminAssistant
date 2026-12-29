@@ -111,7 +111,8 @@ local GOT = { Pattern(LOOT_ITEM), Pattern(LOOT_ITEM_MULTIPLE), Pattern(LOOT_ITEM
 --------------------------------------------------------------------------------
 -- Formatting
 --------------------------------------------------------------------------------
-local Duration, Coins = ns.Duration, ns.Coins
+local Duration, Coins, Stamp, SetCells = ns.Duration, ns.Coins, ns.Stamp, ns.SetCells
+local Remove = ns.Remove
 
 -- Seconds left on a raid save as "2d 5h", or Duration's form under a day.
 local function TimeLeft(sec)
@@ -120,8 +121,6 @@ local function TimeLeft(sec)
 end
 
 local function Number(n) return n > 0 and BreakUpLargeNumbers(n) or "-" end
-
-local function Stamp(t) return date("%b %d, %H:%M", t) end
 
 -- name in its class color.
 local function ClassName(name, class)
@@ -180,16 +179,6 @@ local function Runs()
     end
   end
   return runs
-end
-
--- Removes value from list.
-local function Remove(list, value)
-  for i, v in ipairs(list) do
-    if v == value then
-      table.remove(list, i)
-      return
-    end
-  end
 end
 
 -- This character's latest visit to instance map, or nil.
@@ -425,7 +414,7 @@ local function Arrive(again)
         xpKills = 0, partyKills = 0, xp = 0, gold = 0, honor = 0, rep = {}, people = 1, group = {}, same = same }
       db.itRuns[#db.itRuns + 1] = cur
       Trim()
-      if db.lootAuto then ns.StartLooter(true) end
+      if db.lootAuto then ns.StartLooter(cur.name) end
       if db.itMsg and kind == "party" then SayHour() end
     end
     since = GetServerTime()
@@ -561,7 +550,7 @@ end
 -- Clicking a row opens its details in a second window beside the list;
 -- right-clicking it opens its menu.
 --------------------------------------------------------------------------------
-local ROW_H, GAP = 16, 6
+local ROW_H = 16
 local SIDE_W = 280
 local SIDE_COLUMNS = { { nil, 108 }, { nil, 110, true } }
 local GREY, GOLD, GREEN = "|cff9d9d9d", "|cffffd100", "|cff40ff40"
@@ -605,16 +594,8 @@ local function RunDetail(r, Add)
     end
   end
   if r.looter then
-    local l = r.looter
-    local vendorTotal, auctionTotal = l.money + l.vendor + l.vendorTrades, l.money + l.value + l.trades
     Add(GOLD .. "Looter|r")
-    Add("Looted gold", Coins(l.money))
-    Add("Vendor price", Coins(l.vendor))
-    if l.value ~= l.vendor then Add("Auctionator price", Coins(l.value)) end
-    if l.trades ~= 0 then Add("Trades", Coins(l.trades)) end
-    Add("Vendor total", Coins(vendorTotal))
-    if auctionTotal ~= vendorTotal then Add("Auctionator total", Coins(auctionTotal)) end
-    if r.secs >= 60 then Add("Per hour", Coins(math.floor(auctionTotal / r.secs * HOUR))) end
+    ns.LooterTotals(r.looter, r.secs, Add)
   end
   if next(r.rep) then
     Add(GOLD .. "Reputation|r")
@@ -779,28 +760,6 @@ local TABS = {
     { "Gave", 95, true }, { "Got", 95, true } } },
 }
 
--- Shows texts in parent, one font string in font per column (see TABS),
--- which are made as needed and reused.
-local function SetCells(parent, font, columns, texts)
-  parent.cells = parent.cells or {}
-  local x = 4
-  for i, col in ipairs(columns) do
-    local fs = parent.cells[i]
-    if not fs then
-      fs = parent:CreateFontString(nil, "OVERLAY", font)
-      fs:SetWordWrap(false)
-      parent.cells[i] = fs
-    end
-    fs:SetPoint("LEFT", x, 0)
-    fs:SetWidth(col[2])
-    fs:SetJustifyH(col[3] and "RIGHT" or "LEFT")
-    fs:SetText(texts[i] or "")
-    fs:Show()
-    x = x + col[2] + GAP
-  end
-  for i = #columns + 1, #parent.cells do parent.cells[i]:Hide() end
-end
-
 -- Fills the details window from row data (see TABS) and shows it, on the
 -- side of the list that has room.
 local function ShowSide(data)
@@ -871,19 +830,8 @@ end
 -- A row whose label holds an item link shows the item's tooltip on hover.
 local function InitSideRow(row, data)
   SetCells(row, "GameFontHighlightSmall", SIDE_COLUMNS, data)
-  if not data[2] then row.cells[1]:SetWidth(SIDE_COLUMNS[1][2] + GAP + SIDE_COLUMNS[2][2]) end
-  if not row.tip then
-    row.tip = true
-    row:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetHyperlink(self.link)
-      GameTooltip:Show()
-    end)
-    row:SetScript("OnLeave", GameTooltip_Hide)
-  end
-  -- Motion only, so clicks still reach the window for dragging.
-  row.link = data[1]:match("|H(item:[^|]+)|h")
-  row:SetMouseMotionEnabled(row.link ~= nil)
+  if not data[2] then row.cells[1]:SetWidth(SIDE_COLUMNS[1][2] + ns.CELL_GAP + SIDE_COLUMNS[2][2]) end
+  ns.ItemTip(row, data[1]:match("|H(item:[^|]+)|h"))
 end
 
 local function BuildWindow()

@@ -58,7 +58,8 @@ local db = ns.db
 -- the game only tells an addon its own player's, so each FAA user sends
 -- theirs (one short addon message, DU) when a ready check starts, and when
 -- someone opens the window by hand or clicks Refresh (they ask with DR, see
--- ns.Ask in Core.lua). DU also carries the sender's FAA version and spec.
+-- ns.Ask in Core.lua). DU also carries the sender's FAA version, spec and
+-- PallyPower version (see Versions.lua).
 -- Members without FAA show "-" for durability and a blank Weapon cell.
 -- Weapon counts only hands holding a weapon (a shield or off-hand item can't
 -- take a stone or oil), so dual wielders need both done; one done of two shows
@@ -199,14 +200,14 @@ local function MyWeapons()
   return main, off
 end
 
--- Sends your durability, weapon enhancements, FAA version and spec to the
--- group (DU).
+-- Sends your durability, weapon enhancements, FAA version, spec and PallyPower
+-- version to the group (DU).
 local function SendMine()
   local channel = ns.GroupChannel()
   if not channel then return end
   local main, off = MyWeapons()
   ns.Send("DU", (ns.MyDurability() or "") .. "," .. (main or "") .. "," .. (off or "") .. "," .. ns.version
-    .. "," .. (ns.ReadSpec() or ""), channel)
+    .. "," .. (ns.ReadSpec() or "") .. "," .. ns.PallyVersion(), channel)
 end
 
 -- Saves the weapon enhancements of the player with name key key, given as
@@ -547,17 +548,19 @@ ns.comm.BP = function(sender, payload)
   if db.buffWindow and not ns.IsLead("player") then Open() end
 end
 
--- A group member's durability, weapon enhancements, FAA version and spec:
--- "percent,main,off,version,spec" (percent empty when nothing they wear has
--- durability; main and off the seconds left on each hand's enhancement, 0 for
+-- A group member's durability, weapon enhancements, FAA version, spec and
+-- PallyPower version: "percent,main,off,version,spec,pally" (percent
+-- empty when nothing they wear has durability; main and off the seconds left on each hand's enhancement, 0 for
 -- none, -1 for no weapon; no version from FAA older than 1.0.2; spec
 -- their talent tree's number, empty when no points are spent, none from FAA
--- older than 2.5.0).
+-- older than 2.5.0; pally empty without PallyPower, none from FAA older than
+-- 2.6.0).
 ns.comm.DU = function(sender, payload)
   if not ns.UnitByName(sender) then return end
-  local pct, main, off, version, spec = strsplit(",", payload)
+  local pct, main, off, version, spec, pally = strsplit(",", payload)
   ns.SawVersion(sender, version)
   ns.SawSpec(sender, tonumber(spec), true)
+  ns.SawPally(sender, pally)
   local key = ns.Key(sender)
   durability[key] = tonumber(pct)
   SaveWeapons(key, tonumber(main), tonumber(off))

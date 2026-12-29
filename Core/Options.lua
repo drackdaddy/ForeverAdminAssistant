@@ -31,7 +31,7 @@ local db = ns.db
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
 --   buffWeapon, buffEither, buffElixirs, buffCustom, buffSets, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
---   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, logOn,
+--   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, lootKeep, logOn,
 --   logDungeons, and Enemy Frames' (see EnemyFrames.lua)
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -444,6 +444,7 @@ function ns.BuildOptions()
     local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     fs:SetPoint("TOPLEFT", 22, -20)
     fs:SetText(text)
+    panel.title = fs
     return panel
   end
 
@@ -500,7 +501,8 @@ function ns.BuildOptions()
     Key("Enemy Frames") .. ": a list of the enemies you're fighting, colored by who has each one.",
     Key("Instance Tracker") .. ": a log of your runs, characters and trades, and your runs left this hour.",
     Key("Looter") .. ": how much gold you make in a session, from coins, quest gold and looted items.",
-    Key("Version Check") .. " (top right): who in your group has FAA and DBM, and whose is out of date.",
+    Key("Version Check") .. " (top right): who in your group has FAA, DBM and PallyPower, and whose is"
+      .. " out of date.",
   })
   Heading("Bugs, features and questions")
   Text("Join the FAA Discord:")
@@ -1923,6 +1925,11 @@ function ns.BuildOptions()
     Text("Counts the gold you make in a session: looted coins, quest gold, and what the items you loot are"
       .. " worth. Open the window to start, pause or reset a session.")
     Action("Open Looter", ns.ToggleLooter)
+    -- The history: a panel beside the options window (see Looter.lua).
+    local log = SidePanel(pages.looter, "Loot History")
+    log:SetWidth(412)
+    ns.BuildLootHistory(log)
+    Action("Loot history", function() log:SetShown(not log:IsShown()) end)
     Heading("Settings")
     Toggle("Value items at Auctionator prices", "lootAH", Nothing)
     Note("Counts an item at its Auctionator price when that's higher than the vendor price. Needs Auctionator."
@@ -1931,8 +1938,11 @@ function ns.BuildOptions()
     Note("While a session is counting, money and items you get in a trade add to the totals, and what you give"
       .. " away subtracts from them.")
     Toggle("Start and end with each instance", "lootAuto", Nothing, function() return not db.itOn end)
-    Note("Needs Instance Tracker on. Entering an instance starts a fresh session, replacing the one you had, and"
-      .. " leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
+    Note("Needs Instance Tracker on. Entering an instance starts a fresh session and moves the one you had to"
+      .. " the history; leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
+    Stepper("Sessions to keep", "lootKeep", 5, 100, 5, Nothing, nil, 220)
+    Note("A session is saved when you click Reset or a new instance starts one. Loot history lists them, for all"
+      .. " characters. Past this many, the oldest are deleted when the next is saved.")
 
     Begin(right)
     Heading("What it counts")
@@ -1981,14 +1991,15 @@ function ns.BuildOptions()
     local counts = Text("")
     local versions = ns.BuildVersions(page, BOX, counts)
     Place(versions, 8, 0, true)
-    versions:SetPoint("BOTTOM", 0, 40)
+    versions:SetPoint("BOTTOM", 0, 56)
     local note = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     note:SetPoint("TOPLEFT", versions, "BOTTOMLEFT", 0, -6)
     note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
     note:SetJustifyH("LEFT")
     note:SetTextColor(RGB("muted"))
-    note:SetText("FAA versions take a few seconds to come in; reopen this page to ask again. DBM versions come from"
-      .. " your own DBM, which gets them when someone joins. Both wait during boss fights.")
+    note:SetText("FAA and PallyPower versions take a few seconds to come in; reopen this page to ask again. DBM versions"
+      .. " come from your own DBM, which gets them when someone joins. All wait during boss fights. PallyPower needs"
+      .. " FAA 2.6.0 or newer on their side; only paladins are checked, against the newest in the group.")
   end
 
   ------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ The minimap icon has four clicks, and you pick what each one opens under **Gener
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
 - [Enemy Frames](#enemy-frames): a list of the enemies you're fighting, colored by who has each one
 - [Raid cooldowns](#raid-cooldowns): who has battle res, Reincarnation, Soulstone and other cooldowns ready
-- [Version Check](#version-check): who in your group has FAA and DBM, and whose is out of date
+- [Version Check](#version-check): who in your group has FAA, DBM and PallyPower, and whose is out of date
 - [Instance Tracker](#instance-tracker): your runs, runs left this hour, characters and trades
 - [Looter](#looter): how much gold you make in a session
 - [Combat logging](#combat-logging): turns on and off by itself
@@ -174,11 +174,12 @@ Good to know:
 
 ## Version Check
 
-The **Version Check** button at the top right of the options lists everyone in your group with their versions of FAA, **DBM Core** and **DBM - Forever and Vanilla**, compared with yours. Out-of-date players come first, then those missing something, then everyone who's current.
+The **Version Check** button at the top right of the options lists everyone in your group with their versions of FAA, **DBM Core** and **DBM - Forever and Vanilla**, compared with yours, and of **PallyPower**. Out-of-date players come first, then those missing something, then everyone who's current.
 
 - **Green** is the same as yours or newer, **orange** is older, and **-** means none was seen.
 - **FAA:** opening the page asks everyone's FAA, so answers take a few seconds; reopen it to ask again.
 - **DBM:** you need DBM yourself. Every DBM tells the group its versions when someone joins, and FAA reads them from your DBM, so players without FAA show too. If you don't have DBM - Forever and Vanilla, others' versions show but aren't compared.
+- **PallyPower:** only paladins can be out of date or missing it, compared with the newest version in your group, so you don't need it yourself. Other classes' versions show in gray and are never a problem. PallyPower doesn't share its version, so FAA does: players without FAA 2.6.0 or newer show **-**.
 - During boss fights new answers wait until the fight ends.
 
 ## Instance Tracker
@@ -204,7 +205,7 @@ Good to know:
 
 ## Looter
 
-Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` and click **Open Looter**, or pick it for a minimap click. In the window, **Start** begins a session, **Pause** stops it, and **Reset** empties it. A session lasts through `/reload` and logging out.
+Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` and click **Open Looter**, or pick it for a minimap click. In the window, **Start** begins a session, **Pause** stops it, and **Reset** saves it in the history and starts over. A session lasts through `/reload` and logging out.
 
 - **Looted gold:** coins you loot (your share in a group) and quest gold. Money from vendors, mail and the auction house isn't counted.
 - **Vendor price:** what the items you loot or get from quests sell for at a vendor. Crafted items don't count.
@@ -214,6 +215,7 @@ Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` 
 - **Auctionator total** (with Auctionator installed): looted gold plus the Auctionator price of your items, and trades.
 - **Per hour:** the Auctionator total over the time counted, or the vendor total without Auctionator. Paused time doesn't count.
 - The window lists every item looted, most valuable first. Hover one for its tooltip.
+- **Loot history** (on the tab): opens your past sessions in a window beside the options: when and where each began, its time and total. Click one for its totals and items, right-click it to delete it. Sessions are saved on **Reset** and when a new instance starts one. The last 25 are kept, for all characters; change that on the tab.
 - **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals (or hide them).
 - Items aren't counted while a vendor, mail, bank, guild bank or auction house window is open, since what you buy or take out isn't loot.
 - **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item prices, trades, totals and gold per hour.

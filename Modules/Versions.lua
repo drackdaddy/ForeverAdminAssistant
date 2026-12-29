@@ -4,8 +4,8 @@ local _, ns = ...
 -- Version Check
 -- The scrolling list on the options window's Version Check page: everyone in
 -- the group with the versions they run of FAA, DBM Core and DBM's Forever and
--- Vanilla raids, compared with yours. Out-of-date players come first, then
--- those missing one, then the rest.
+-- Vanilla raids, compared with yours, and of PallyPower. Out-of-date players
+-- come first, then those missing one, then the rest.
 -- FAA: showing the list asks the group's FAA users for their version. It uses
 -- Buff Inspection's request (DR, see BuffCheck.lua), because every FAA
 -- version answers that one, so old versions show up too. Versions also come
@@ -14,6 +14,11 @@ local _, ns = ...
 -- keeps them; FAA reads them from it (DBM:GetRaidRoster) and sends nothing.
 -- So players without FAA show too, but you need DBM yourself. DBM shares one
 -- number for its Forever and Vanilla raids, which come in one download.
+-- PallyPower: it doesn't tell anyone its version, so FAA sends yours along in
+-- its answer to DR (DU), and players without FAA 2.6.0 or newer show "-".
+-- Paladins are compared with the newest one in the group, not with yours,
+-- since you may not have it. Other classes don't need it, so theirs shows
+-- but never counts as out of date or missing.
 -- The list redraws as versions come in.
 -- Events: GROUP_ROSTER_UPDATE, and DBM's own DBM_RosterUpdated
 -- SavedVariables: none
@@ -22,15 +27,46 @@ local ROW_H = 20
 local GREEN, ORANGE, GREY = { 0.44, 0.83, 0.44 }, { 1, 0.6, 0 }, { 0.6, 0.6, 0.6 }
 local box, list, summary, drawSoon
 
--- Compares versions a and b ("1.0.2"): below 0 when a is older, 0 when they
--- are the same, above 0 when a is newer.
+-- Compares versions a and b by the numbers in them ("1.0.2", "v5.0.11"):
+-- below 0 when a is older, 0 when they are the same, above 0 when a is newer.
 local function Compare(a, b)
-  local x, y = { strsplit(".", a) }, { strsplit(".", b) }
-  for i = 1, math.max(#x, #y) do
-    local d = (tonumber(x[i]) or 0) - (tonumber(y[i]) or 0)
+  local nextA, nextB = a:gmatch("%d+"), b:gmatch("%d+")
+  local x, y = nextA(), nextB()
+  while x or y do
+    local d = (tonumber(x) or 0) - (tonumber(y) or 0)
     if d ~= 0 then return d end
+    x, y = x and nextA(), y and nextB()
   end
   return 0
+end
+
+local pally = {} -- [name key] = the PallyPower version they sent, "" for none
+
+-- Your PallyPower version: "" when it isn't loaded, "dev" for a copy that
+-- wasn't packaged for release, which has no number.
+function ns.PallyVersion()
+  local v = PallyPower and C_AddOns.GetAddOnMetadata("PallyPower", "Version") or ""
+  return (v == "" or v:find("%d")) and v or "dev"
+end
+
+-- Records the PallyPower version sender reported (nil: FAA older than 2.6.0,
+-- which doesn't send it).
+function ns.SawPally(sender, version)
+  local key = ns.Key(sender)
+  if pally[key] == version then return end
+  pally[key] = version
+  ns.DrawVersions()
+end
+
+-- The newest PallyPower version in the group, nil when no one's is known.
+local function NewestPally()
+  local newest
+  for _, unit in ipairs(ns.GroupUnits()) do
+    local name = ns.FullName(unit)
+    local v = name and pally[ns.Key(name)]
+    if v and v:find("%d") and (not newest or Compare(v, newest) > 0) then newest = v end
+  end
+  return newest
 end
 
 -- The group's DBM entries, [name key] = DBM's table for that player: version
@@ -52,17 +88,18 @@ end
 local function HaveRaids() return DBM and DBM.classicSubVersion > 0 end
 
 -- The list entry for unit named name, with dbm, their entry in DBMRoster (nil
--- for none): { name (class-colored), sort (its name), cells (FAA, DBM Core and
--- DBM raids, each { text, color }), status, color, order (its place in the
+-- for none), and newest, the group's newest PallyPower (nil for none):
+-- { name (class-colored), sort (its name), cells (FAA, DBM Core, DBM raids and
+-- PallyPower, each { text, color }), status, color, order (its place in the
 -- list) }.
-local function Entry(unit, name, dbm)
+local function Entry(unit, name, dbm, newest)
   local class = select(2, UnitClass(unit))
   local color = class and C_ClassColor.GetClassColor(class)
   local e = { name = color and color:WrapTextInColorCode(name) or name, sort = name, cells = {} }
   local missing, old, newer = {}, false, false
   -- Adds a cell: text (nil when they don't have it), diff (below 0 when older
-  -- than yours, above 0 when newer, nil when you have none to compare with)
-  -- and what is missing without it.
+  -- than yours, above 0 when newer, nil when there is none to compare with
+  -- or it doesn't matter) and what is missing without it.
   local function Cell(text, diff, what)
     if not text then
       if diff then missing[#missing + 1] = what end
@@ -80,6 +117,14 @@ local function Entry(unit, name, dbm)
   local raids = dbm and tonumber(dbm.classicSubVers) or 0
   -- Without DBM Core, only that is listed as missing.
   Cell(raids > 0 and "r" .. raids or nil, dbm and HaveRaids() and raids - DBM.classicSubVersion, "DBM raids")
+  local pp = pally[ns.Key(name)]
+  local has = pp ~= "" and pp or nil
+  if class == "PALADIN" then
+    -- Not compared: a dev copy, and a paladin whose FAA hasn't said.
+    Cell(has, newest and pp and pp ~= "dev" and Compare(pp, newest), "PallyPower")
+  else
+    e.cells[#e.cells + 1] = { has or "-", GREY }
+  end
 
   if old then
     e.status, e.color, e.order = "Out of date", ORANGE, 1
@@ -87,17 +132,18 @@ local function Entry(unit, name, dbm)
     e.status = UnitIsConnected(unit) and "No " .. table.concat(missing, " or ") .. " seen" or "Offline"
     e.color, e.order = GREY, 2
   else
-    e.status, e.color, e.order = newer and "Newer than yours" or "Same as yours", GREEN, 3
+    e.status, e.color, e.order = newer and "Newer than yours" or "Up to date", GREEN, 3
   end
   return e
 end
 
 local function Draw()
-  local entries, count, roster = {}, { 0, 0, 0 }, DBMRoster()
+  ns.SawPally(ns.me, ns.PallyVersion())
+  local entries, count, roster, newest = {}, { 0, 0, 0 }, DBMRoster(), NewestPally()
   for _, unit in ipairs(ns.GroupUnits()) do
     local name = ns.FullName(unit)
     if name then
-      local e = Entry(unit, name, roster[ns.Key(name)])
+      local e = Entry(unit, name, roster[ns.Key(name)], newest)
       entries[#entries + 1] = e
       count[e.order] = count[e.order] + 1
     end
@@ -108,8 +154,9 @@ local function Draw()
   end)
   local yours = "FAA " .. ns.version .. (DBM and ", DBM Core " .. DBM.DisplayVersion or "")
     .. (HaveRaids() and ", DBM Forever and Vanilla r" .. DBM.classicSubVersion or "")
-  summary:SetText(("Yours: %s.%s\n%d up to date, %d out of date, %d missing something or offline."):format(yours,
-    DBM and "" or " Install DBM to check the group's DBM.", count[3], count[1], count[2]))
+  summary:SetText(("Yours: %s.%s%s\n%d up to date, %d out of date, %d missing something or offline."):format(yours,
+    DBM and "" or " Install DBM to check the group's DBM.",
+    newest and " Newest PallyPower here: " .. newest .. "." or "", count[3], count[1], count[2]))
   list:SetDataProvider(CreateDataProvider(entries), ScrollBoxConstants.RetainScrollPosition)
 end
 
@@ -124,8 +171,8 @@ function ns.DrawVersions()
 end
 
 -- The columns: title, where it starts and its width (px).
-local COLUMNS = { { "Name", 6, 170 }, { "FAA", 182, 60 }, { "DBM Core", 248, 100 }, { "DBM Forever", 354, 90 },
-  { "Compared with yours", 446, 168 } }
+local COLUMNS = { { "Name", 6, 140 }, { "FAA", 150, 50 }, { "DBM Core", 204, 80 }, { "DBM Forever", 288, 84 },
+  { "PallyPower", 376, 74 }, { "Status", 454, 160 } }
 
 -- A new text for column c on parent.
 local function ColumnText(parent, c, font)

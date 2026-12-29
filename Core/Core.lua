@@ -94,7 +94,7 @@ local defaults = {
   itReset = true, itTradeMsg = true, -- tell the group about resets; print money traded
   itMine = false, -- the window lists only this character's runs and trades
   itRuns = {}, itTrades = {}, itChars = {},
-  -- Looter (see Looter.lua for what lootSes holds)
+  -- Looter (see Looter.lua for what lootSes and lootLog hold)
   lootAH = true, -- value items at their Auctionator price when it is higher than the vendor's
   lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
   lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
@@ -102,6 +102,7 @@ local defaults = {
   lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 474 },
   lootTrades = false, -- count what you trade away and get in trades
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
+  lootLog = {}, lootKeep = 25, -- the history, and how many sessions it keeps
   -- Enemy Frames (see EnemyFrames.lua)
   efOn = false, efSolo = true, efElite = false, -- efSolo: also outside a group; efElite: only elites and up
   efCompact = true, efListWidth = 200, -- a list instead of squares; px
@@ -239,6 +240,16 @@ function ns.LootedMoney(text)
   return sum
 end
 
+-- Removes value from list.
+function ns.Remove(list, value)
+  for i, v in ipairs(list) do
+    if v == value then
+      table.remove(list, i)
+      return
+    end
+  end
+end
+
 -- Seconds as "45s", "23m" or "1h 05m".
 function ns.Duration(sec)
   sec = math.floor(sec)
@@ -254,6 +265,9 @@ function ns.Coins(copper, size)
   local text = C_CurrencyInfo.GetCoinTextureString(math.abs(copper), size or 11)
   return copper > 0 and text or "|cffff4040-" .. text .. "|r"
 end
+
+-- Server time t as "Dec 28, 20:04".
+function ns.Stamp(t) return date("%b %d, %H:%M", t) end
 
 local SEPARATOR = Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
 
@@ -489,6 +503,47 @@ function ns.List(parent, rowH, kind, Init)
   view:SetElementInitializer(kind, Init)
   ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
   return list
+end
+
+-- Shows texts in parent, one font string in font per column
+-- ({ header, width, right-aligned }, width in px), which are made as needed and
+-- reused.
+ns.CELL_GAP = 6 -- px between columns
+function ns.SetCells(parent, font, columns, texts)
+  parent.cells = parent.cells or {}
+  local x = 4
+  for i, col in ipairs(columns) do
+    local fs = parent.cells[i]
+    if not fs then
+      fs = parent:CreateFontString(nil, "OVERLAY", font)
+      fs:SetWordWrap(false)
+      parent.cells[i] = fs
+    end
+    fs:SetPoint("LEFT", x, 0)
+    fs:SetWidth(col[2])
+    fs:SetJustifyH(col[3] and "RIGHT" or "LEFT")
+    fs:SetText(texts[i] or "")
+    fs:Show()
+    x = x + col[2] + ns.CELL_GAP
+  end
+  for i = #columns + 1, #parent.cells do parent.cells[i]:Hide() end
+end
+
+-- Shows the tooltip of item link while the mouse is over row; nil: none.
+-- Motion only, so clicks still reach what is under it for dragging.
+function ns.ItemTip(row, link)
+  if not row.hasTip then
+    row.hasTip = true
+    row:SetScript("OnEnter", function(self)
+      if not self.link then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetHyperlink(self.link)
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+  end
+  row.link = link
+  row:SetMouseMotionEnabled(link ~= nil)
 end
 
 -- Asks text in FAA's own dialog with buttons yesText and noText. onYes runs
