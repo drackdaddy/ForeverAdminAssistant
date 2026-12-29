@@ -17,6 +17,9 @@ local db = ns.db
 -- the notes window (see ns.Adjustable). On both, dragging the map moves it and
 -- the mouse wheel zooms; the place is saved with the plan, so raiders see the
 -- part of the map its author chose.
+-- Maps in notes: {map:Boss Name} in a note draws a link that opens and closes
+-- that boss's map. Sharing the note sends the maps it links to ahead of it, and
+-- whoever takes the note gets them too (see Notes.lua).
 -- The page and the window are only made the first time they are opened, and do
 -- nothing while closed.
 -- A plan: { x, y = the yards at the middle of the view, w = yards across,
@@ -48,9 +51,9 @@ local RADII = { 3, 5, 8, 10, 12, 15, 20, 25, 30, 40 }
 local COLORS = { { "Red", 1, 0.2, 0.2 }, { "Orange", 1, 0.55, 0.1 }, { "Yellow", 1, 0.9, 0.2 },
   { "Green", 0.3, 0.9, 0.3 }, { "Blue", 0.3, 0.6, 1 }, { "Purple", 0.7, 0.4, 1 }, { "White", 1, 1, 1 } }
 
-local BOSSES = {} -- [encounter ID] = its entry in ns.MAP_RAIDS
+local BOSSES, BY_NAME = {}, {} -- [encounter ID], [lower-case name] = its entry in ns.MAP_RAIDS
 for _, raid in ipairs(ns.MAP_RAIDS) do
-  for _, boss in ipairs(raid.bosses) do BOSSES[boss.id] = boss end
+  for _, boss in ipairs(raid.bosses) do BOSSES[boss.id], BY_NAME[boss.name:lower()] = boss, boss end
 end
 
 local win -- the maps window
@@ -616,6 +619,61 @@ ns.comm.MW = function(sender, payload, channel)
   if channel ~= "WHISPER" or not boss then return end
   ns.Confirm(("%s sent you a map of %s. Keep it?"):format(sender, boss.name), ACCEPT, DECLINE,
     function() Keep(boss, plan, sender) end)
+end
+
+--------------------------------------------------------------------------------
+-- Maps in notes
+--------------------------------------------------------------------------------
+ns.NOTE_MAPS = 5 -- the most maps sent with a note, to keep messages few
+
+-- The boss called name, in any letter case (see ns.MAP_RAIDS), or nil.
+function ns.MapBoss(name) return BY_NAME[strtrim(name):lower()] end
+
+-- Whether note's link to boss's map means the plan you were sent, not your own:
+-- when the note was sent to you, and a map of that boss too.
+local function LinkShared(note, boss) return note.pushed and db.mapShared[boss.id] ~= nil or false end
+
+-- Opens the map a link in note points to, or closes it when it is open.
+function ns.ToggleNoteMap(note, link)
+  local boss = BOSSES[tonumber(link:match("^addon:FAA:map:(%d+)$"))]
+  if not boss then return end
+  local shared = LinkShared(note, boss)
+  if win and win:IsShown() and shown == boss and shownShared == shared then
+    win:Hide()
+  else
+    ns.ShowMap(boss, shared)
+  end
+end
+
+-- The maps note links to, as you see them, each packed for an addon message;
+-- and how many more it links to than are sent.
+function ns.PackNoteMaps(note)
+  local packs, seen, more = {}, {}, 0
+  local text = note.text:gsub("`[^`]*`", "") -- codes in code spans and blocks aren't links
+  for name in text:gmatch("{map:([^}]+)}") do
+    local boss = ns.MapBoss(name)
+    if boss and not seen[boss] then
+      seen[boss] = true
+      if #packs < ns.NOTE_MAPS then
+        packs[#packs + 1] = Pack(boss, LinkShared(note, boss) and db.mapShared[boss.id] or MyPlan(boss))
+      else
+        more = more + 1
+      end
+    end
+  end
+  return packs, more
+end
+
+-- Keeps the maps in packs that sender sent with a note, without opening them.
+function ns.KeepNoteMaps(packs, sender)
+  for _, pack in ipairs(packs) do
+    local boss, plan = Unpack(pack)
+    if boss then
+      plan.from = sender
+      db.mapShared[boss.id] = plan
+    end
+  end
+  RefreshWindow()
 end
 
 --------------------------------------------------------------------------------

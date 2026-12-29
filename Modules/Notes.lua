@@ -20,6 +20,9 @@ local db = ns.db
 -- isn't a leader is ignored, and a note you wrote is only replaced by a
 -- leader's or assistant's shared changes. Every note or update taken from a
 -- push to the group opens in the notes window.
+-- Maps: a note can link to Visual Maps plans ({map:Boss Name}, see Maps.lua).
+-- Sharing it sends those maps first; they wait here until the note is taken, so
+-- the note's own rules decide who may send them, and are dropped with it.
 -- The notes window shows one note at a time. It can be moved, resized and
 -- locked, its background made more or less see-through and its text size
 -- picked (see ns.Adjustable), and its menu (top right) lists your notes by
@@ -31,7 +34,7 @@ local db = ns.db
 -- Sample notes: four notes filed under the raid "Sample", added once
 -- (noteSamples) so players have examples to copy from. Deleted ones stay
 -- deleted.
--- Events: GROUP_ROSTER_UPDATE (addon messages N and W, see Core.lua)
+-- Events: GROUP_ROSTER_UPDATE (addon messages N, W and NM, see Core.lua)
 -- SavedVariables: notes, noteSeq, noteShown, noteAlpha, noteLocked, noteWin,
 --   noteFontSize, noteSamples
 --------------------------------------------------------------------------------
@@ -218,8 +221,18 @@ end
 function ns.SendNote(id, target)
   local n = db.notes[id]
   local payload = id .. "\t" .. Field(n.raid) .. "\t" .. Field(n.title) .. "\t" .. n.text
+  -- Sends the maps the note links to, then the note as kind.
+  local function Send(kind, channel)
+    local packs, more = ns.PackNoteMaps(n)
+    for _, pack in ipairs(packs) do ns.Send("NM", id .. "\t" .. pack, channel, target) end
+    ns.Send(kind, payload, channel, target)
+    if more > 0 then
+      ns.Print(("Only the first %d maps in a note are sent with it. Push the other %d from Visual Maps."):format(
+        ns.NOTE_MAPS, more))
+    end
+  end
   if target then
-    ns.Send("W", payload, "WHISPER", target)
+    Send("W", "WHISPER")
     ns.Print(('Sending "%s" to %s. They need FAA to get it.'):format(n.title, target))
     return
   end
@@ -229,12 +242,25 @@ function ns.SendNote(id, target)
     ns.Print("Only the group leader, a raid assistant or the note's author can push notes to the raid.")
     return
   end
-  ns.Send("N", payload, channel)
+  Send("N", channel)
   if lead then
     ns.Print(('Pushing "%s" to the raid.'):format(n.title))
   else
     ns.Print(('Pushing your update of "%s" to everyone in the group who already has it.'):format(n.title))
   end
+end
+
+local waiting = {} -- [sender] = { note = id, packs = maps sent ahead of that note }
+
+ns.comm.NM = function(sender, payload)
+  local id, pack = payload:match("^(.-)\t(.*)$")
+  if not id then return end
+  local w = waiting[sender]
+  if not w or w.note ~= id then
+    w = { note = id, packs = {} }
+    waiting[sender] = w
+  end
+  if #w.packs < ns.NOTE_MAPS then w.packs[#w.packs + 1] = pack end
 end
 
 -- Saves a received note (payload from ns.SendNote) from sender; returns its
@@ -246,7 +272,13 @@ local function Store(payload, sender, byLead)
   local mine = old and not old.from
   if not id or (mine and not byLead) then return end
   -- A note you wrote stays yours (no "Shared by"), with their changes in it.
-  db.notes[id] = { title = title, raid = raid, text = text, from = not mine and sender or nil, time = time() }
+  db.notes[id] = { title = title, raid = raid, text = text, from = not mine and sender or nil, time = time(),
+    pushed = true } -- its map links open the maps you were sent
+  local w = waiting[sender]
+  if w and w.note == id then
+    ns.KeepNoteMaps(w.packs, sender)
+    waiting[sender] = nil
+  end
   if ns.RefreshEditor then ns.RefreshEditor() end
   if db.noteShown == id then ns.DrawNotes() end
   return id, title
@@ -391,6 +423,8 @@ function ns.BuildNotes()
   body = CreateFrame("Frame", nil, scroll)
   body:SetSize(1, 1)
   scroll:SetScrollChild(body)
+  body:SetHyperlinksEnabled(true)
+  body:SetScript("OnHyperlinkClick", function(_, link) ns.ToggleNoteMap(db.notes[db.noteShown], link) end)
 
   ns.On("GROUP_ROSTER_UPDATE", function()
     if redrawSoon or not win:IsShown() then return end

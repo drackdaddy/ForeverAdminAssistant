@@ -20,6 +20,8 @@ local db = ns.db
 --                     1.0.7, shows {melee})
 --   {warrior} {paladin} {hunter} {rogue} {priest} {shaman} {mage} {warlock}
 --   {druid}           class icons
+--   {map:Boss Name}   a link that opens and closes that boss's map (see
+--                     Maps.lua); the frame's OnHyperlinkClick handles it
 -- Icons are FAA's own pictures in Assets\Emoji, drawn at the line's height.
 -- Names of people in your group (you included) are shown in their class
 -- color, in any letter case: a full name ("First Last") anywhere, and a
@@ -119,6 +121,10 @@ local function Inline(s)
   s = s:gsub("{(%w+)}", function(n)
     local icon = Icon(n)
     if icon then return Keep(icon) end
+  end)
+  s = s:gsub("{map:([^}]+)}", function(name)
+    local boss = ns.MapBoss(name)
+    if boss then return Keep(("|cff71d5ff|Haddon:FAA:map:%d|h[Map: %s]|h|r"):format(boss.id, boss.name)) end
   end)
   s = Names(s)
   s = s:gsub("%*%*(.-)%*%*", function(t) return Colored("ffd100", t) end)

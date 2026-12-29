@@ -892,6 +892,23 @@ function ns.BuildOptions()
     end)
   end)
 
+  -- Maps menu: each pick puts a link to that boss's map in the note.
+  local mapsButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  mapsButton:SetSize(64, 22)
+  mapsButton:SetPoint("TOPLEFT", X + 206, TOOLBAR_Y)
+  mapsButton:SetText("Maps")
+  mapsButton:SetScript("OnClick", function(self)
+    MenuUtil.CreateContextMenu(self, function(_, root)
+      root:CreateTitle("Link a map")
+      for _, raid in ipairs(ns.MAP_RAIDS) do
+        local sub = root:CreateButton(raid.name)
+        for _, boss in ipairs(raid.bosses) do
+          sub:CreateButton(boss.name, function() Insert("{map:" .. boss.name .. "}") end)
+        end
+      end
+    end)
+  end)
+
   local previewBox = CreateFrame("Frame", nil, P, "BackdropTemplate")
   previewBox:SetBackdrop(BOX)
   previewBox:SetBackdropColor(0, 0, 0, 0.5)
@@ -904,6 +921,8 @@ function ns.BuildOptions()
   local previewBody = CreateFrame("Frame", nil, previewScroll)
   previewBody:SetSize(1, 1)
   previewScroll:SetScrollChild(previewBody)
+  previewBody:SetHyperlinksEnabled(true)
+  previewBody:SetScript("OnHyperlinkClick", function(_, link) ns.ToggleNoteMap(db.notes[selected], link) end)
 
   -- Bottom rows: show, share and delete; send to one player.
   local function Button(text, w, point, x, y)
@@ -940,8 +959,8 @@ function ns.BuildOptions()
   noNote:SetPoint("CENTER", editBox)
   noNote:SetText("No notes yet.\nClick New note to write one.")
   noNote:SetSpacing(6)
-  local needsNote = { titleBox, raidBox, raidMenu, preview, editor, iconsButton, membersButton, showButton,
-    shareButton, deleteButton, nameBox, sendButton }
+  local needsNote = { titleBox, raidBox, raidMenu, preview, editor, iconsButton, membersButton, mapsButton,
+    showButton, shareButton, deleteButton, nameBox, sendButton }
 
   DrawList = function()
     local ids = ns.SortedNotes(filter)
