@@ -1103,7 +1103,7 @@ function ns.BuildOptions()
 
   ------------------------------------------------------------------------------
   -- Import/Export: every note and every Visual Maps plan with a checkbox on the
-  -- left, to export or delete the ticked ones; a text box on the right that
+  -- left (all, only notes or only maps), to export or delete the ticked ones; a text box on the right that
   -- Export fills (to copy) and Import reads (see ns.ExportNotes and
   -- ns.ImportNotes in Notes.lua, ns.ExportMap and ns.ImportMaps in Maps.lua).
   ------------------------------------------------------------------------------
@@ -1112,6 +1112,8 @@ function ns.BuildOptions()
     local IO_W, ROW = 250, 22 -- the list's width; its rows' height
     local picked = {} -- [id] = true for each ticked note or map (a note's id is text, a map's a number)
     local pickRows = {}
+    local show -- "notes" or "maps": list only those; nil: both
+    local DrawPicks
 
     local hint = IO:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     hint:SetPoint("TOPLEFT", 4, -4)
@@ -1126,7 +1128,7 @@ function ns.BuildOptions()
     listBox:SetBackdrop(BOX)
     listBox:SetBackdropColor(0, 0, 0, 0.5)
     listBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
-    listBox:SetPoint("TOPLEFT", 0, -70)
+    listBox:SetPoint("TOPLEFT", 0, -102)
     listBox:SetPoint("BOTTOMLEFT", 0, 62)
     listBox:SetWidth(IO_W)
     local listScroll = CreateFrame("ScrollFrame", nil, listBox, "UIPanelScrollFrameTemplate")
@@ -1136,20 +1138,38 @@ function ns.BuildOptions()
     listBody:SetSize(IO_W - 32, 1)
     listScroll:SetScrollChild(listBody)
 
+    local showDD = CreateFrame("DropdownButton", nil, IO, "WowStyle1DropdownTemplate")
+    showDD:SetWidth(IO_W)
+    showDD:SetPoint("TOPLEFT", 0, -70)
+    showDD:SetupMenu(function(_, root)
+      for _, e in ipairs({ { "Notes and Visual Maps" }, { "Notes only", "notes" }, { "Visual Maps only", "maps" } }) do
+        root:CreateRadio(e[1], function() return show == e[2] end, function()
+          show = e[2]
+          DrawPicks()
+        end)
+      end
+    end)
+
     local textBox, text = MultiEdit(IO, Nothing)
     textBox:SetPoint("TOPLEFT", IO_W + 16, -70)
     textBox:SetPoint("BOTTOMRIGHT", 0, 34)
 
-    -- Every note, then every map: { id, name, what is written after it in gray }.
+    -- The notes, then the maps, as show says: { id, name, what is written after
+    -- it in gray }.
     local function Items()
       local items = {}
-      for i, id in ipairs(ns.SortedNotes()) do items[i] = { id, db.notes[id].title, db.notes[id].raid } end
-      for _, m in ipairs(ns.SavedMaps()) do items[#items + 1] = { m[1], m[2], "Map, " .. m[3] } end
+      if show ~= "maps" then
+        for i, id in ipairs(ns.SortedNotes()) do items[i] = { id, db.notes[id].title, db.notes[id].raid } end
+      end
+      if show ~= "notes" then
+        for _, m in ipairs(ns.SavedMaps()) do items[#items + 1] = { m[1], m[2], "Map, " .. m[3] } end
+      end
       return items
     end
 
-    -- Lists every item, ticked as picked says; drops deleted ones from picked.
-    local function DrawPicks()
+    -- Lists the items, ticked as picked says. Unticks what isn't listed (deleted
+    -- or filtered out), so the buttons only ever act on what you can see.
+    DrawPicks = function()
       local items, still = Items(), {}
       for i, item in ipairs(items) do
         local id = item[1]

@@ -48,7 +48,7 @@ Notes are written in [Markdown](#markdown-in-notes) and filed by raid.
 - **Send to one player:** anyone can send a note to a single player, in the group or not. They're asked whether to keep it.
 - **Sample notes:** four examples are filed under the raid **Sample**: how notes work, boss assignments, a trash kill order and raid rules. Copy from them, edit them or delete them; deleted samples don't come back.
 - **Link a map:** pick a boss under **Map** in the note editor to link its [Visual Map](#visual-maps) to the note, one map per note. The map opens with the note, and the **Map** button on the notes window closes and opens it. Pushing or sending the note sends its map too; push the note again after changing the map.
-- **Import/Export** (under Raid Tools): tick notes, and [maps](#visual-maps), to export them as text you can copy, or to delete them all at once (Select all / Select none). Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
+- **Import/Export** (under Raid Tools): tick notes, and [maps](#visual-maps), to export them as text you can copy, or to delete them all at once (Select all / Select none). The filter above the list shows only notes or only maps; changing it unticks what it hides. Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
 - **Notes window:** move, resize and lock it, make its background see-through and change the text size. Its menu lists your notes by raid so you can switch between them.
 
 ## Visual Maps
