@@ -263,7 +263,8 @@ local function ToggleVoice()
   Done()
 end
 
--- Opens a window with the steps to add a voice in Windows.
+-- Opens a window on adding a voice. The game reads Windows' SAPI 5 voices; those
+-- added in Windows' Settings are of another kind (OneCore).
 local voiceHelp
 local function ShowVoiceHelp()
   if not voiceHelp then
@@ -273,13 +274,12 @@ local function ShowVoiceHelp()
     text:SetPoint("RIGHT", -22, 0)
     text:SetJustifyH("LEFT")
     text:SetSpacing(4)
-    text:SetText("FAA reads with the voices installed on your computer. Try the ones in the list first: some sound better"
-      .. " than others.\n\nTo add more in Windows 11:\n"
-      .. "1. Open |cffffd100Settings > Time & language > Speech|r.\n"
-      .. "2. Under |cffffd100Manage voices|r, click |cffffd100Add voices|r and pick one in your language.\n"
-      .. "3. When it has installed, exit the game completely and start it again.\n"
-      .. "4. Right-click the |cffffd100Voice|r button on the map and pick it.\n\n"
-      .. "Windows' newest natural voices don't normally show up in the game.")
+    text:SetText("FAA can only use the voices the game finds on your computer. Try the ones in the list first.\n\n"
+      .. "On Windows, the game only finds the older |cffffd100Desktop|r voices, such as David and Zira. Voices you add"
+      .. " in Windows' own Settings don't show up here, and neither do its natural voices.\n\nTo add one that does:\n"
+      .. "1. Install a voice made for |cffffd100SAPI 5|r, from a maker you trust.\n"
+      .. "2. Exit the game completely and start it again.\n"
+      .. "3. Right-click the |cffffd100Voice|r button on the map and pick it.")
   end
   voiceHelp:Show()
 end
