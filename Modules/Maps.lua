@@ -263,9 +263,33 @@ local function ToggleVoice()
   Done()
 end
 
--- Adds the computer's voices to menu; picking one reads a sample with it.
+-- Opens a window with the steps to add a voice in Windows.
+local voiceHelp
+local function ShowVoiceHelp()
+  if not voiceHelp then
+    voiceHelp = ns.Window(nil, 420, 330, "How to add a voice")
+    local text = voiceHelp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetPoint("TOPLEFT", 22, -46)
+    text:SetPoint("RIGHT", -22, 0)
+    text:SetJustifyH("LEFT")
+    text:SetSpacing(4)
+    text:SetText("FAA reads with the voices installed on your computer. Try the ones in the list first: some sound better"
+      .. " than others.\n\nTo add more in Windows 11:\n"
+      .. "1. Open |cffffd100Settings > Time & language > Speech|r.\n"
+      .. "2. Under |cffffd100Manage voices|r, click |cffffd100Add voices|r and pick one in your language.\n"
+      .. "3. When it has installed, exit the game completely and start it again.\n"
+      .. "4. Right-click the |cffffd100Voice|r button on the map and pick it.\n\n"
+      .. "Windows' newest natural voices don't normally show up in the game.")
+  end
+  voiceHelp:Show()
+end
+
+-- Adds the computer's voices to menu, and how to add more; picking a voice
+-- reads a sample with it.
 local function VoiceMenu(menu)
   local voices = C_VoiceChat.GetTtsVoices()
+  menu:CreateButton("How to add a voice...", ShowVoiceHelp)
+  menu:CreateDivider()
   if not voices[1] then
     menu:CreateTitle("The game found no voices")
     return
