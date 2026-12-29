@@ -9,7 +9,8 @@ local db = ns.db
 -- picks the tab, and pages that read like a short readme (gold headings with a
 -- rule, then text and settings). Tabs, by group (groups fold up): General
 -- (slash commands, the minimap icon and its clicks); under Raid Tools, Notes
--- (the note editor, with a Help panel for Markdown), Invites, Auto Set (master
+-- (the note editor, with a Help panel for Markdown), Visual Maps (the boss
+-- room planner, see Maps.lua), Invites, Auto Set (master
 -- loot, raid assistants, main tanks), Inspection (Buff and Gear Inspection,
 -- with a panel for custom consumables), Cooldowns (the raid cooldown tracker
 -- and what it tracks), Logging, Import/Export (copy notes out as text, paste
@@ -489,6 +490,7 @@ function ns.BuildOptions()
   Bullets({
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
+    Key("Visual Maps") .. ": plan each raid boss on a map of its room, and share the plan with the raid.",
     Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
     Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
@@ -537,6 +539,7 @@ function ns.BuildOptions()
     Heading("Slash commands")
     Command("/faa", "Open or close this window", 90)
     Command("/faa notes", "Open or close the notes", 90)
+    Command("/faa maps", "Open or close the maps", 90)
     Command("/faa inspect", "Gear Inspection", 90)
     Command("/faa buffs", "Buff Inspection", 90)
     Command("/faa ml", "Set the master looter now", 90)
@@ -1060,6 +1063,14 @@ function ns.BuildOptions()
   P:SetScript("OnShow", function()
     LoadNote()
     DrawList()
+  end)
+
+  ------------------------------------------------------------------------------
+  -- Visual Maps: made the first time it is opened (see Maps.lua).
+  ------------------------------------------------------------------------------
+  pages.maps:SetScript("OnShow", function(self)
+    self:SetScript("OnShow", nil)
+    ns.BuildMapsPage(self, BOX, SidePanel, Recipient)
   end)
 
   ------------------------------------------------------------------------------
@@ -2146,6 +2157,7 @@ end
 -- Slash commands: /faa
 --   /faa            open or close options
 --   /faa notes      open or close the notes window
+--   /faa maps       open or close the maps window
 --   /faa inspect    Gear Inspection
 --   /faa buffs      Buff Inspection
 --   /faa ml         set the master looter now
@@ -2165,6 +2177,8 @@ SlashCmdList.FAA = function(msg)
     ns.ToggleOptions()
   elseif cmd == "notes" then
     ns.ToggleNotes()
+  elseif cmd == "maps" then
+    ns.ToggleMaps()
   elseif cmd == "inspect" then
     ns.OpenInspect()
   elseif cmd == "buffs" then
@@ -2182,7 +2196,7 @@ SlashCmdList.FAA = function(msg)
   elseif cmd == "pull" then
     C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
   else
-    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs,"
-      .. " /faa enemies, /faa pull [seconds]")
+    ns.Print("/faa, /faa notes, /faa maps, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd,"
+      .. " /faa runs, /faa enemies, /faa pull [seconds]")
   end
 end

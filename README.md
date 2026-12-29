@@ -2,7 +2,7 @@
 
 Raid admin tools for **World of Warcraft: Forever**.
 
-Open the options with `/faa` or the minimap icon. Notes, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has the slash commands and the minimap icon, and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom right corner to make it larger or smaller (right-click it for normal size). Buttons at the top right open **Version Check**, the **Change Log** and **About** (what FAA does, the Discord link).
+Open the options with `/faa` or the minimap icon. Notes, Visual Maps, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has the slash commands and the minimap icon, and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom right corner to make it larger or smaller (right-click it for normal size). Buttons at the top right open **Version Check**, the **Change Log** and **About** (what FAA does, the Discord link).
 
 The minimap icon has four clicks, and you pick what each one opens under **General**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
@@ -11,6 +11,7 @@ The minimap icon has four clicks, and you pick what each one opens under **Gener
 - [Invites](#invites): auto-invite by whispered keyword, auto-accept from guild or friends
 - [Auto Set](#auto-set): master looter, raid assistants and main tanks set for you
 - [Raid notes](#raid-notes): shared Markdown notes, filed by raid
+- [Visual Maps](#visual-maps): plan each raid boss on a map of its room
 - [Marks bar](#marks-bar): target and ground marks, ready check, role poll and pull timer
 - [Buff and Gear Inspection](#buff-and-gear-inspection): who's ready, buffed, repaired and enchanted
 - [Auto Mark](#auto-mark): mark mobs with Alt + click
@@ -48,6 +49,21 @@ Notes are written in [Markdown](#markdown-in-notes) and filed by raid.
 - **Sample notes:** four examples are filed under the raid **Sample**: how notes work, boss assignments, a trash kill order and raid rules. Copy from them, edit them or delete them; deleted samples don't come back.
 - **Import/Export** (under Raid Tools): tick notes to export them as text you can copy, or to delete them all at once (Select all / Select none). Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
 - **Notes window:** move, resize and lock it, make its background see-through and change the text size. Its menu lists your notes by raid so you can switch between them.
+
+## Visual Maps
+
+A planner for every boss in Barrow Deeps, Hyjal Summit and Onyxia's Lair, on a map of the room seen from above. It's under **Raid Tools** > **Visual Maps**. Changes are saved as you make them, one plan per boss.
+
+- **Place pieces:** pick **Raider**, **Role**, **Mark**, **Area**, **Arrow** or **Note**, then click the map. For an arrow, drag from its start to its tip.
+- **Abilities:** the panel beside the window lists the boss's abilities with the game's own icons and descriptions. Click one, then click the map.
+- **Change pieces:** drag a piece to move it. Right-click it to name it, change its radius (in yards) or color, or delete it.
+- **Move the map:** drag it to move around and use the mouse wheel to zoom. The view is saved with the plan, so raiders see the part you chose. **Reset view** goes back to the boss.
+- **Phases:** up to 6. **+ phase** copies the one you're on. Right-click a phase to rename, move, empty or delete it. **Play** shows them in order.
+- **Push to Raid:** the leader or a raid assistant can push a plan to everyone in the group, and it pops up in their maps window. **Send** sends it to one player, who is asked whether to keep it. Both need FAA 2.7.0 or newer on their side.
+- **Plans you get** are kept beside your own and never replace it, unless you pick **Use as my plan** in the maps window's menu.
+- **Maps window:** `/faa maps` opens it. Move, resize and lock it, make its background see-through and change the text size. Its menu lists your plans and the ones shared with you.
+
+The maps are the game's own pictures, already in your game folder, so they add nothing to the download. Where each boss stands was read off those pictures and can be some yards off; drag the boss if it is.
 
 ## Marks bar
 
@@ -230,6 +246,7 @@ Logging turns on in raids (and in dungeons, if you choose) and off when you leav
 | --- | --- |
 | `/faa` | Open or close the options |
 | `/faa notes` | Open or close the notes window |
+| `/faa maps` | Open or close the maps window |
 | `/faa inspect` | Gear Inspection |
 | `/faa buffs` | Buff Inspection |
 | `/faa ml` | Set the master looter now |
@@ -267,7 +284,7 @@ Forever has no realms. Every character has a first name and a surname, and only 
 
 ## How FAA follows the game's rules
 
-- Notes and other addon messages go out in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait.
+- Notes, maps and other addon messages go out in small parts, a few per second. While the game locks chat messaging (boss encounters), they wait.
 - Whispers whose text or sender the game keeps secret are skipped. FAA never reads secret values.
 - The cooldown tracker skips casts and cooldowns the game keeps secret, and reads only your own cooldowns. Other players' times come from their FAA or from casts the game shows.
 - Enemy Frames hands secret names, health, marks, casts, debuffs and buffs straight to the game's own text, bars and icons to show, and never reads them.
@@ -282,6 +299,8 @@ Join the FAA Discord: https://discord.gg/Xja4mR87Bk (the link is also under **Ab
 Auto Mark is adapted from *Auto Marker by Felix - Mouseover Raid Marks for Tanks* by Felix Helleckes, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, Felix!
 
 The Looter counts gold the way *MoneyLooter* by Will0w7 does (MIT License). FAA's code is its own, written from how MoneyLooter works. Thank you, Will0w7!
+
+Which of the game's pictures make up the maps in Visual Maps, and where each goes, is from *Dungeon Planner* by xdk78, used under the MIT License (its copyright and license notice are in LICENSE). Thank you, xdk78!
 
 ## Disclaimer
 
