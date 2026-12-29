@@ -8,7 +8,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 - **Visual Maps** (new under Raid Tools): plan each boss in Barrow Deeps, Hyjal Summit and Onyxia's Lair on a map of its room, seen from above.
 - Visual Maps: place raiders in class color, roles, raid marks, areas in yards, arrows and notes. Drag a piece to move it; right-click it to name it, change its radius or color, or delete it.
 - Visual Maps: each boss's abilities are listed beside the map with the game's own icons and descriptions. Click one, then click the map.
-- Visual Maps: split a plan into up to 6 phases and play them in order. Undo and Redo go back up to 30 steps.
+- Visual Maps: split a plan into up to 6 phases and play them in order. Play reads each phase's name and notes aloud in the game's own voice; turn that off in the maps window's menu. Undo and Redo go back up to 30 steps.
 - Visual Maps: **Push to Raid** (leader or assistants) pops your plan up for everyone, or **Send** it to one player, who is asked first. They need FAA 2.7.0 or newer. A plan you get never replaces your own.
 - Visual Maps: a maps window for the fight, which you can move, resize, lock and see through. Open it with `/faa maps`, **Show in window** or a minimap click.
 - Import/Export: export and import your Visual Maps plans too, alone or together with notes, to share them outside the game. An imported map replaces your plan for that boss.

@@ -59,7 +59,8 @@ A planner for every boss in Barrow Deeps, Hyjal Summit and Onyxia's Lair, on a m
 - **Abilities:** the panel beside the window lists the boss's abilities with the game's own icons and descriptions. Click one, then click the map.
 - **Change pieces:** drag a piece to move it. Right-click it to name it, change its radius (in yards) or color, or delete it.
 - **Move the map:** drag it to move around and use the mouse wheel to zoom. The view is saved with the plan, so raiders see the part you chose. **Reset view** goes back to the boss.
-- **Phases:** up to 6. **+ phase** copies the one you're on. Right-click a phase to rename, move, empty or delete it. **Play** shows them in order.
+- **Phases:** up to 6. **+ phase** copies the one you're on. Right-click a phase to rename, move, empty or delete it. **Play** shows them in order and reads each one's name and notes aloud; click it again to stop.
+- **Voice:** Play uses the game's own text to speech, with the voice, speed and volume from the game's Text to Speech options (under Accessibility). Only you hear it. Turn it off with **Read text aloud on Play** in the maps window's menu.
 - **Push to Raid:** the leader or a raid assistant can push a plan to everyone in the group, and it pops up in their maps window. **Send** sends it to one player, who is asked whether to keep it. Both need FAA 2.7.0 or newer on their side.
 - **Plans you get** are kept beside your own and never replace it, unless you pick **Use as my plan** in the maps window's menu.
 - **Import/Export** (under Raid Tools): tick maps to export them as text, for example to post on Discord, or paste exported maps in. An imported map replaces your plan for that boss.

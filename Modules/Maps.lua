@@ -28,8 +28,10 @@ local db = ns.db
 --   "icon": icon = one of ICONS, label (a raider: their class and name)
 --   "spell": id = spell ID, label, r = radius in yards, c = its color
 --   "area": r, c, label     "arrow": x2, y2 = its tip, c     "note": label
--- Events: none (addon messages MP and MW, see Core.lua)
--- SavedVariables: maps, mapShared, mapWin, mapAlpha, mapLocked, mapFontSize
+-- Events: VOICE_CHAT_TTS_PLAYBACK_STARTED, VOICE_CHAT_TTS_PLAYBACK_FINISHED,
+--   VOICE_CHAT_TTS_PLAYBACK_FAILED (addon messages MP and MW, see Core.lua)
+-- SavedVariables: maps, mapShared, mapWin, mapAlpha, mapLocked, mapFontSize,
+--   mapVoice
 --------------------------------------------------------------------------------
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- a white disc
@@ -181,6 +183,82 @@ local function AskText(title, text, onOK)
   input:Show()
   input.box:SetFocus()
   input.box:HighlightText()
+end
+
+--------------------------------------------------------------------------------
+-- Reading aloud
+-- Play reads each phase's name and notes with the game's own text to speech, in
+-- the voice, speed and volume set in the game's Text to Speech options. Only
+-- you hear it. The speech events are on only while something is read.
+--------------------------------------------------------------------------------
+local playing -- the canvas Play is running on
+local speech -- what is being read: { id = its number, once it started, Done }
+
+local function ListenSpeech(on)
+  ns.Listen("VOICE_CHAT_TTS_PLAYBACK_STARTED", on)
+  ns.Listen("VOICE_CHAT_TTS_PLAYBACK_FINISHED", on)
+  ns.Listen("VOICE_CHAT_TTS_PLAYBACK_FAILED", on)
+end
+
+ns.On("VOICE_CHAT_TTS_PLAYBACK_STARTED", function(id)
+  if speech and not speech.id then speech.id = id end
+end, true)
+
+-- Speech number id ended; other addons and the game's chat reader have theirs.
+local function Ended(id)
+  if not speech or speech.id ~= id then return end
+  local Done = speech.Done
+  speech = nil
+  ListenSpeech(false)
+  Done()
+end
+ns.On("VOICE_CHAT_TTS_PLAYBACK_FINISHED", Ended, true)
+ns.On("VOICE_CHAT_TTS_PLAYBACK_FAILED", Ended, true)
+
+-- Stops reading, without running Done.
+local function Hush()
+  if not speech then return end
+  speech = nil
+  ListenSpeech(false)
+  C_VoiceChat.StopSpeakingText()
+end
+
+-- Whether what Speak was given can be heard now.
+local function Speaking() return speech ~= nil and speech.id ~= nil end
+
+-- The voice picked in the game's options, or the first there is; nil: none.
+local function Voice()
+  local picked, voices = C_TTSSettings.GetVoiceOptionID(Enum.TtsVoiceType.Standard), C_VoiceChat.GetTtsVoices()
+  for _, v in ipairs(voices) do
+    if v.voiceID == picked then return picked end
+  end
+  return voices[1] and voices[1].voiceID
+end
+
+-- Reads text aloud, then runs Done. Does nothing when reading is off or the
+-- computer has no voice.
+local function Speak(text, Done)
+  local voice = db.mapVoice and Voice()
+  if not voice then return end
+  speech = { Done = Done }
+  ListenSpeech(true)
+  C_VoiceChat.SpeakText(voice, text, C_TTSSettings.GetSpeechRate(), C_TTSSettings.GetSpeechVolume(), false)
+end
+
+-- What is read for phase: its name, then its notes from top to bottom.
+local function PhaseText(phase)
+  local notes = {}
+  for _, p in ipairs(phase.pieces) do
+    if p.k == "note" then notes[#notes + 1] = p end
+  end
+  table.sort(notes, function(a, b)
+    if a.y ~= b.y then return a.y < b.y end
+    return a.x < b.x
+  end)
+  local lines = { phase.name }
+  for _, p in ipairs(notes) do lines[#lines + 1] = p.label end
+  -- The voice takes <...> as commands, and a map can come from another player.
+  return (table.concat(lines, ". "):gsub("[<>&]", " "))
 end
 
 --------------------------------------------------------------------------------
@@ -417,7 +495,10 @@ local function NewCanvas(parent, edit)
 
   -- Shows plan on boss's map, from phase 1 when it isn't the one shown.
   function c.Load(boss, plan)
-    if c.plan ~= plan then c.phase = 1 end
+    if c.plan ~= plan then
+      c.Stop()
+      c.phase = 1
+    end
     c.plan = plan
     if c.boss ~= boss then
       c.boss = boss
@@ -443,27 +524,54 @@ local function NewCanvas(parent, edit)
     c.Draw()
   end
 
-  -- Plays the phases from the first, one every 3 seconds; again: stops.
-  local ticker
-  local function Stop()
-    if ticker then ticker:Cancel() end
-    ticker = nil
+  local timer
+  function c.Stop()
+    if playing ~= c then return end
+    playing = nil
+    timer:Cancel()
+    Hush()
   end
-  function c.Play()
-    if ticker then
-      Stop()
-      return
-    end
-    c.phase = 1
-    c.Phase()
-    ticker = C_Timer.NewTicker(3, function()
+
+  -- Shows the phase Play is at and reads it out. The next one follows when it
+  -- has been read, and after 3 seconds at least; with nothing to hear (reading
+  -- is off or doesn't start), after 3 seconds.
+  local function PlayPhase()
+    local waited, read
+    local function Next()
       if c.phase >= #c.plan.phases then
-        Stop()
+        c.Stop()
+        return
+      end
+      timer:Cancel()
+      Hush()
+      c.phase = c.phase + 1
+      PlayPhase()
+    end
+    timer = C_Timer.NewTimer(3, function()
+      waited = true
+      if read or not Speaking() then
+        Next()
       else
-        c.phase = c.phase + 1
-        c.Phase()
+        timer = C_Timer.NewTimer(60, Next) -- in case the game never says it ended
       end
     end)
+    c.Phase()
+    Speak(PhaseText(c.plan.phases[c.phase]), function()
+      read = true
+      if waited then Next() end
+    end)
+  end
+
+  -- Plays the phases from the first; again: stops. One map plays at a time.
+  function c.Play()
+    if playing == c then
+      c.Stop()
+      return
+    end
+    if playing then playing.Stop() end
+    playing = c
+    c.phase = 1
+    PlayPhase()
   end
 
   c:SetScript("OnMouseDown", function(_, button)
@@ -473,7 +581,7 @@ local function NewCanvas(parent, edit)
   c:SetScript("OnSizeChanged", c.Draw)
   c:SetScript("OnHide", function()
     c:SetScript("OnUpdate", nil)
-    Stop()
+    c.Stop()
   end)
   return c
 end
@@ -529,6 +637,10 @@ local function Menu(_, root)
   end
   root:CreateDivider()
   ns.LookMenu(root, win, "map", DrawWindow)
+  root:CreateCheckbox("Read text aloud on Play", function() return db.mapVoice end, function()
+    db.mapVoice = not db.mapVoice
+    if not db.mapVoice then Hush() end
+  end)
   root:CreateButton("Edit maps...", function() ns.OpenOptions("maps") end)
 end
 
@@ -551,6 +663,7 @@ local function BuildWindow()
   end
   -- Shows the phase by steps on.
   local function Step(by)
+    win.canvas.Stop()
     win.canvas.phase = math.max(1, math.min(#win.canvas.plan.phases, win.canvas.phase + by))
     DrawWindow()
   end
@@ -1086,6 +1199,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
         local b = Button(P, "", 10)
         b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         b:SetScript("OnClick", function(self, button)
+          canvas.Stop()
           canvas.phase = i
           P.Draw()
           if button == "RightButton" then PhaseMenu(self, i) end
