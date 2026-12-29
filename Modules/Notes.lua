@@ -299,13 +299,16 @@ end
 -- Saves the notes in text (as ns.ExportNotes writes them). One with the same
 -- title as a note you have (upper or lower case alike) replaces that note's
 -- raid and text, keeping who shared it, so a later push of it still updates
--- it. Returns how many notes were added and how many replaced.
+-- it. Lines holding a map (see ns.ExportMap) end a note and are skipped.
+-- Returns how many notes were added and how many replaced.
 function ns.ImportNotes(text)
   local found, cur = {}, nil
   for line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("(.-)\n") do
     if line == MARK then
       cur = {}
       found[#found + 1] = cur
+    elseif line:find("^@@ FAA map ") then
+      cur = nil
     elseif cur and cur.raid == nil then
       cur.raid = line:match("^Raid: (.*)$") or false
     elseif cur and cur.title == nil then

@@ -69,9 +69,16 @@ end
 -- Points plan's view at boss.
 local function ResetView(plan, boss) plan.x, plan.y, plan.w = boss.x, boss.y, boss.w end
 
+local fresh = {} -- [encounter ID] = your plan for a boss, until its first change saves it
+
+-- Saves plan as yours for boss if it is new; call when it changes.
+local function Save(boss, plan)
+  if fresh[boss.id] == plan then db.maps[boss.id], fresh[boss.id] = plan, nil end
+end
+
 -- Your plan for boss; a new one has two phases with only the boss placed.
 local function MyPlan(boss)
-  local plan = db.maps[boss.id]
+  local plan = db.maps[boss.id] or fresh[boss.id]
   if not plan then
     plan = { phases = {} }
     ResetView(plan, boss)
@@ -79,7 +86,7 @@ local function MyPlan(boss)
       plan.phases[i] = { name = name,
         pieces = { { k = "spell", id = SpellOf(boss.spells[1]), x = boss.x, y = boss.y, label = boss.name } } }
     end
-    db.maps[boss.id] = plan
+    fresh[boss.id] = plan
   end
   return plan
 end
@@ -249,6 +256,7 @@ local function NewCanvas(parent, edit)
     c.Drag(function()
       local x, y = c.Mouse()
       c.plan.x, c.plan.y = c.plan.x + x0 - x, c.plan.y + y0 - y
+      Save(c.boss, c.plan)
       c.Draw()
     end)
   end
@@ -261,6 +269,7 @@ local function NewCanvas(parent, edit)
     by = w / plan.w
     x, y = x or plan.x, y or plan.y
     plan.x, plan.y, plan.w = x + (plan.x - x) * by, y + (plan.y - y) * by, w
+    Save(c.boss, plan)
     c.Draw()
   end
 
@@ -509,7 +518,7 @@ local function Menu(_, root)
       ns.Confirm(("Replace your own plan for %s with this one?"):format(boss.name), ACCEPT, CANCEL, function()
         local plan = CopyTable(db.mapShared[boss.id])
         plan.from = nil
-        db.maps[boss.id] = plan
+        db.maps[boss.id], fresh[boss.id] = plan, nil
         ns.ShowMap(boss, false)
         if page and page:IsVisible() then page.Draw() end
       end)
@@ -610,6 +619,52 @@ ns.comm.MW = function(sender, payload, channel)
 end
 
 --------------------------------------------------------------------------------
+-- Import and export
+-- For the Import/Export tab: each map is one line, "@@ FAA map <boss>: " and
+-- the plan as Pack writes it. It can stand between exported notes (see
+-- ns.ImportNotes, which skips these lines).
+--------------------------------------------------------------------------------
+-- The bosses you have a plan for, as { encounter ID, name, raid }, in the
+-- raids' order.
+function ns.SavedMaps()
+  local list = {}
+  for _, raid in ipairs(ns.MAP_RAIDS) do
+    for _, boss in ipairs(raid.bosses) do
+      if db.maps[boss.id] then list[#list + 1] = { boss.id, boss.name, raid.name } end
+    end
+  end
+  return list
+end
+
+-- Your plan for the boss with encounter ID id, as text to copy.
+function ns.ExportMap(id)
+  return ("@@ FAA map %s: %s"):format(BOSSES[id].name, Pack(BOSSES[id], db.maps[id]))
+end
+
+-- Saves the maps in text as your plans, replacing the one you have for the same
+-- boss. Returns how many were added, replaced and unreadable.
+function ns.ImportMaps(text)
+  local added, replaced, bad = 0, 0, 0
+  for payload in text:gmatch("@@ FAA map [^:\r\n]*:[ \t]*([%w+/=]*)") do
+    local boss, plan = Unpack(payload)
+    if boss then
+      if db.maps[boss.id] then replaced = replaced + 1 else added = added + 1 end
+      db.maps[boss.id], fresh[boss.id] = plan, nil
+    else
+      bad = bad + 1
+    end
+  end
+  RefreshWindow()
+  return added, replaced, bad
+end
+
+-- Deletes your plan for the boss with encounter ID id; it starts over.
+function ns.DeleteMap(id)
+  db.maps[id] = nil
+  RefreshWindow()
+end
+
+--------------------------------------------------------------------------------
 -- Visual Maps page
 -- The raid's bosses on the left, the map with its tools in the middle, its
 -- phases and the share buttons below, and the boss's abilities in a panel
@@ -646,6 +701,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
 
   -- Keeps the phases as they are now, for Undo. Call before each change.
   local function Remember()
+    Save(P.boss, canvas.plan)
     undo[#undo + 1] = CopyTable(canvas.plan.phases)
     if #undo > 30 then table.remove(undo, 1) end
     wipe(redo)
@@ -655,6 +711,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
   local function Swap(from, to)
     to[#to + 1] = canvas.plan.phases
     canvas.plan.phases = table.remove(from)
+    Save(P.boss, canvas.plan)
     P.Draw()
   end
 

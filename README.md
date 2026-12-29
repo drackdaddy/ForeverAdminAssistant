@@ -47,7 +47,7 @@ Notes are written in [Markdown](#markdown-in-notes) and filed by raid.
 - **Edit any note:** leaders and assistants can edit and re-share any note, even one someone else wrote. The note's author can always push updates, even when not leading.
 - **Send to one player:** anyone can send a note to a single player, in the group or not. They're asked whether to keep it.
 - **Sample notes:** four examples are filed under the raid **Sample**: how notes work, boss assignments, a trash kill order and raid rules. Copy from them, edit them or delete them; deleted samples don't come back.
-- **Import/Export** (under Raid Tools): tick notes to export them as text you can copy, or to delete them all at once (Select all / Select none). Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
+- **Import/Export** (under Raid Tools): tick notes, and [maps](#visual-maps), to export them as text you can copy, or to delete them all at once (Select all / Select none). Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
 - **Notes window:** move, resize and lock it, make its background see-through and change the text size. Its menu lists your notes by raid so you can switch between them.
 
 ## Visual Maps
@@ -61,6 +61,7 @@ A planner for every boss in Barrow Deeps, Hyjal Summit and Onyxia's Lair, on a m
 - **Phases:** up to 6. **+ phase** copies the one you're on. Right-click a phase to rename, move, empty or delete it. **Play** shows them in order.
 - **Push to Raid:** the leader or a raid assistant can push a plan to everyone in the group, and it pops up in their maps window. **Send** sends it to one player, who is asked whether to keep it. Both need FAA 2.7.0 or newer on their side.
 - **Plans you get** are kept beside your own and never replace it, unless you pick **Use as my plan** in the maps window's menu.
+- **Import/Export** (under Raid Tools): tick maps to export them as text, for example to post on Discord, or paste exported maps in. An imported map replaces your plan for that boss.
 - **Maps window:** `/faa maps` opens it. Move, resize and lock it, make its background see-through and change the text size. Its menu lists your plans and the ones shared with you.
 
 The maps are the game's own pictures, already in your game folder, so they add nothing to the download. Where each boss stands was read off those pictures and can be some yards off; drag the boss if it is.

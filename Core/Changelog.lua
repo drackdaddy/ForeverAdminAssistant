@@ -18,6 +18,7 @@ ns.CHANGELOG = {
       "Visual Maps: split a plan into up to 6 phases and play them in order. Undo and Redo go back up to 30 steps.",
       "Visual Maps: Push to Raid (leader or assistants) pops your plan up for everyone, or Send it to one player, who is asked first. They need FAA 2.7.0 or newer. A plan you get never replaces your own.",
       "Visual Maps: a maps window for the fight, which you can move, resize, lock and see through. Open it with /faa maps, Show in window or a minimap click.",
+      "Import/Export: export and import your Visual Maps plans too, alone or together with notes, to share them outside the game. An imported map replaces your plan for that boss.",
     },
   },
   { version = "2.6.0", date = "2026-12-28",
