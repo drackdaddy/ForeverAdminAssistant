@@ -379,7 +379,7 @@ end
 -- Lets the player arrange window f (from ns.Window): drag it to move it, drag
 -- its corner to resize it (the caller sets the resize bounds), and a Menu
 -- button at the top right, filled by Menu(owner, root), which adds the look
--- settings with ns.LookMenu. key is the start of the window's settings: key ..
+-- settings with ns.LookMenu (the button is f.menu). key is the start of the window's settings: key ..
 -- "Win" (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace()
 -- saves its place and size after the caller changes them.
 function ns.Adjustable(f, key, Menu)
@@ -406,6 +406,7 @@ function ns.Adjustable(f, key, Menu)
   menu:SetText("Menu")
   menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
   f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
+  f.menu = menu
 
   -- Hidden while locked.
   f.grip = CreateFrame("Button", nil, f)

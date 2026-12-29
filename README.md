@@ -47,7 +47,7 @@ Notes are written in [Markdown](#markdown-in-notes) and filed by raid.
 - **Edit any note:** leaders and assistants can edit and re-share any note, even one someone else wrote. The note's author can always push updates, even when not leading.
 - **Send to one player:** anyone can send a note to a single player, in the group or not. They're asked whether to keep it.
 - **Sample notes:** four examples are filed under the raid **Sample**: how notes work, boss assignments, a trash kill order and raid rules. Copy from them, edit them or delete them; deleted samples don't come back.
-- **Maps in notes:** the **Maps** button in the note editor links a boss's [map](#visual-maps) in the note. Players click the link to open the map and click it again to close it. Pushing or sending the note sends its maps too, up to 5, as you see them; push the note again after changing a map.
+- **Link a map:** pick a boss under **Map** in the note editor to link its [Visual Map](#visual-maps) to the note, one map per note. The map opens with the note, and the **Map** button on the notes window closes and opens it. Pushing or sending the note sends its map too; push the note again after changing the map.
 - **Import/Export** (under Raid Tools): tick notes, and [maps](#visual-maps), to export them as text you can copy, or to delete them all at once (Select all / Select none). Paste exported notes into the box and click **Import**; a note with the same title as one you have replaces it.
 - **Notes window:** move, resize and lock it, make its background see-through and change the text size. Its menu lists your notes by raid so you can switch between them.
 
@@ -260,7 +260,7 @@ Logging turns on in raids (and in dungeons, if you choose) and off when you leav
 
 ## Markdown in notes
 
-Each line of a note stays its own line. In the note editor, the **Icons**, **Raid members** and **Maps** buttons insert an icon code, a group member's name or a map link at the cursor.
+Each line of a note stays its own line. In the note editor, the **Icons** and **Raid members** buttons insert an icon code or a group member's name at the cursor.
 
 | Type this | To get |
 | --- | --- |
@@ -273,7 +273,6 @@ Each line of a note stays its own line. In the note editor, the **Icons**, **Rai
 | `{star}` `{circle}` `{diamond}` `{triangle}` `{moon}` `{square}` `{cross}` `{skull}` | Raid icons (`{rt1}`–`{rt8}` and `{x}` also work) |
 | `{tank}` `{healer}` `{melee}` `{ranged}` | Role icons (`{dps}` in older notes shows the melee icon) |
 | `{warrior}` `{paladin}` `{hunter}` `{rogue}` `{priest}` `{shaman}` `{mage}` `{warlock}` `{druid}` | Class icons |
-| `{map:Chillhowl}` | A link that opens and closes that boss's map |
 
 Good to know:
 

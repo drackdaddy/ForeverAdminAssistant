@@ -17,9 +17,9 @@ local db = ns.db
 -- the notes window (see ns.Adjustable). On both, dragging the map moves it and
 -- the mouse wheel zooms; the place is saved with the plan, so raiders see the
 -- part of the map its author chose.
--- Maps in notes: {map:Boss Name} in a note draws a link that opens and closes
--- that boss's map. Sharing the note sends the maps it links to ahead of it, and
--- whoever takes the note gets them too (see Notes.lua).
+-- Maps in notes: a note can be linked to one boss's map, which opens with the
+-- note. Sharing the note sends the map ahead of it, and whoever takes the note
+-- gets the map too (see Notes.lua).
 -- The page and the window are only made the first time they are opened, and do
 -- nothing while closed.
 -- A plan: { x, y = the yards at the middle of the view, w = yards across,
@@ -624,56 +624,46 @@ end
 --------------------------------------------------------------------------------
 -- Maps in notes
 --------------------------------------------------------------------------------
-ns.NOTE_MAPS = 5 -- the most maps sent with a note, to keep messages few
-
 -- The boss called name, in any letter case (see ns.MAP_RAIDS), or nil.
 function ns.MapBoss(name) return BY_NAME[strtrim(name):lower()] end
 
--- Whether note's link to boss's map means the plan you were sent, not your own:
--- when the note was sent to you, and a map of that boss too.
-local function LinkShared(note, boss) return note.pushed and db.mapShared[boss.id] ~= nil or false end
+-- The boss whose map note is linked to; nil without a note or a link.
+function ns.NoteBoss(note) return note and BOSSES[note.map] end
 
--- Opens the map a link in note points to, or closes it when it is open.
-function ns.ToggleNoteMap(note, link)
-  local boss = BOSSES[tonumber(link:match("^addon:FAA:map:(%d+)$"))]
-  if not boss then return end
-  local shared = LinkShared(note, boss)
-  if win and win:IsShown() and shown == boss and shownShared == shared then
+-- Whether note's map is the plan sent with it, not your own.
+local function SentPlan(note) return note.mapSent and db.mapShared[note.map] ~= nil or false end
+
+-- Opens the map note is linked to, if any.
+function ns.OpenNoteMap(note)
+  local boss = ns.NoteBoss(note)
+  if boss then ns.ShowMap(boss, SentPlan(note)) end
+end
+
+-- Closes the map note is linked to when it is open, else opens it.
+function ns.ToggleNoteMap(note)
+  if win and win:IsShown() and shown == ns.NoteBoss(note) and shownShared == SentPlan(note) then
     win:Hide()
   else
-    ns.ShowMap(boss, shared)
+    ns.OpenNoteMap(note)
   end
 end
 
--- The maps note links to, as you see them, each packed for an addon message;
--- and how many more it links to than are sent.
-function ns.PackNoteMaps(note)
-  local packs, seen, more = {}, {}, 0
-  local text = note.text:gsub("`[^`]*`", "") -- codes in code spans and blocks aren't links
-  for name in text:gmatch("{map:([^}]+)}") do
-    local boss = ns.MapBoss(name)
-    if boss and not seen[boss] then
-      seen[boss] = true
-      if #packs < ns.NOTE_MAPS then
-        packs[#packs + 1] = Pack(boss, LinkShared(note, boss) and db.mapShared[boss.id] or MyPlan(boss))
-      else
-        more = more + 1
-      end
-    end
-  end
-  return packs, more
+-- The map note is linked to, as you see it, packed for an addon message; nil
+-- without one.
+function ns.PackNoteMap(note)
+  local boss = ns.NoteBoss(note)
+  return boss and Pack(boss, SentPlan(note) and db.mapShared[boss.id] or MyPlan(boss))
 end
 
--- Keeps the maps in packs that sender sent with a note, without opening them.
-function ns.KeepNoteMaps(packs, sender)
-  for _, pack in ipairs(packs) do
-    local boss, plan = Unpack(pack)
-    if boss then
-      plan.from = sender
-      db.mapShared[boss.id] = plan
-    end
-  end
+-- Keeps the map in pack that sender sent with a note, without opening it.
+-- Returns its boss's encounter ID, or nil when it isn't valid.
+function ns.KeepNoteMap(pack, sender)
+  local boss, plan = Unpack(pack)
+  if not boss then return end
+  plan.from = sender
+  db.mapShared[boss.id] = plan
   RefreshWindow()
+  return boss.id
 end
 
 --------------------------------------------------------------------------------
