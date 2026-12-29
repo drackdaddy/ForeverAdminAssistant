@@ -205,7 +205,7 @@ Good to know:
 
 ## Looter
 
-Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` and click **Open Looter**, or pick it for a minimap click. In the window, **Start** begins a session, **Pause** stops it, and **Reset** empties it. A session lasts through `/reload` and logging out.
+Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` and click **Open Looter**, or pick it for a minimap click. In the window, **Start** begins a session, **Pause** stops it, and **Reset** saves it in the history and starts over. A session lasts through `/reload` and logging out.
 
 - **Looted gold:** coins you loot (your share in a group) and quest gold. Money from vendors, mail and the auction house isn't counted.
 - **Vendor price:** what the items you loot or get from quests sell for at a vendor. Crafted items don't count.
@@ -215,6 +215,7 @@ Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` 
 - **Auctionator total** (with Auctionator installed): looted gold plus the Auctionator price of your items, and trades.
 - **Per hour:** the Auctionator total over the time counted, or the vendor total without Auctionator. Paused time doesn't count.
 - The window lists every item looted, most valuable first. Hover one for its tooltip.
+- **History:** opens your past sessions beside the window: when and where each began, its time and total. Click one for its totals and items, right-click it to delete it. Sessions are saved on **Reset** and when a new instance starts one. The last 25 are kept, for all characters; change that on the tab.
 - **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals (or hide them).
 - Items aren't counted while a vendor, mail, bank, guild bank or auction house window is open, since what you buy or take out isn't loot.
 - **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item prices, trades, totals and gold per hour.

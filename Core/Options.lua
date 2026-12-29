@@ -31,7 +31,7 @@ local db = ns.db
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
 --   buffWeapon, buffEither, buffElixirs, buffCustom, buffSets, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
---   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, logOn,
+--   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, lootKeep, logOn,
 --   logDungeons, and Enemy Frames' (see EnemyFrames.lua)
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -1932,8 +1932,11 @@ function ns.BuildOptions()
     Note("While a session is counting, money and items you get in a trade add to the totals, and what you give"
       .. " away subtracts from them.")
     Toggle("Start and end with each instance", "lootAuto", Nothing, function() return not db.itOn end)
-    Note("Needs Instance Tracker on. Entering an instance starts a fresh session, replacing the one you had, and"
-      .. " leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
+    Note("Needs Instance Tracker on. Entering an instance starts a fresh session and moves the one you had to"
+      .. " the history; leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
+    Stepper("Sessions to keep", "lootKeep", 5, 100, 5, Nothing, nil, 220)
+    Note("A session is saved when you click Reset or a new instance starts one. The History button in the window"
+      .. " lists them, for all characters. Past this many, the oldest are deleted when the next is saved.")
 
     Begin(right)
     Heading("What it counts")

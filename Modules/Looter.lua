@@ -7,8 +7,12 @@ local db = ns.db
 -- what the items you loot are worth. The way it counts follows MoneyLooter by
 -- Will0w7 (MIT license); the code is FAA's own.
 -- Session: Start begins counting, Pause stops it (Resume goes on), Reset
---   empties it. Only time while counting goes into gold per hour. A session
---   lasts through /reload and logging out.
+--   saves it in the history and empties it. Only time while counting goes into
+--   gold per hour. A session lasts through /reload and logging out.
+-- History: a session that counted anything is saved when Reset or a new
+--   instance empties it, the last lootKeep of them, for all your characters.
+--   The window's History button lists them in a second window beside it: click
+--   one for its totals and items, right-click it to delete it.
 -- Gold: looted coins (your share in a group) from the loot money messages,
 --   and quest gold from QUEST_TURNED_IN. Money from vendors, mail or the
 --   auction house isn't counted.
@@ -29,7 +33,7 @@ local db = ns.db
 --   its totals on the run (see Tracker.lua). Such a session is marked auto
 --   until it is reset.
 -- Window: "Looter" (the button on its options tab, or a minimap click): the
---   totals, Start/Pause and Reset, and the items looted, most valuable first
+--   totals, Start/Pause, Reset and History, and the items looted, most valuable first
 --   (hover one for its tooltip). It can be moved, resized and locked, its
 --   background made more or less see-through and its text size picked (see
 --   ns.Adjustable). Its menu puts the items below, right or left of the
@@ -39,12 +43,14 @@ local db = ns.db
 --   Tracker, which handles the trade ones), QUEST_TURNED_IN,
 --   PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PLAYER_INTERACTION_MANAGER_FRAME_HIDE
 -- SavedVariables: lootAH, lootAuto, lootTrades, lootAlpha, lootLocked, lootFontSize,
---   lootItems, lootWin, and lootSes, the session: { on
+--   lootItems, lootWin, lootKeep, and lootSes, the session: { t (when it
+--   began), place (the instance or zone it began in), me (character), on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
 --   copper), value (items, copper), vendor (the same items at vendor prices),
 --   trades (got minus given, copper), vendorTrades (the same with items at
 --   vendor prices), items = { [link] = { count, worth (each,
---   copper) } } }
+--   copper) } } }, and lootLog, the history, oldest first, of the same without
+--   on and auto
 --------------------------------------------------------------------------------
 local EVENTS = { "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "QUEST_TURNED_IN", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
   "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "PLAYER_LOGOUT", "TRADE_SHOW", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE" }
@@ -61,15 +67,21 @@ local PAUSE = {
 local STATS = { "Time", "Looted gold", "Vendor price", "Auctionator price", "Trades",
   "Vendor total", "Auctionator total", "Per hour" }
 local TOTALS = { [6] = true, [7] = true } -- the totals' places in STATS
-local GREY = "|cff9d9d9d"
+local GREY, GOLD = "|cff9d9d9d", "|cffffd100"
 local ROW_GAP = 6 -- a line is this much higher than its text
 -- The window's size (width, height) when the items move to each place.
 local SIDE = { 560, 278 }
+-- The history window's columns (see ns.SetCells), for its list and for one
+-- session.
+local SESSION_COLUMNS = { { nil, 78 }, { nil, 112 }, { nil, 46, true }, { nil, 100, true } }
+local DETAIL_COLUMNS = { { nil, 238 }, { nil, 110, true } }
 local SIZES = { below = { 340, 474 }, right = SIDE, left = SIDE, hide = { 340, 266 } }
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
 local win
+local history -- the history window
+local viewed -- the session of lootLog it shows; nil: the list of them
 
 --------------------------------------------------------------------------------
 -- Session
@@ -105,12 +117,25 @@ local function Draw()
     or s.auto and "Counting this instance." or "Counting.")
 end
 
--- Fills the window's list of items, most valuable first.
+-- A session's items as { link, n (count), worth (all of them) }, most
+-- valuable first.
+local function SortedItems(s)
+  local rows = {}
+  for link, e in pairs(s.items) do rows[#rows + 1] = { link = link, n = e[1], worth = e[1] * e[2] } end
+  table.sort(rows, function(a, b) return a.worth > b.worth end)
+  return rows
+end
+
+-- An entry of SortedItems as text, with its icon size px high.
+local function ItemText(item, size)
+  local icon = C_Item.GetItemIconByID(item.link) or 134400
+  return ("|T%s:%d|t %s%s"):format(icon, size, item.link, item.n > 1 and " x" .. item.n or "")
+end
+
+-- Fills the window's list of items.
 local function DrawList()
   if db.lootItems == "hide" then return end
-  local rows = {}
-  for link, e in pairs(db.lootSes.items) do rows[#rows + 1] = { link = link, n = e[1], worth = e[1] * e[2] } end
-  table.sort(rows, function(a, b) return a.worth > b.worth end)
+  local rows = SortedItems(db.lootSes)
   win.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
   win.empty:SetShown(rows[1] == nil)
 end
@@ -122,25 +147,83 @@ local function Redraw(list)
   if list then DrawList() end
 end
 
+-- Notes when and where the session begins. place: the instance it starts
+-- with; nil: the zone you are in.
+local function Begin(place)
+  local s = db.lootSes
+  s.t, s.place, s.me = GetServerTime(), place or GetRealZoneText(), ns.me
+end
+
 -- Starts (on) or stops counting.
 local function Count(on)
   AddTime()
+  if on and not db.lootSes.t then Begin() end
   db.lootSes.on, since, paused = on, on and GetTime() or nil, false
   for _, event in ipairs(EVENTS) do ns.Listen(event, on, "looter") end
   Redraw()
 end
 
--- Empties the session; auto: it starts with an instance.
+-- Lists the saved sessions, newest first, or shows the one picked. top:
+-- scroll to the top.
+local function DrawHistory(top)
+  if not (history and history:IsShown()) then return end
+  local rows, sum = {}, 0
+  if viewed then
+    local function Add(label, value) rows[#rows + 1] = { GREY .. label .. "|r", value } end
+    Add("Started", ns.Stamp(viewed.t))
+    Add("Character", viewed.me)
+    Add("Time", ns.Duration(viewed.secs))
+    ns.LooterTotals(viewed, viewed.secs, Add)
+    if next(viewed.items) then rows[#rows + 1] = { GOLD .. "Items looted|r" } end
+    for _, item in ipairs(SortedItems(viewed)) do
+      rows[#rows + 1] = { ItemText(item, 12), ns.Coins(item.worth), link = item.link }
+    end
+  else
+    for i = #db.lootLog, 1, -1 do
+      local s = db.lootLog[i]
+      local total = s.money + s.value + s.trades
+      sum = sum + total
+      rows[#rows + 1] = { ns.Stamp(s.t), s.place, ns.Duration(s.secs), ns.Coins(total), session = s }
+    end
+  end
+  history.title:SetText(viewed and viewed.place or "Loot History")
+  history.back:SetShown(viewed ~= nil)
+  ns.SetCells(history.header, "GameFontNormalSmall", SESSION_COLUMNS,
+    viewed and {} or { "Started", "Where", "Time", "Total" })
+  history.list:SetDataProvider(CreateDataProvider(rows), not top)
+  history.empty:SetShown(rows[1] == nil)
+  history.footer:SetText(viewed and "" or ("%d of %d sessions.  Total: %s"):format(#rows, db.lootKeep, ns.Coins(sum)))
+end
+
+-- Saves the session in the history, unless it counted nothing, and deletes
+-- the oldest ones past lootKeep.
+local function Save()
+  AddTime()
+  local s, log = db.lootSes, db.lootLog
+  if not next(s.items) and s.money == 0 and s.trades == 0 and s.vendorTrades == 0 then return end
+  -- A session from before 2.6.0 that was never resumed has no start.
+  log[#log + 1] = { t = s.t or GetServerTime(), place = s.place or "-", me = s.me or ns.me, secs = s.secs,
+    money = s.money, value = s.value, vendor = s.vendor, trades = s.trades, vendorTrades = s.vendorTrades,
+    items = s.items }
+  while #log > db.lootKeep do table.remove(log, 1) end
+  DrawHistory()
+end
+
+-- Saves the session in the history and empties it; auto: the new one starts
+-- with an instance.
 local function Clear(auto)
+  Save()
   local s = db.lootSes
   s.secs, s.money, s.value, s.vendor, s.trades, s.vendorTrades, s.items, s.auto = 0, 0, 0, 0, 0, 0, {}, auto
+  s.t = nil
+  if s.on then Begin() end
   Redraw(true)
 end
 
--- Starts a fresh session. auto: it starts with an instance (used by the
--- Tracker).
-function ns.StartLooter(auto)
-  Clear(auto)
+-- Starts a fresh session with the instance named place (used by the Tracker).
+function ns.StartLooter(place)
+  Clear(true)
+  Begin(place)
   Count(true)
 end
 
@@ -157,6 +240,19 @@ function ns.LooterRun()
   if s.auto then
     return { money = s.money, value = s.value, vendor = s.vendor, trades = s.trades, vendorTrades = s.vendorTrades }
   end
+end
+
+-- Lists the totals of session s, which counted for secs, with Add(label,
+-- value). Also used for a run's details in the Tracker.
+function ns.LooterTotals(s, secs, Add)
+  local vendorTotal, auctionTotal = s.money + s.vendor + s.vendorTrades, s.money + s.value + s.trades
+  Add("Looted gold", ns.Coins(s.money))
+  Add("Vendor price", ns.Coins(s.vendor))
+  if s.value ~= s.vendor then Add("Auctionator price", ns.Coins(s.value)) end
+  if s.trades ~= 0 then Add("Trades", ns.Coins(s.trades)) end
+  Add("Vendor total", ns.Coins(vendorTotal))
+  if auctionTotal ~= vendorTotal then Add("Auctionator total", ns.Coins(auctionTotal)) end
+  if secs >= 60 then Add("Per hour", ns.Coins(math.floor(auctionTotal / secs * 3600))) end
 end
 
 -- What one of the item at link is worth, in copper: its vendor price, or
@@ -226,20 +322,12 @@ local function InitRow(row, data)
     row.item:SetPoint("RIGHT", row.worth, "LEFT", -6, 0)
     row.item:SetJustifyH("LEFT")
     row.item:SetWordWrap(false)
-    row:SetMouseMotionEnabled(true)
-    row:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetHyperlink(self.link)
-      GameTooltip:Show()
-    end)
-    row:SetScript("OnLeave", GameTooltip_Hide)
   end
-  row.link = data.link
+  ns.ItemTip(row, data.link)
   local px, file = db.lootFontSize, GameFontHighlight:GetFont()
   row.item:SetFont(file, px, "")
   row.worth:SetFont(file, px, "")
-  local icon = C_Item.GetItemIconByID(data.link) or 134400
-  row.item:SetText(("|T%s:%d|t %s%s"):format(icon, px + 2, data.link, data.n > 1 and " x" .. data.n or ""))
+  row.item:SetText(ItemText(data, px + 2))
   row.worth:SetText(ns.Coins(data.worth, px - 1))
 end
 
@@ -312,6 +400,73 @@ local function Menu(_, root)
   end)
 end
 
+-- Fills a history row: a session (click opens it, right-click deletes it), or
+-- a line of the open one.
+local function InitHistoryRow(row, data)
+  if not row.data then
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+    row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+    row:SetScript("OnClick", function(self, mouse)
+      local s = self.data.session
+      if not s then return end
+      if mouse == "RightButton" then
+        MenuUtil.CreateContextMenu(self, function(_, root)
+          root:CreateTitle(s.place)
+          root:CreateButton(DELETE, function()
+            ns.Remove(db.lootLog, s)
+            DrawHistory()
+          end)
+        end)
+        return
+      end
+      viewed = s
+      DrawHistory(true)
+    end)
+  end
+  row.data = data
+  ns.ItemTip(row, data.link)
+  row:EnableMouse(data.session ~= nil or data.link ~= nil)
+  ns.SetCells(row, "GameFontHighlightSmall", data.session and SESSION_COLUMNS or DETAIL_COLUMNS, data)
+end
+
+local function BuildHistory()
+  history = ns.SideWindow(win, 412, 400, "")
+  history.back = CreateFrame("Button", nil, history, "UIPanelButtonTemplate")
+  history.back:SetSize(56, 20)
+  history.back:SetPoint("TOPRIGHT", -32, -12)
+  history.back:SetText("Back")
+  history.back:SetScript("OnClick", function()
+    viewed = nil
+    DrawHistory(true)
+  end)
+  history.title:SetPoint("RIGHT", history.back, "LEFT", -6, 0)
+  history.header = CreateFrame("Frame", nil, history)
+  history.header:SetPoint("TOPLEFT", 18, -38)
+  history.header:SetPoint("RIGHT", -34, 0)
+  history.header:SetHeight(16)
+  history.list = ns.List(history, 16, "Button", InitHistoryRow)
+  history.list:SetPoint("TOPLEFT", 18, -56)
+  history.list:SetPoint("BOTTOMRIGHT", -34, 36)
+  history.empty = history:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  history.empty:SetPoint("CENTER", history.list)
+  history.empty:SetText("No sessions yet. Reset saves the one you have.")
+  history.footer = history:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  history.footer:SetPoint("BOTTOMLEFT", 22, 18)
+end
+
+-- Opens the history at its list, or closes it.
+local function ToggleHistory()
+  if not history then BuildHistory() end
+  if history:IsShown() then
+    history:Hide()
+    return
+  end
+  viewed = nil
+  history.Open()
+  DrawHistory(true)
+end
+
 local function BuildWindow()
   win = ns.Window("FAALooterFrame", db.lootWin.w, db.lootWin.h, "Looter")
   ns.Adjustable(win, "loot", Menu)
@@ -330,16 +485,21 @@ local function BuildWindow()
   win.status:SetJustifyH("LEFT")
 
   win.toggle = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
-  win.toggle:SetSize(100, 22)
+  win.toggle:SetSize(68, 22)
   win.toggle:SetPoint("TOPLEFT", win.status, "BOTTOMLEFT", -4, -6)
   win.toggle:SetScript("OnClick", function() Count(not db.lootSes.on) end)
   local reset = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
-  reset:SetSize(100, 22)
-  reset:SetPoint("LEFT", win.toggle, "RIGHT", 8, 0)
+  reset:SetSize(68, 22)
+  reset:SetPoint("LEFT", win.toggle, "RIGHT", 5, 0)
   reset:SetText(RESET)
   reset:SetScript("OnClick", function()
-    ns.Confirm("Empty this Looter session?", RESET, CANCEL, function() Clear(nil) end)
+    ns.Confirm("Save this Looter session in the history and start a new one?", RESET, CANCEL, function() Clear(nil) end)
   end)
+  local open = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
+  open:SetSize(68, 22)
+  open:SetPoint("LEFT", reset, "RIGHT", 5, 0)
+  open:SetText("History")
+  open:SetScript("OnClick", ToggleHistory)
 
   win.items = CreateFrame("Frame", nil, win)
   win.list = ns.List(win.items, db.lootFontSize + ROW_GAP, "Frame", InitRow)
