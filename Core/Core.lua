@@ -3,7 +3,8 @@
   Raid admin tools: keyword auto-invite and auto-accept (Invites), master
   looter by priority list (MasterLoot), raid assistants set automatically and
   a main tank prompt (AutoRoles), automatic combat logging (Logging),
-  shared Markdown raid notes with a notes window (Markdown, Notes), a marks
+  shared Markdown raid notes with a notes window (Markdown, Notes), a planner
+  on maps of the raid bosses' rooms (MapData, Maps), a marks
   bar with pull timer and ready check (MarksBar), mouseover auto marking
   (AutoMark), custom flasks and elixirs to check for (Consumables), Buff
   Inspection (BuffCheck)
@@ -60,6 +61,11 @@ local defaults = {
   noteSamples = false, -- the sample notes were added (see Notes.lua)
   noteAlpha = 0.85, noteLocked = false, noteFontSize = 12, -- noteFontSize: notes text size
   noteWin = { point = "CENTER", x = 320, y = 60, w = 340, h = 320 },
+  -- Visual Maps (see Maps.lua): plans by boss encounter ID, yours and those shared with you
+  maps = {}, mapShared = {},
+  mapAlpha = 0.85, mapLocked = false, mapFontSize = 12, -- its window, like the notes window's
+  mapVoice = true, mapVoiceName = "", -- Play reads each phase aloud; the voice's name ("": automatic)
+  mapWin = { point = "CENTER", x = -320, y = 60, w = 480, h = 440 },
   -- Marks bar
   barOn = true, barGroupOnly = false, barRaidOnly = true, barLocked = false, barScale = 100,
   barLogo = "tools", -- the options tab the bar's FAA logo opens
@@ -130,7 +136,8 @@ local defaults = {
 -- its name in lists. A group's tabs must follow each other.
 ns.TABS = {
   { "general", "General" },
-  { "notes", "Notes", "Raid Tools" }, { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
+  { "notes", "Notes", "Raid Tools" }, { "maps", "Visual Maps", "Raid Tools" },
+  { "invites", "Invites", "Raid Tools" }, { "loot", "Auto Set", "Raid Tools" },
   { "inspection", "Inspection", "Raid Tools" }, { "cooldowns", "Cooldowns", "Raid Tools" },
   { "logging", "Logging", "Raid Tools" }, { "noteio", "Import/Export", "Raid Tools" },
   { "tools", "Mark Bar" }, { "marking", "Auto Mark" },
@@ -143,6 +150,7 @@ ns.TABS = {
 -- that opens it.
 ns.WINDOWS = {
   { "options", "Options", "ToggleOptions" }, { "notes", "Notes", "ToggleNotes" },
+  { "maps", "Visual Maps", "ToggleMaps" },
   { "buffs", "Buff Inspection", "OpenBuffCheck" }, { "gear", "Gear Inspection", "OpenInspect" },
   { "cooldowns", "Cooldowns", "ToggleCooldowns" }, { "tracker", "Instance Tracker", "ToggleTracker" },
   { "looter", "Looter", "ToggleLooter" }, { "enemies", "Enemy Frames", "ToggleEnemies" },
@@ -372,7 +380,7 @@ end
 -- Lets the player arrange window f (from ns.Window): drag it to move it, drag
 -- its corner to resize it (the caller sets the resize bounds), and a Menu
 -- button at the top right, filled by Menu(owner, root), which adds the look
--- settings with ns.LookMenu. key is the start of the window's settings: key ..
+-- settings with ns.LookMenu (the button is f.menu). key is the start of the window's settings: key ..
 -- "Win" (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace()
 -- saves its place and size after the caller changes them.
 function ns.Adjustable(f, key, Menu)
@@ -399,6 +407,7 @@ function ns.Adjustable(f, key, Menu)
   menu:SetText("Menu")
   menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
   f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
+  f.menu = menu
 
   -- Hidden while locked.
   f.grip = CreateFrame("Button", nil, f)

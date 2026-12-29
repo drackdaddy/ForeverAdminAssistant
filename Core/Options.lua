@@ -9,10 +9,11 @@ local db = ns.db
 -- picks the tab, and pages that read like a short readme (gold headings with a
 -- rule, then text and settings). Tabs, by group (groups fold up): General
 -- (slash commands, the minimap icon and its clicks); under Raid Tools, Notes
--- (the note editor, with a Help panel for Markdown), Invites, Auto Set (master
+-- (the note editor, with a Help panel for Markdown), Visual Maps (the boss
+-- room planner, see Maps.lua), Invites, Auto Set (master
 -- loot, raid assistants, main tanks), Inspection (Buff and Gear Inspection,
 -- with a panel for custom consumables), Cooldowns (the raid cooldown tracker
--- and what it tracks), Logging, Import/Export (copy notes out as text, paste
+-- and what it tracks), Logging, Import/Export (copy notes and maps out as text, paste
 -- them in, delete many at once); then Mark Bar (marks bar, pull timer), Auto
 -- Mark (modifier-click marking and its settings), under Enemy Frames, General
 -- and Config (the enemies you fight); then Instance Tracker and Looter
@@ -489,13 +490,14 @@ function ns.BuildOptions()
   Bullets({
     Key("Notes") .. ": write raid notes in Markdown (" .. Key("Help") .. " there shows how), share them with the"
       .. " raid or a player.",
+    Key("Visual Maps") .. ": plan each raid boss on a map of its room, and share the plan with the raid.",
     Key("Invites") .. ": invite players who whisper a keyword, and accept invites from guild or friends.",
     Key("Auto Set") .. ": master looter, raid assistants and main tanks set for you when you lead a raid.",
     Key("Inspection") .. ": Buff Inspection and Gear Inspection.",
     Key("Cooldowns") .. ": a window showing who has battle res, Reincarnation, Soulstone and other raid"
       .. " cooldowns ready.",
     Key("Logging") .. ": combat logging turned on in raids.",
-    Key("Import/Export") .. ": copy notes out as text, paste notes in, and delete many notes at once.",
+    Key("Import/Export") .. ": copy notes and maps out as text, paste them in, and delete many at once.",
     Key("Mark Bar") .. ": marks bar and pull timer.",
     Key("Auto Mark") .. ": mark mobs by clicking them with a key held.",
     Key("Enemy Frames") .. ": a list of the enemies you're fighting, colored by who has each one.",
@@ -537,6 +539,7 @@ function ns.BuildOptions()
     Heading("Slash commands")
     Command("/faa", "Open or close this window", 90)
     Command("/faa notes", "Open or close the notes", 90)
+    Command("/faa maps", "Open or close the maps", 90)
     Command("/faa inspect", "Gear Inspection", 90)
     Command("/faa buffs", "Buff Inspection", 90)
     Command("/faa ml", "Set the master looter now", 90)
@@ -710,7 +713,7 @@ function ns.BuildOptions()
   newNote:SetText("New note")
 
   -- Editor: title, raid, Markdown text (or its preview) and the share buttons.
-  -- Top rows: title; raid (and who shared the note); a toolbar with the
+  -- Top rows: title; raid (and who shared the note); its Visual Map; a toolbar with the
   -- insert menus on the left and Preview and Help on the right.
   local function Label(text, y)
     local fs = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -742,7 +745,34 @@ function ns.BuildOptions()
   from:SetJustifyH("LEFT")
   from:SetWordWrap(false)
   from:SetTextColor(RGB("muted"))
-  local TOOLBAR_Y = -72
+  -- The one map that opens with the note. A flat list: the box then shows the
+  -- picked boss by itself.
+  Label("Map", -78)
+  local mapDD = CreateFrame("DropdownButton", nil, P, "WowStyle1DropdownTemplate")
+  mapDD:SetWidth(220)
+  mapDD:SetPoint("TOPLEFT", X + 45, -72)
+  mapDD:SetupMenu(function(_, root)
+    root:SetScrollMode(400)
+    -- One choice: the boss with encounter ID id, or none.
+    local function Add(text, id)
+      root:CreateRadio(text, function()
+        local boss = ns.NoteBoss(db.notes[selected])
+        return (boss and boss.id) == id
+      end, function() ns.LinkMap(selected, id) end)
+    end
+    Add("No map")
+    for _, raid in ipairs(ns.MAP_RAIDS) do
+      root:CreateTitle(raid.name)
+      for _, boss in ipairs(raid.bosses) do Add(boss.name, boss.id) end
+    end
+  end)
+  local mapHint = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  mapHint:SetPoint("LEFT", mapDD, "RIGHT", 12, 0)
+  mapHint:SetPoint("RIGHT", P, "RIGHT", -4, 0)
+  mapHint:SetJustifyH("LEFT")
+  mapHint:SetText("Opens with the note, and is sent with it")
+  mapHint:SetTextColor(RGB("muted"))
+  local TOOLBAR_Y = -108
   local helpButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
   helpButton:SetSize(70, 22)
   helpButton:SetPoint("TOPRIGHT", P, "TOPRIGHT", 0, TOOLBAR_Y)
@@ -937,8 +967,8 @@ function ns.BuildOptions()
   noNote:SetPoint("CENTER", editBox)
   noNote:SetText("No notes yet.\nClick New note to write one.")
   noNote:SetSpacing(6)
-  local needsNote = { titleBox, raidBox, raidMenu, preview, editor, iconsButton, membersButton, showButton,
-    shareButton, deleteButton, nameBox, sendButton }
+  local needsNote = { titleBox, raidBox, raidMenu, preview, editor, iconsButton, membersButton, mapDD,
+    showButton, shareButton, deleteButton, nameBox, sendButton }
 
   DrawList = function()
     local ids = ns.SortedNotes(filter)
@@ -1000,6 +1030,7 @@ function ns.BuildOptions()
     raidBox:SetText(n and n.raid or "")
     editor:SetText(n and n.text or "")
     from:SetText(n and n.from and ("Shared by " .. n.from) or "")
+    mapDD:GenerateMenu()
     DrawPreview()
   end
 
@@ -1063,30 +1094,41 @@ function ns.BuildOptions()
   end)
 
   ------------------------------------------------------------------------------
-  -- Import/Export: every note with a checkbox on the left, to export or delete
-  -- the ticked ones; a text box on the right that Export fills (to copy) and
-  -- Import reads (see ns.ExportNotes and ns.ImportNotes in Notes.lua).
+  -- Visual Maps: made the first time it is opened (see Maps.lua).
+  ------------------------------------------------------------------------------
+  pages.maps:SetScript("OnShow", function(self)
+    self:SetScript("OnShow", nil)
+    ns.BuildMapsPage(self, BOX, SidePanel, Recipient)
+  end)
+
+  ------------------------------------------------------------------------------
+  -- Import/Export: every note and every Visual Maps plan with a checkbox on the
+  -- left (all, only notes or only maps), to export or delete the ticked ones; a text box on the right that
+  -- Export fills (to copy) and Import reads (see ns.ExportNotes and
+  -- ns.ImportNotes in Notes.lua, ns.ExportMap and ns.ImportMaps in Maps.lua).
   ------------------------------------------------------------------------------
   do
     local IO = pages.noteio
     local IO_W, ROW = 250, 22 -- the list's width; its rows' height
-    local picked = {} -- [note id] = true for each ticked note
+    local picked = {} -- [id] = true for each ticked note or map (a note's id is text, a map's a number)
     local pickRows = {}
+    local show -- "notes" or "maps": list only those; nil: both
+    local DrawPicks
 
     local hint = IO:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     hint:SetPoint("TOPLEFT", 4, -4)
     hint:SetPoint("RIGHT", -4, 0)
     hint:SetJustifyH("LEFT")
     hint:SetSpacing(4)
-    hint:SetText("Tick notes to export or delete them. " .. Key("Export") .. " puts them in the box on the right:"
-      .. " press Ctrl+C to copy them. To import, paste exported notes into the box and click " .. Key("Import")
-      .. ". An imported note replaces the note you have with the same title.")
+    hint:SetText("Tick notes and maps to export or delete them. " .. Key("Export") .. " puts them in the box on the"
+      .. " right: press Ctrl+C to copy them. To import, paste them into the box and click " .. Key("Import")
+      .. ". An imported note replaces yours with the same title; an imported map replaces yours for that boss.")
 
     local listBox = CreateFrame("Frame", nil, IO, "BackdropTemplate")
     listBox:SetBackdrop(BOX)
     listBox:SetBackdropColor(0, 0, 0, 0.5)
     listBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
-    listBox:SetPoint("TOPLEFT", 0, -70)
+    listBox:SetPoint("TOPLEFT", 0, -102)
     listBox:SetPoint("BOTTOMLEFT", 0, 62)
     listBox:SetWidth(IO_W)
     local listScroll = CreateFrame("ScrollFrame", nil, listBox, "UIPanelScrollFrameTemplate")
@@ -1096,20 +1138,47 @@ function ns.BuildOptions()
     listBody:SetSize(IO_W - 32, 1)
     listScroll:SetScrollChild(listBody)
 
+    local showDD = CreateFrame("DropdownButton", nil, IO, "WowStyle1DropdownTemplate")
+    showDD:SetWidth(IO_W)
+    showDD:SetPoint("TOPLEFT", 0, -70)
+    showDD:SetupMenu(function(_, root)
+      for _, e in ipairs({ { "Notes and Visual Maps" }, { "Notes only", "notes" }, { "Visual Maps only", "maps" } }) do
+        root:CreateRadio(e[1], function() return show == e[2] end, function()
+          show = e[2]
+          DrawPicks()
+        end)
+      end
+    end)
+
     local textBox, text = MultiEdit(IO, Nothing)
     textBox:SetPoint("TOPLEFT", IO_W + 16, -70)
     textBox:SetPoint("BOTTOMRIGHT", 0, 34)
 
-    -- Lists every note, ticked as picked says; drops deleted notes from picked.
-    local function DrawPicks()
-      local ids, still = ns.SortedNotes(), {}
-      for i, id in ipairs(ids) do
+    -- The notes, then the maps, as show says: { id, name, what is written after
+    -- it in gray }.
+    local function Items()
+      local items = {}
+      if show ~= "maps" then
+        for i, id in ipairs(ns.SortedNotes()) do items[i] = { id, db.notes[id].title, db.notes[id].raid } end
+      end
+      if show ~= "notes" then
+        for _, m in ipairs(ns.SavedMaps()) do items[#items + 1] = { m[1], m[2], "Map, " .. m[3] } end
+      end
+      return items
+    end
+
+    -- Lists the items, ticked as picked says. Unticks what isn't listed (deleted
+    -- or filtered out), so the buttons only ever act on what you can see.
+    DrawPicks = function()
+      local items, still = Items(), {}
+      for i, item in ipairs(items) do
+        local id = item[1]
         local r = pickRows[i]
         if not r then
           r = CreateFrame("CheckButton", nil, listBody, "UICheckButtonTemplate")
           r:SetSize(ROW, ROW)
           r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-          r:SetHitRectInsets(0, -(IO_W - 32 - ROW), 0, 0) -- the note's name is clickable too
+          r:SetHitRectInsets(0, -(IO_W - 32 - ROW), 0, 0) -- its name is clickable too
           r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
           r.label:SetPoint("LEFT", r, "RIGHT", 2, 0)
           r.label:SetWidth(IO_W - 32 - ROW - 4)
@@ -1118,29 +1187,34 @@ function ns.BuildOptions()
           r:SetScript("OnClick", function(self) picked[self.id] = self:GetChecked() or nil end)
           pickRows[i] = r
         end
-        local n = db.notes[id]
         r.id = id
-        r.label:SetText(n.title .. "  |cff808080" .. n.raid .. "|r")
+        r.label:SetText(item[2] .. "  |cff808080" .. item[3] .. "|r")
         r:SetChecked(picked[id] == true)
         still[id] = picked[id]
         r:Show()
       end
-      for i = #ids + 1, #pickRows do pickRows[i]:Hide() end
-      listBody:SetHeight(math.max(1, #ids * ROW))
+      for i = #items + 1, #pickRows do pickRows[i]:Hide() end
+      listBody:SetHeight(math.max(1, #items * ROW))
       picked = still
     end
 
-    -- The ticked notes' ids, in list order.
+    -- The ticked notes' ids and the ticked maps' ids, each in list order.
     local function Picked()
-      local ids = {}
-      for _, id in ipairs(ns.SortedNotes()) do
-        if picked[id] then ids[#ids + 1] = id end
+      local notes, maps = {}, {}
+      for _, item in ipairs(Items()) do
+        local id = item[1]
+        if picked[id] then table.insert(type(id) == "number" and maps or notes, id) end
       end
-      return ids
+      return notes, maps
     end
 
-    -- "1 note", "3 notes".
-    local function Count(n) return n .. (n == 1 and " note" or " notes") end
+    -- "1 note", "3 maps" or "3 notes and 1 map".
+    local function Count(notes, maps)
+      local parts = {}
+      if notes > 0 then parts[1] = notes .. (notes == 1 and " note" or " notes") end
+      if maps > 0 then parts[#parts + 1] = maps .. (maps == 1 and " map" or " maps") end
+      return table.concat(parts, " and ")
+    end
 
     local function IOButton(label, point, x, y, onClick)
       local b = CreateFrame("Button", nil, IO, "UIPanelButtonTemplate")
@@ -1150,33 +1224,41 @@ function ns.BuildOptions()
       b:SetScript("OnClick", onClick)
     end
     local function PickAll(on)
-      for _, id in ipairs(ns.SortedNotes()) do picked[id] = on or nil end
+      for _, item in ipairs(Items()) do picked[item[1]] = on or nil end
       DrawPicks()
     end
     IOButton("Select all", "BOTTOMLEFT", 0, 34, function() PickAll(true) end)
     IOButton("Select none", "BOTTOMLEFT", 128, 34, function() PickAll(false) end)
     IOButton("Export", "BOTTOMLEFT", 0, 4, function()
-      local ids = Picked()
-      if not ids[1] then return ns.Print("Tick the notes to export first.") end
-      text:SetText(ns.ExportNotes(ids))
+      local notes, maps = Picked()
+      if not (notes[1] or maps[1]) then return ns.Print("Tick the notes or maps to export first.") end
+      local parts = {}
+      if notes[1] then parts[1] = ns.ExportNotes(notes) end
+      for _, id in ipairs(maps) do parts[#parts + 1] = ns.ExportMap(id) end
+      text:SetText(table.concat(parts, "\n"))
       text:SetFocus()
       text:HighlightText()
-      ns.Print(("Exported %s. Press Ctrl+C to copy them."):format(Count(#ids)))
+      ns.Print(("Exported %s. Press Ctrl+C to copy."):format(Count(#notes, #maps)))
     end)
     IOButton("Delete", "BOTTOMLEFT", 128, 4, function()
-      local ids = Picked()
-      if not ids[1] then return ns.Print("Tick the notes to delete first.") end
-      ns.Confirm(("Delete %s? This can't be undone."):format(Count(#ids)), DELETE, CANCEL, function()
-        for _, id in ipairs(ids) do ns.DeleteNote(id) end
+      local notes, maps = Picked()
+      if not (notes[1] or maps[1]) then return ns.Print("Tick the notes or maps to delete first.") end
+      ns.Confirm(("Delete %s? This can't be undone."):format(Count(#notes, #maps)), DELETE, CANCEL, function()
+        for _, id in ipairs(notes) do ns.DeleteNote(id) end
+        for _, id in ipairs(maps) do ns.DeleteMap(id) end
         DrawPicks()
       end)
     end)
     IOButton("Import", "BOTTOMRIGHT", -8, 4, function()
       local added, replaced = ns.ImportNotes(text:GetText())
-      if added + replaced == 0 then
-        return ns.Print("No notes found. Paste notes exported from FAA's Import/Export tab.")
+      local newMaps, oldMaps, bad = ns.ImportMaps(text:GetText())
+      local notes, maps = added + replaced, newMaps + oldMaps
+      if bad > 0 then ns.Print(("%s couldn't be read. Copy the whole line again."):format(Count(0, bad))) end
+      if notes + maps == 0 then
+        if bad == 0 then ns.Print("Nothing found. Paste notes or maps exported from FAA's Import/Export tab.") end
+        return
       end
-      ns.Print(("Imported %s: %d new, %d replaced."):format(Count(added + replaced), added, replaced))
+      ns.Print(("Imported %s: %d new, %d replaced."):format(Count(notes, maps), added + newMaps, replaced + oldMaps))
       DrawPicks()
     end)
     IO:SetScript("OnShow", DrawPicks)
@@ -2146,6 +2228,7 @@ end
 -- Slash commands: /faa
 --   /faa            open or close options
 --   /faa notes      open or close the notes window
+--   /faa maps       open or close the maps window
 --   /faa inspect    Gear Inspection
 --   /faa buffs      Buff Inspection
 --   /faa ml         set the master looter now
@@ -2165,6 +2248,8 @@ SlashCmdList.FAA = function(msg)
     ns.ToggleOptions()
   elseif cmd == "notes" then
     ns.ToggleNotes()
+  elseif cmd == "maps" then
+    ns.ToggleMaps()
   elseif cmd == "inspect" then
     ns.OpenInspect()
   elseif cmd == "buffs" then
@@ -2182,7 +2267,7 @@ SlashCmdList.FAA = function(msg)
   elseif cmd == "pull" then
     C_PartyInfo.DoCountdown(tonumber(arg) or db.pullSec)
   else
-    ns.Print("/faa, /faa notes, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd, /faa runs,"
-      .. " /faa enemies, /faa pull [seconds]")
+    ns.Print("/faa, /faa notes, /faa maps, /faa inspect, /faa buffs, /faa ml, /faa tanks, /faa cd,"
+      .. " /faa runs, /faa enemies, /faa pull [seconds]")
   end
 end
