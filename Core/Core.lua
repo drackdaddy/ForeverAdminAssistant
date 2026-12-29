@@ -546,25 +546,6 @@ function ns.ItemTip(row, link)
   row:SetMouseMotionEnabled(link ~= nil)
 end
 
--- New window, w x h with a title, that is part of window win: it moves and
--- closes with it. Open() shows it, on the side of win that has room.
-function ns.SideWindow(win, w, h, title)
-  local side = ns.Window(nil, w, h, title)
-  side:SetParent(win)
-  side:SetScript("OnDragStart", function() win:GetScript("OnDragStart")(win) end)
-  side:SetScript("OnDragStop", function() win:GetScript("OnDragStop")(win) end)
-  function side.Open()
-    side:ClearAllPoints()
-    if win:GetRight() + w > UIParent:GetRight() then
-      side:SetPoint("TOPRIGHT", win, "TOPLEFT", 8, 0)
-    else
-      side:SetPoint("TOPLEFT", win, "TOPRIGHT", -8, 0)
-    end
-    side:Show()
-  end
-  return side
-end
-
 -- Asks text in FAA's own dialog with buttons yesText and noText. onYes runs
 -- on the first button; onNo (optional) when the question is dismissed any
 -- other way: the second button, Escape, the close button, or a newer question

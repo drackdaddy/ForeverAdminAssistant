@@ -14,8 +14,8 @@ ns.CHANGELOG = {
     added = {
       "Version Check: also shows everyone's version of PallyPower. Only paladins are marked out of date, or missing it, compared with the newest version in your group. For other classes it just shows, in gray.",
       "Version Check: you don't need PallyPower yourself to check it, but players need FAA 2.6.0 or newer for theirs to show.",
-      "Looter: a History button opens your past sessions in a window beside it, with when and where each began, its time and total. Click one for its totals and every item looted; right-click to delete it.",
-      "Looter: sessions are saved when you click Reset, or when a new instance starts one. It keeps the last 25, for all your characters; change that with \"Sessions to keep\" on the Looter tab.",
+      "Looter: a Loot history button on the Looter tab of /faa opens your past sessions in a window beside the options, with when and where each began, its time and total. Click one for its totals and every item looted; right-click to delete it.",
+      "Looter: sessions are saved when you click Reset, or when a new instance starts one. It keeps the last 25, for all your characters; change that with \"Sessions to keep\" on the same tab.",
     },
     changed = {
       "Version Check: the last column is now called Status, and says Up to date instead of Same as yours.",

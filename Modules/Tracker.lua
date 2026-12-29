@@ -760,7 +760,8 @@ local TABS = {
     { "Gave", 95, true }, { "Got", 95, true } } },
 }
 
--- Fills the details window from row data (see TABS) and shows it.
+-- Fills the details window from row data (see TABS) and shows it, on the
+-- side of the list that has room.
 local function ShowSide(data)
   local rows = {}
   data.detail(function(label, value)
@@ -769,7 +770,13 @@ local function ShowSide(data)
   side.title:SetText(data.title)
   side.list:SetDataProvider(CreateDataProvider(rows), side.id == data.id) -- a new subject starts at the top
   side.id = data.id
-  side.Open()
+  side:ClearAllPoints()
+  if win:GetRight() + SIDE_W > UIParent:GetRight() then
+    side:SetPoint("TOPRIGHT", win, "TOPLEFT", 8, 0)
+  else
+    side:SetPoint("TOPLEFT", win, "TOPRIGHT", -8, 0)
+  end
+  side:Show()
 end
 
 local function Draw()
@@ -882,7 +889,11 @@ local function BuildWindow()
   label:SetText("This character only")
   win.mine:SetPoint("RIGHT", label, "LEFT", -2, 0)
 
-  side = ns.SideWindow(win, SIDE_W, 368, "")
+  -- The details window is part of the list's: it moves and closes with it.
+  side = ns.Window(nil, SIDE_W, 368, "")
+  side:SetParent(win)
+  side:SetScript("OnDragStart", function() win:StartMoving() end)
+  side:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
   side.close:SetScript("OnClick", function()
     selected = nil
     Draw()

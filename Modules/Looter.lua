@@ -11,8 +11,8 @@ local db = ns.db
 --   gold per hour. A session lasts through /reload and logging out.
 -- History: a session that counted anything is saved when Reset or a new
 --   instance empties it, the last lootKeep of them, for all your characters.
---   The window's History button lists them in a second window beside it: click
---   one for its totals and items, right-click it to delete it.
+--   Loot history on the options tab lists them in a panel beside the options:
+--   click one for its totals and items, right-click it to delete it.
 -- Gold: looted coins (your share in a group) from the loot money messages,
 --   and quest gold from QUEST_TURNED_IN. Money from vendors, mail or the
 --   auction house isn't counted.
@@ -33,7 +33,7 @@ local db = ns.db
 --   its totals on the run (see Tracker.lua). Such a session is marked auto
 --   until it is reset.
 -- Window: "Looter" (the button on its options tab, or a minimap click): the
---   totals, Start/Pause, Reset and History, and the items looted, most valuable first
+--   totals, Start/Pause and Reset, and the items looted, most valuable first
 --   (hover one for its tooltip). It can be moved, resized and locked, its
 --   background made more or less see-through and its text size picked (see
 --   ns.Adjustable). Its menu puts the items below, right or left of the
@@ -71,7 +71,7 @@ local GREY, GOLD = "|cff9d9d9d", "|cffffd100"
 local ROW_GAP = 6 -- a line is this much higher than its text
 -- The window's size (width, height) when the items move to each place.
 local SIDE = { 560, 278 }
--- The history window's columns (see ns.SetCells), for its list and for one
+-- The history panel's columns (see ns.SetCells), for its list and for one
 -- session.
 local SESSION_COLUMNS = { { nil, 78 }, { nil, 112 }, { nil, 46, true }, { nil, 100, true } }
 local DETAIL_COLUMNS = { { nil, 238 }, { nil, 110, true } }
@@ -80,7 +80,7 @@ local SIZES = { below = { 340, 474 }, right = SIDE, left = SIDE, hide = { 340, 2
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
 local win
-local history -- the history window
+local history -- the history panel (see ns.BuildLootHistory)
 local viewed -- the session of lootLog it shows; nil: the list of them
 
 --------------------------------------------------------------------------------
@@ -430,41 +430,37 @@ local function InitHistoryRow(row, data)
   ns.SetCells(row, "GameFontHighlightSmall", data.session and SESSION_COLUMNS or DETAIL_COLUMNS, data)
 end
 
-local function BuildHistory()
-  history = ns.SideWindow(win, 412, 400, "")
+-- Fills panel, a side panel of the options window, with the history. It opens
+-- at the list.
+function ns.BuildLootHistory(panel)
+  history = panel
   history.back = CreateFrame("Button", nil, history, "UIPanelButtonTemplate")
   history.back:SetSize(56, 20)
-  history.back:SetPoint("TOPRIGHT", -32, -12)
+  history.back:SetPoint("TOPRIGHT", -36, -16)
   history.back:SetText("Back")
   history.back:SetScript("OnClick", function()
     viewed = nil
     DrawHistory(true)
   end)
   history.title:SetPoint("RIGHT", history.back, "LEFT", -6, 0)
+  history.title:SetJustifyH("LEFT")
+  history.title:SetWordWrap(false)
   history.header = CreateFrame("Frame", nil, history)
-  history.header:SetPoint("TOPLEFT", 18, -38)
+  history.header:SetPoint("TOPLEFT", 18, -48)
   history.header:SetPoint("RIGHT", -34, 0)
   history.header:SetHeight(16)
   history.list = ns.List(history, 16, "Button", InitHistoryRow)
-  history.list:SetPoint("TOPLEFT", 18, -56)
-  history.list:SetPoint("BOTTOMRIGHT", -34, 36)
+  history.list:SetPoint("TOPLEFT", 18, -66)
+  history.list:SetPoint("BOTTOMRIGHT", -34, 40)
   history.empty = history:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   history.empty:SetPoint("CENTER", history.list)
   history.empty:SetText("No sessions yet. Reset saves the one you have.")
   history.footer = history:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  history.footer:SetPoint("BOTTOMLEFT", 22, 18)
-end
-
--- Opens the history at its list, or closes it.
-local function ToggleHistory()
-  if not history then BuildHistory() end
-  if history:IsShown() then
-    history:Hide()
-    return
-  end
-  viewed = nil
-  history.Open()
-  DrawHistory(true)
+  history.footer:SetPoint("BOTTOMLEFT", 22, 20)
+  history:SetScript("OnShow", function()
+    viewed = nil
+    DrawHistory(true)
+  end)
 end
 
 local function BuildWindow()
@@ -485,21 +481,16 @@ local function BuildWindow()
   win.status:SetJustifyH("LEFT")
 
   win.toggle = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
-  win.toggle:SetSize(68, 22)
+  win.toggle:SetSize(100, 22)
   win.toggle:SetPoint("TOPLEFT", win.status, "BOTTOMLEFT", -4, -6)
   win.toggle:SetScript("OnClick", function() Count(not db.lootSes.on) end)
   local reset = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
-  reset:SetSize(68, 22)
-  reset:SetPoint("LEFT", win.toggle, "RIGHT", 5, 0)
+  reset:SetSize(100, 22)
+  reset:SetPoint("LEFT", win.toggle, "RIGHT", 8, 0)
   reset:SetText(RESET)
   reset:SetScript("OnClick", function()
     ns.Confirm("Save this Looter session in the history and start a new one?", RESET, CANCEL, function() Clear(nil) end)
   end)
-  local open = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
-  open:SetSize(68, 22)
-  open:SetPoint("LEFT", reset, "RIGHT", 5, 0)
-  open:SetText("History")
-  open:SetScript("OnClick", ToggleHistory)
 
   win.items = CreateFrame("Frame", nil, win)
   win.list = ns.List(win.items, db.lootFontSize + ROW_GAP, "Frame", InitRow)

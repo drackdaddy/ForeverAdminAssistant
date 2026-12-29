@@ -444,6 +444,7 @@ function ns.BuildOptions()
     local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     fs:SetPoint("TOPLEFT", 22, -20)
     fs:SetText(text)
+    panel.title = fs
     return panel
   end
 
@@ -1924,6 +1925,11 @@ function ns.BuildOptions()
     Text("Counts the gold you make in a session: looted coins, quest gold, and what the items you loot are"
       .. " worth. Open the window to start, pause or reset a session.")
     Action("Open Looter", ns.ToggleLooter)
+    -- The history: a panel beside the options window (see Looter.lua).
+    local log = SidePanel(pages.looter, "Loot History")
+    log:SetWidth(412)
+    ns.BuildLootHistory(log)
+    Action("Loot history", function() log:SetShown(not log:IsShown()) end)
     Heading("Settings")
     Toggle("Value items at Auctionator prices", "lootAH", Nothing)
     Note("Counts an item at its Auctionator price when that's higher than the vendor price. Needs Auctionator."
@@ -1935,8 +1941,8 @@ function ns.BuildOptions()
     Note("Needs Instance Tracker on. Entering an instance starts a fresh session and moves the one you had to"
       .. " the history; leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
     Stepper("Sessions to keep", "lootKeep", 5, 100, 5, Nothing, nil, 220)
-    Note("A session is saved when you click Reset or a new instance starts one. The History button in the window"
-      .. " lists them, for all characters. Past this many, the oldest are deleted when the next is saved.")
+    Note("A session is saved when you click Reset or a new instance starts one. Loot history lists them, for all"
+      .. " characters. Past this many, the oldest are deleted when the next is saved.")
 
     Begin(right)
     Heading("What it counts")
