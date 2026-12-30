@@ -2,6 +2,11 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.7.1 (2026-12-29)
+
+### Removed
+- Visual Maps: the voice that read your plans aloud on Play, with its Voice button and menu. Play now shows each phase for 3 seconds.
+
 ## 2.7.0 (2026-12-29)
 
 ### Added
