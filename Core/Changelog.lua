@@ -11,8 +11,8 @@ local _, ns = ...
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
   { version = "2.7.1", date = "2026-12-29",
-    changed = {
-      "Visual Maps: the voice that reads your plans on Play now has its own volume, set to full. It used to follow the game's Text to Speech volume. To change it, right-click the Voice button on the maps window and pick Volume.",
+    removed = {
+      "Visual Maps: the voice that read your plans aloud on Play, with its Voice button and menu. Play now shows each phase for 3 seconds.",
     },
   },
   { version = "2.7.0", date = "2026-12-29",

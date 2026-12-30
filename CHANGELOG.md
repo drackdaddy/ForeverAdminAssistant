@@ -4,8 +4,8 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ## 2.7.1 (2026-12-29)
 
-### Changed
-- Visual Maps: the voice that reads your plans on Play now has its own volume, set to full. It used to follow the game's Text to Speech volume. To change it, right-click the Voice button on the maps window and pick Volume.
+### Removed
+- Visual Maps: the voice that read your plans aloud on Play, with its Voice button and menu. Play now shows each phase for 3 seconds.
 
 ## 2.7.0 (2026-12-29)
 

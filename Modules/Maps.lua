@@ -28,10 +28,8 @@ local db = ns.db
 --   "icon": icon = one of ICONS, label (a raider: their class and name)
 --   "spell": id = spell ID, label, r = radius in yards, c = its color
 --   "area": r, c, label     "arrow": x2, y2 = its tip, c     "note": label
--- Events: VOICE_CHAT_TTS_PLAYBACK_STARTED, VOICE_CHAT_TTS_PLAYBACK_FINISHED,
---   VOICE_CHAT_TTS_PLAYBACK_FAILED (addon messages MP and MW, see Core.lua)
--- SavedVariables: maps, mapShared, mapWin, mapAlpha, mapLocked, mapFontSize,
---   mapVoice, mapVoiceName, mapVoiceVolume
+-- Events: none (addon messages MP and MW, see Core.lua)
+-- SavedVariables: maps, mapShared, mapWin, mapAlpha, mapLocked, mapFontSize
 --------------------------------------------------------------------------------
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- a white disc
@@ -183,158 +181,6 @@ local function AskText(title, text, onOK)
   input:Show()
   input.box:SetFocus()
   input.box:HighlightText()
-end
-
---------------------------------------------------------------------------------
--- Reading aloud
--- Play reads each phase's name and notes with the game's own text to speech, at
--- the speed set in the game's Text to Speech options and FAA's own volume. The
--- voices are those the computer has for it. Only you hear it. The speech events
--- are on only while something is read.
---------------------------------------------------------------------------------
-local playing -- the canvas Play is running on
-local speech -- what is being read: { id = its number, once it started, Done }
-
-local function ListenSpeech(on)
-  ns.Listen("VOICE_CHAT_TTS_PLAYBACK_STARTED", on)
-  ns.Listen("VOICE_CHAT_TTS_PLAYBACK_FINISHED", on)
-  ns.Listen("VOICE_CHAT_TTS_PLAYBACK_FAILED", on)
-end
-
-ns.On("VOICE_CHAT_TTS_PLAYBACK_STARTED", function(id)
-  if speech and not speech.id then speech.id = id end
-end, true)
-
--- Speech number id ended; other addons and the game's chat reader have theirs.
-local function Ended(id)
-  if not speech or speech.id ~= id then return end
-  local Done = speech.Done
-  speech = nil
-  ListenSpeech(false)
-  Done()
-end
-ns.On("VOICE_CHAT_TTS_PLAYBACK_FINISHED", Ended, true)
-ns.On("VOICE_CHAT_TTS_PLAYBACK_FAILED", Ended, true)
-
--- Stops reading, without running Done.
-local function Hush()
-  if not speech then return end
-  speech = nil
-  ListenSpeech(false)
-  C_VoiceChat.StopSpeakingText()
-end
-
--- Whether what Speak was given can be heard now.
-local function Speaking() return speech ~= nil and speech.id ~= nil end
-
--- Words in the names of the voices that sound least robotic.
-local NATURAL = { "natural", "neural", "premium", "enhanced" }
-
--- The voice to read with ({ voiceID, name }); nil when the computer has none.
--- The one picked in FAA; else a natural one; else the one picked in the game's
--- options; else the first there is.
-local function Voice()
-  local voices, gameId = C_VoiceChat.GetTtsVoices(), C_TTSSettings.GetVoiceOptionID(Enum.TtsVoiceType.Standard)
-  local natural, game
-  for _, v in ipairs(voices) do
-    if v.name == db.mapVoiceName then return v end
-    for _, word in ipairs(NATURAL) do
-      if v.name:lower():find(word, 1, true) then natural = natural or v end
-    end
-    if v.voiceID == gameId then game = v end
-  end
-  return natural or game or voices[1]
-end
-
--- Reads text aloud, then runs Done. Does nothing when the computer has no voice.
-local function Speak(text, Done)
-  local voice = Voice()
-  if not voice then return end
-  speech = { Done = Done }
-  ListenSpeech(true)
-  C_VoiceChat.SpeakText(voice.voiceID, text, C_TTSSettings.GetSpeechRate(), db.mapVoiceVolume, false)
-end
-
--- Turns reading aloud on or off. Turned off while reading, Play moves on.
-local function ToggleVoice()
-  db.mapVoice = not db.mapVoice
-  if db.mapVoice or not speech then return end
-  local Done = speech.Done
-  Hush()
-  Done()
-end
-
--- Opens a window on adding a voice. The game reads Windows' SAPI 5 voices; those
--- added in Windows' Settings are of another kind (OneCore).
-local voiceHelp
-local function ShowVoiceHelp()
-  if not voiceHelp then
-    voiceHelp = ns.Window(nil, 420, 330, "How to add a voice")
-    local text = voiceHelp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    text:SetPoint("TOPLEFT", 22, -46)
-    text:SetPoint("RIGHT", -22, 0)
-    text:SetJustifyH("LEFT")
-    text:SetSpacing(4)
-    text:SetText("FAA can only use the voices the game finds on your computer. Try the ones in the list first.\n\n"
-      .. "On Windows, the game only finds the older |cffffd100Desktop|r voices, such as David and Zira. Voices you add"
-      .. " in Windows' own Settings don't show up here, and neither do its natural voices.\n\nTo add one that does:\n"
-      .. "1. Install a voice made for |cffffd100SAPI 5|r, from a maker you trust.\n"
-      .. "2. Exit the game completely and start it again.\n"
-      .. "3. Right-click the |cffffd100Voice|r button on the map and pick it.")
-  end
-  voiceHelp:Show()
-end
-
--- Stops Play and reads a sample, to hear a voice or volume just picked.
-local function Sample()
-  if playing then playing.Stop() end
-  Hush()
-  Speak("This is the voice that reads your maps.", function() end)
-end
-
--- Adds the computer's voices to menu, with the volume and how to add more;
--- picking a voice or volume reads a sample.
-local function VoiceMenu(menu)
-  local voices = C_VoiceChat.GetTtsVoices()
-  menu:CreateButton("How to add a voice...", ShowVoiceHelp)
-  menu:CreateDivider()
-  if not voices[1] then
-    menu:CreateTitle("The game found no voices")
-    return
-  end
-  menu:SetScrollMode(300)
-  local volume = menu:CreateButton("Volume")
-  for pct = 100, 20, -20 do
-    volume:CreateRadio(pct .. "%", function() return db.mapVoiceVolume == pct end, function()
-      db.mapVoiceVolume = pct
-      Sample()
-    end)
-  end
-  menu:CreateDivider()
-  local function Add(text, name)
-    menu:CreateRadio(text, function() return db.mapVoiceName == name end, function()
-      db.mapVoiceName = name
-      Sample()
-    end)
-  end
-  Add("Automatic (most natural)", "")
-  for _, v in ipairs(voices) do Add(v.name, v.name) end
-end
-
--- What is read for phase: its name, then its notes from top to bottom.
-local function PhaseText(phase)
-  local notes = {}
-  for _, p in ipairs(phase.pieces) do
-    if p.k == "note" then notes[#notes + 1] = p end
-  end
-  table.sort(notes, function(a, b)
-    if a.y ~= b.y then return a.y < b.y end
-    return a.x < b.x
-  end)
-  local lines = { phase.name }
-  for _, p in ipairs(notes) do lines[#lines + 1] = p.label end
-  -- The voice takes <...> as commands, and a map can come from another player.
-  return (table.concat(lines, ". "):gsub("[<>&]", " "))
 end
 
 --------------------------------------------------------------------------------
@@ -600,56 +446,28 @@ local function NewCanvas(parent, edit)
     c.Draw()
   end
 
-  local timer
+  local ticker
   function c.Stop()
-    if playing ~= c then return end
-    playing = nil
-    timer:Cancel()
-    Hush()
+    if ticker then ticker:Cancel() end
+    ticker = nil
   end
 
-  -- Shows the phase Play is at and reads it out. The next one follows when it
-  -- has been read, and after 3 seconds at least; with nothing to hear (reading
-  -- is off or doesn't start), after 3 seconds.
-  local function PlayPhase()
-    local waited, read
-    local function Next()
-      if c.phase >= #c.plan.phases then
-        c.Stop()
-        return
-      end
-      timer:Cancel()
-      Hush()
-      c.phase = c.phase + 1
-      PlayPhase()
-    end
-    timer = C_Timer.NewTimer(3, function()
-      waited = true
-      if read or not Speaking() then
-        Next()
-      else
-        timer = C_Timer.NewTimer(60, Next) -- in case the game never says it ended
-      end
-    end)
-    c.Phase()
-    if not db.mapVoice then return end
-    Speak(PhaseText(c.plan.phases[c.phase]), function()
-      read = true
-      if waited then Next() end
-    end)
-  end
-
-  -- Plays the phases from the first; again: stops. One map plays at a time.
+  -- Plays the phases from the first, one every 3 seconds; again: stops.
   function c.Play()
-    if playing == c then
+    if ticker then
       c.Stop()
       return
     end
-    if playing then playing.Stop() end
-    Hush() -- a voice's sample
-    playing = c
     c.phase = 1
-    PlayPhase()
+    c.Phase()
+    ticker = C_Timer.NewTicker(3, function()
+      if c.phase >= #c.plan.phases then
+        c.Stop()
+      else
+        c.phase = c.phase + 1
+        c.Phase()
+      end
+    end)
   end
 
   c:SetScript("OnMouseDown", function(_, button)
@@ -715,7 +533,6 @@ local function Menu(_, root)
   end
   root:CreateDivider()
   ns.LookMenu(root, win, "map", DrawWindow)
-  VoiceMenu(root:CreateButton("Voice"))
   root:CreateButton("Edit maps...", function() ns.OpenOptions("maps") end)
 end
 
@@ -724,7 +541,7 @@ local function BuildWindow()
   win = ns.Window(nil, db.mapWin.w, db.mapWin.h, "")
   ns.Adjustable(win, "map", Menu)
   win:SetFrameStrata("MEDIUM")
-  win:SetResizeBounds(340, 260, 1200, 1000)
+  win:SetResizeBounds(300, 260, 1200, 1000)
   win.canvas = NewCanvas(win)
   win.canvas:SetPoint("TOPLEFT", 16, -38)
   win.canvas:SetPoint("BOTTOMRIGHT", -16, 42)
@@ -746,29 +563,9 @@ local function BuildWindow()
   Button("<", 26, "BOTTOMLEFT", 16, function() Step(-1) end)
   Button(">", 26, "BOTTOMLEFT", 44, function() Step(1) end)
   Button("Play", 54, "BOTTOMRIGHT", -30, function() win.canvas.Play() end)
-  -- Reading aloud: click for on and off, right-click to pick the voice and volume.
-  local voice = Button("", 74, "BOTTOMRIGHT", -88)
-  local function Label() voice:SetText(db.mapVoice and "Voice on" or "Voice off") end
-  Label()
-  voice:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  voice:SetScript("OnClick", function(self, button)
-    if button == "RightButton" then
-      MenuUtil.CreateContextMenu(self, function(_, root) VoiceMenu(root) end)
-    else
-      ToggleVoice()
-      Label()
-    end
-  end)
-  voice:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Read aloud on Play", 1, 1, 1)
-    GameTooltip:AddLine("Click to turn on or off. Right-click to pick the voice and volume. Only you hear it.", nil, nil, nil, true)
-    GameTooltip:Show()
-  end)
-  voice:SetScript("OnLeave", GameTooltip_Hide)
   win.phase = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   win.phase:SetPoint("BOTTOMLEFT", 80, 20)
-  win.phase:SetPoint("RIGHT", voice, "LEFT", -6, 0)
+  win.phase:SetPoint("RIGHT", -92, 0)
   win.phase:SetJustifyH("LEFT")
   win.phase:SetWordWrap(false)
   win:SetScript("OnShow", DrawWindow)
