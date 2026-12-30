@@ -65,6 +65,7 @@ local defaults = {
   maps = {}, mapShared = {},
   mapAlpha = 0.85, mapLocked = false, mapFontSize = 12, -- its window, like the notes window's
   mapVoice = true, mapVoiceName = "", -- Play reads each phase aloud; the voice's name ("": automatic)
+  mapVoiceVolume = 100, -- percent; 100 is the game's loudest
   mapWin = { point = "CENTER", x = -320, y = 60, w = 480, h = 440 },
   -- Marks bar
   barOn = true, barGroupOnly = false, barRaidOnly = true, barLocked = false, barScale = 100,

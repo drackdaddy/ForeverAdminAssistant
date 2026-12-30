@@ -10,6 +10,11 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.7.1", date = "2026-12-29",
+    changed = {
+      "Visual Maps: the voice that reads your plans on Play now has its own volume, set to full. It used to follow the game's Text to Speech volume. To change it, right-click the Voice button on the maps window and pick Volume.",
+    },
+  },
   { version = "2.7.0", date = "2026-12-29",
     added = {
       "Visual Maps (new under Raid Tools): plan each boss in Barrow Deeps, Hyjal Summit and Onyxia's Lair on a map of its room, seen from above.",

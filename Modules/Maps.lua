@@ -31,7 +31,7 @@ local db = ns.db
 -- Events: VOICE_CHAT_TTS_PLAYBACK_STARTED, VOICE_CHAT_TTS_PLAYBACK_FINISHED,
 --   VOICE_CHAT_TTS_PLAYBACK_FAILED (addon messages MP and MW, see Core.lua)
 -- SavedVariables: maps, mapShared, mapWin, mapAlpha, mapLocked, mapFontSize,
---   mapVoice, mapVoiceName
+--   mapVoice, mapVoiceName, mapVoiceVolume
 --------------------------------------------------------------------------------
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- a white disc
@@ -187,9 +187,10 @@ end
 
 --------------------------------------------------------------------------------
 -- Reading aloud
--- Play reads each phase's name and notes with the game's own text to speech, in
--- the speed and volume set in the game's Text to Speech options. The voices are
--- those the computer has for it. Only you hear it. The speech events are on only while something is read.
+-- Play reads each phase's name and notes with the game's own text to speech, at
+-- the speed set in the game's Text to Speech options and FAA's own volume. The
+-- voices are those the computer has for it. Only you hear it. The speech events
+-- are on only while something is read.
 --------------------------------------------------------------------------------
 local playing -- the canvas Play is running on
 local speech -- what is being read: { id = its number, once it started, Done }
@@ -251,7 +252,7 @@ local function Speak(text, Done)
   if not voice then return end
   speech = { Done = Done }
   ListenSpeech(true)
-  C_VoiceChat.SpeakText(voice.voiceID, text, C_TTSSettings.GetSpeechRate(), C_TTSSettings.GetSpeechVolume(), false)
+  C_VoiceChat.SpeakText(voice.voiceID, text, C_TTSSettings.GetSpeechRate(), db.mapVoiceVolume, false)
 end
 
 -- Turns reading aloud on or off. Turned off while reading, Play moves on.
@@ -284,8 +285,15 @@ local function ShowVoiceHelp()
   voiceHelp:Show()
 end
 
--- Adds the computer's voices to menu, and how to add more; picking a voice
--- reads a sample with it.
+-- Stops Play and reads a sample, to hear a voice or volume just picked.
+local function Sample()
+  if playing then playing.Stop() end
+  Hush()
+  Speak("This is the voice that reads your maps.", function() end)
+end
+
+-- Adds the computer's voices to menu, with the volume and how to add more;
+-- picking a voice or volume reads a sample.
 local function VoiceMenu(menu)
   local voices = C_VoiceChat.GetTtsVoices()
   menu:CreateButton("How to add a voice...", ShowVoiceHelp)
@@ -295,12 +303,18 @@ local function VoiceMenu(menu)
     return
   end
   menu:SetScrollMode(300)
+  local volume = menu:CreateButton("Volume")
+  for pct = 100, 20, -20 do
+    volume:CreateRadio(pct .. "%", function() return db.mapVoiceVolume == pct end, function()
+      db.mapVoiceVolume = pct
+      Sample()
+    end)
+  end
+  menu:CreateDivider()
   local function Add(text, name)
     menu:CreateRadio(text, function() return db.mapVoiceName == name end, function()
       db.mapVoiceName = name
-      if playing then playing.Stop() end
-      Hush()
-      Speak("This is the voice that reads your maps.", function() end)
+      Sample()
     end)
   end
   Add("Automatic (most natural)", "")
@@ -732,7 +746,7 @@ local function BuildWindow()
   Button("<", 26, "BOTTOMLEFT", 16, function() Step(-1) end)
   Button(">", 26, "BOTTOMLEFT", 44, function() Step(1) end)
   Button("Play", 54, "BOTTOMRIGHT", -30, function() win.canvas.Play() end)
-  -- Reading aloud: click for on and off, right-click to pick the voice.
+  -- Reading aloud: click for on and off, right-click to pick the voice and volume.
   local voice = Button("", 74, "BOTTOMRIGHT", -88)
   local function Label() voice:SetText(db.mapVoice and "Voice on" or "Voice off") end
   Label()
@@ -748,7 +762,7 @@ local function BuildWindow()
   voice:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("Read aloud on Play", 1, 1, 1)
-    GameTooltip:AddLine("Click to turn on or off. Right-click to pick the voice. Only you hear it.", nil, nil, nil, true)
+    GameTooltip:AddLine("Click to turn on or off. Right-click to pick the voice and volume. Only you hear it.", nil, nil, nil, true)
     GameTooltip:Show()
   end)
   voice:SetScript("OnLeave", GameTooltip_Hide)
