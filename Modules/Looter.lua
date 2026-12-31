@@ -521,10 +521,10 @@ function ns.BuildLootHistory(panel)
   end)
 end
 
--- A bronze line on parent, 1 px high until resized; the caller places it.
+-- A gray line on parent, 1 px high until resized; the caller places it.
 local function Rule(parent)
   local rule = parent:CreateTexture(nil, "ARTWORK")
-  rule:SetColorTexture(0.55, 0.42, 0.24, 0.45)
+  rule:SetColorTexture(0.4, 0.4, 0.4, 0.5)
   rule:SetHeight(1)
   return rule
 end
@@ -537,7 +537,7 @@ local function BuildWindow()
   win.place:SetPoint("RIGHT", win.close, "LEFT", -8, 0)
   win.place:SetJustifyH("RIGHT")
   win.place:SetWordWrap(false)
-  win.place:SetTextColor(0.72, 0.67, 0.6)
+  win.place:SetTextColor(0.68, 0.68, 0.68)
   local head = Rule(win)
   head:SetPoint("TOPLEFT", 1, -HEAD)
   head:SetPoint("TOPRIGHT", -1, -HEAD)
@@ -555,7 +555,7 @@ local function BuildWindow()
     local value = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     value.label = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     value.label:SetText(stat[1] .. ":")
-    if not stat[2] then value.label:SetTextColor(0.72, 0.67, 0.6) end
+    if not stat[2] then value.label:SetTextColor(0.68, 0.68, 0.68) end
     win.stats[i] = value
   end
 

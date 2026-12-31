@@ -339,16 +339,16 @@ function ns.GroupUnits()
   return units
 end
 
--- New button in the flat style: dark with a thin bronze edge. The caller sizes
+-- New button in the flat style: dark with a thin gray edge. The caller sizes
 -- and places it.
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 function ns.FlatButton(parent, text)
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  b:SetBackdropColor(0.11, 0.09, 0.07, 0.9)
-  b:SetBackdropBorderColor(0.42, 0.32, 0.18, 1)
+  b:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
+  b:SetBackdropBorderColor(0.32, 0.32, 0.32, 1)
   b:SetHighlightTexture(WHITE)
-  b:GetHighlightTexture():SetVertexColor(1, 0.75, 0.35, 0.14)
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
   b:SetNormalFontObject("GameFontHighlight")
   b:SetText(text)
   return b
@@ -380,7 +380,6 @@ function ns.Window(name, w, h, title, flat)
   f.title:SetText(title)
   if flat then
     f.title:SetPoint("TOPLEFT", 14, -10)
-    f.title:SetTextColor(0.9, 0.68, 0.36)
     f.close = ns.FlatButton(f, "x")
     f.close:SetSize(18, 18)
     f.close:SetPoint("TOPRIGHT", -7, -7)
@@ -399,8 +398,8 @@ end
 local function Look(f, key)
   local alpha = db[key .. "Alpha"]
   if f.flat then
-    f:SetBackdropColor(0.05, 0.042, 0.035, alpha)
-    f:SetBackdropBorderColor(0.55, 0.42, 0.24, alpha)
+    f:SetBackdropColor(0.04, 0.04, 0.04, alpha)
+    f:SetBackdropBorderColor(0.4, 0.4, 0.4, alpha)
   else
     f:SetBackdropColor(1, 1, 1, alpha)
     f:SetBackdropBorderColor(1, 1, 1, alpha)
