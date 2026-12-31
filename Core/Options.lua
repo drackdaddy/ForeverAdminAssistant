@@ -196,11 +196,11 @@ function ns.BuildOptions()
     return left, right
   end
 
-  -- Anchors region under the previous one (gap pixels down, x pixels in). A
-  -- stretched region also reaches the page's right edge, so text wraps there.
+  -- Anchors region under the previous one (gap pixels down, x pixels in; the
+  -- previous one's own indent, if any, is taken off). A stretched region also reaches the page's right edge, so text wraps there.
   local function Place(region, gap, x, stretch)
     if prev then
-      region:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", x or 0, -gap)
+      region:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", (x or 0) - (prev.indent or 0), -gap)
     else
       region:SetPoint("TOPLEFT", 4, -4)
     end
@@ -300,7 +300,7 @@ function ns.BuildOptions()
     control.label:SetPoint("LEFT", control, "LEFT", LABEL_X - indent, 0)
     control.label:SetText(label)
     control:SetScript("OnShow", RefreshControls)
-    Place(control, 6, indent - (prev and prev.indent or 0))
+    Place(control, 6, indent)
     controls[#controls + 1] = control
   end
 
@@ -416,8 +416,7 @@ function ns.BuildOptions()
     b:SetSize(w or 200, 22)
     b:SetText(text)
     b:SetScript("OnClick", onClick)
-    b.indent = 0
-    Place(b, 10, prev and prev.indent and -prev.indent or 0)
+    Place(b, 10)
     return b
   end
 
@@ -2014,19 +2013,17 @@ function ns.BuildOptions()
     Action("Loot history", function() log:SetShown(not log:IsShown()) end)
     Heading("Settings")
     Toggle("Modern look", "lootModern", ns.RestyleLooter)
-    Note("A flat, dark Looter window. Untick it for the classic look, with the game's own frame, buttons and coins.")
+    Note("Untick it for the classic look.")
     Toggle("Value items at Auctionator prices", "lootAH", Nothing)
-    Note("Counts an item at its Auctionator price when that's higher than the vendor price. Needs Auctionator."
-      .. " Items that bind when picked up always count at the vendor price.")
+    Note("Uses an item's Auctionator price when it's higher than the vendor price. Needs Auctionator.")
     Toggle("Count trades", "lootTrades", Nothing)
-    Note("While a session is counting, money and items you get in a trade add to the totals, and what you give"
-      .. " away subtracts from them.")
+    Note("What you get in trades while counting adds to the totals; what you give away subtracts.")
     Toggle("Start and end with each instance", "lootAuto", Nothing, function() return not db.itOn end)
-    Note("Needs Instance Tracker on. Entering an instance starts a fresh session and moves the one you had to"
-      .. " the history; leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
+    Note("Needs Instance Tracker on. Entering starts a fresh session, leaving ends it. The run's details show its"
+      .. " totals.")
     Stepper("Sessions to keep", "lootKeep", 5, 100, 5, Nothing, nil, 220)
-    Note("A session is saved when you click Reset or a new instance starts one. Loot history lists them, for all"
-      .. " characters. Past this many, the oldest are deleted when the next is saved.")
+    Note("Saved on Reset and when a new instance starts one, for all characters. Past this many, the oldest are"
+      .. " deleted.")
 
     Begin(right)
     Heading("What it counts")
@@ -2036,14 +2033,13 @@ function ns.BuildOptions()
       Key("Vendor price") .. ": what the items you loot or get from quests sell for at a vendor. Crafted items"
         .. " don't count.",
       Key("Auctionator price") .. ": the same items at their Auctionator price, or the vendor price when that's"
-        .. " higher.",
+        .. " higher. Items that bind when picked up count at the vendor price.",
       Key("Trades") .. ": what you got minus what you gave, with Count trades on.",
       Key("Vendor total") .. ": looted gold plus the vendor price of your items, and trades.",
       Key("Auctionator total") .. ": looted gold plus the Auctionator price of your items, and trades.",
       Key("Paused windows") .. ": items aren't counted while a vendor, mail, bank, guild bank or auction house"
         .. " window is open, since what you buy or take out isn't loot.",
-      Key("Per hour") .. ": the Auctionator total over the time counted, or the vendor total without Auctionator."
-        .. " Paused time doesn't count.",
+      Key("Gold per hour") .. ": the vendor and Auctionator totals over the time counted. Paused time doesn't count.",
     })
     Heading("Credits")
     Text("Counts the way MoneyLooter by Will0w7 does (MIT license).")

@@ -231,7 +231,7 @@ Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` 
 - **Trades** (turn on **Count trades** on the tab): while a session is counting, money and items you get in a trade add to the totals, and what you give away subtracts from them. Items count at the same prices as loot.
 - **Vendor total:** looted gold plus the vendor price of your items, and trades.
 - **Auctionator total** (with Auctionator installed): looted gold plus the Auctionator price of your items, and trades.
-- **Per hour:** the Auctionator total over the time counted, or the vendor total without Auctionator. Paused time doesn't count.
+- **Gold per hour:** two lines, one from the vendor total and one from the Auctionator total, over the time counted. Paused time doesn't count. Click a line to open or close its breakdown: looted gold, prices, trades and total.
 - The window lists every item looted, most valuable first. Hover one for its tooltip.
 - **Loot history** (on the tab): opens your past sessions in a window beside the options: when and where each began, its time and total. Click one for its totals and items, right-click it to delete it. Sessions are saved on **Reset** and when a new instance starts one. The last 25 are kept, for all characters; change that on the tab.
 - **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals. **Hide looted items** shrinks the window to the totals; click it again to bring the items back. **Modern look**, there and on the tab, switches between the flat dark window and the classic one with the game's own frame.

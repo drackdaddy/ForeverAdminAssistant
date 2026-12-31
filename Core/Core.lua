@@ -105,8 +105,9 @@ local defaults = {
   lootModern = true, -- its window's look: the flat style, or the game's dialog style
   lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
   lootItems = "below", -- where the window lists the items: a key of ns.LISTS.lootItems
-  lootShown = { place = "below", w = 340, h = 500 }, -- lootItems and the window's size before the items were hidden
-  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 500 },
+  lootOpen = {}, -- the gold per hour lines opened up to show their parts: vendor, auction = true
+  lootShown = { place = "below", w = 340, h = 400 }, -- lootItems and the window's size before the items were hidden
+  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 400 },
   lootTrades = false, -- count what you trade away and get in trades
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
   lootLog = {}, lootKeep = 25, -- the history, and how many sessions it keeps
