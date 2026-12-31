@@ -4,6 +4,9 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ## 2.7.2 (2026-12-31)
 
+### Added
+- Looter: a button on the window hides the looted items, which shrinks it to the totals, and shows them again at the size you had.
+
 ### Changed
 - Looter: the window has a new look: a clean dark panel with thin bronze lines, flat buttons, and larger lines for gold per hour, the totals and the session time.
 - Looter: the window shows where the session began at the top, amounts as 78g 47s 64c, and the session time to the second. Menu is now beside Reset.

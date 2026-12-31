@@ -38,13 +38,14 @@ local db = ns.db
 --   tooltip). It can be moved, resized and locked, its
 --   background made more or less see-through and its text size picked (see
 --   ns.Adjustable). Its menu puts the items below, right or left of the
---   totals, or hides them (lootItems). Built when first opened.
+--   totals, or hides them (lootItems); the button under the others hides them
+--   and brings them back (lootShown). Built when first opened.
 -- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT,
 --   TRADE_SHOW, TRADE_ACCEPT_UPDATE, UI_INFO_MESSAGE (shared with the
 --   Tracker, which handles the trade ones), QUEST_TURNED_IN,
 --   PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PLAYER_INTERACTION_MANAGER_FRAME_HIDE
 -- SavedVariables: lootAH, lootAuto, lootTrades, lootAlpha, lootLocked, lootFontSize,
---   lootItems, lootWin, lootKeep, and lootSes, the session: { t (when it
+--   lootItems, lootShown, lootWin, lootKeep, and lootSes, the session: { t (when it
 --   began), place (the instance or zone it began in), me (character), on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
 --   copper), value (items, copper), vendor (the same items at vendor prices),
@@ -73,12 +74,12 @@ local GREY, GOLD = "|cff9d9d9d", "|cffffd100"
 local ROW_GAP = 6 -- a line is this much higher than its text
 local PAD, HEAD, FOOT = 14, 32, 22 -- px: the window's side margins, its title bar, and under its content
 -- The window's size (width, height) when the items move to each place.
-local SIDE = { 560, 286 }
+local SIDE = { 560, 312 }
 -- The history panel's columns (see ns.SetCells), for its list and for one
 -- session.
 local SESSION_COLUMNS = { { nil, 78 }, { nil, 112 }, { nil, 46, true }, { nil, 100, true } }
 local DETAIL_COLUMNS = { { nil, 238 }, { nil, 110, true } }
-local SIZES = { below = { 340, 474 }, right = SIDE, left = SIDE, hide = { 340, 286 } }
+local SIZES = { below = { 340, 500 }, right = SIDE, left = SIDE, hide = { 340, 312 } }
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
@@ -370,7 +371,8 @@ local function Arrange()
     y = y + size + (main and ROW_GAP + 2 or ROW_GAP)
   end
   win.toggle:SetPoint("TOPLEFT", PAD, -y - 4)
-  y = y + 26 -- the bottom of the buttons
+  win.hide:SetText(db.lootItems == "hide" and "Show looted items" or "Hide looted items")
+  y = y + 54 -- the bottom of the buttons
 
   local place, totals, items, rule = db.lootItems, win.totals, win.items, win.rule
   local beside = place == "right" or place == "left"
@@ -414,19 +416,41 @@ local function Arrange()
   win.SavePlace()
 end
 
+-- Puts the items at place (a key of ns.LISTS.lootItems) and gives the window a
+-- size to match: hiding them shrinks it, and showing them again where they
+-- were restores its size. The totals stay where they are on the screen.
+local function PlaceItems(place)
+  local old, shown = db.lootItems, db.lootShown
+  if place == old then return end
+  local w, h = win:GetWidth(), win:GetHeight()
+  if place == "hide" then
+    db.lootShown = { place = old, w = w, h = h }
+    w, h = old == "below" and w or SIZES.hide[1], SIZES.hide[2]
+  elseif old == "hide" and shown.place == place then
+    w, h = shown.w, shown.h
+  elseif SIZES[place] ~= SIZES[old] then -- right and left share a size
+    w, h = SIZES[place][1], SIZES[place][2]
+  end
+  local top = win:GetTop() - UIParent:GetTop()
+  local left, right = win:GetLeft() - UIParent:GetLeft(), win:GetRight() - UIParent:GetRight()
+  win:ClearAllPoints()
+  if place == "left" or old == "left" then
+    win:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", right, top)
+  else
+    win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left, top)
+  end
+  win:SetSize(w, h)
+  db.lootItems = place
+  Arrange()
+  Redraw(true)
+end
+
 -- The window's menu: where the items go, opacity, text size and lock.
 local function Menu(_, root)
   root:CreateTitle("Looter")
   local items = root:CreateButton("Items looted")
   for _, o in ipairs(ns.LISTS.lootItems) do
-    items:CreateRadio(o[2], function() return db.lootItems == o[1] end, function()
-      local size = SIZES[o[1]]
-      -- Right and left share a size, so swapping them keeps the player's own.
-      if size ~= SIZES[db.lootItems] then win:SetSize(size[1], size[2]) end
-      db.lootItems = o[1]
-      Arrange()
-      Redraw(true)
-    end)
+    items:CreateRadio(o[2], function() return db.lootItems == o[1] end, function() PlaceItems(o[1]) end)
   end
   ns.LookMenu(root, win, "loot", function()
     Arrange()
@@ -547,7 +571,14 @@ local function BuildWindow()
   win.menu:SetParent(totals)
   win.menu:SetHeight(22)
   win.menu:SetPoint("LEFT", reset, "RIGHT", 8, 0)
-  -- The three buttons share the width.
+  win.hide = ns.FlatButton(totals, "")
+  win.hide:SetHeight(22)
+  win.hide:SetPoint("TOPLEFT", win.toggle, "BOTTOMLEFT", 0, -6)
+  win.hide:SetPoint("TOPRIGHT", win.menu, "BOTTOMRIGHT", 0, -6)
+  win.hide:SetScript("OnClick", function()
+    PlaceItems(db.lootItems == "hide" and db.lootShown.place or "hide")
+  end)
+  -- The three buttons in a row share the width.
   local function Fit()
     local each = (totals:GetWidth() - 2 * PAD - 16) / 3
     win.toggle:SetWidth(each)
