@@ -12,13 +12,12 @@ local _, ns = ...
 ns.CHANGELOG = {
   { version = "2.7.2", date = "2026-12-31",
     added = {
+      "Modern look for all of FAA's windows and the marks bar: flat and dark, with thin gray lines. Tick Modern look at the top of the options window, left of Version Check, and reload. Off by default: the classic look stays unless you change it.",
       "Looter: two gold per hour lines, one at vendor prices and one at auction prices. Click a line to open its breakdown: looted gold, item prices, trades and total. Both are closed at first.",
       "Looter: a button on the window hides the looted items, which shrinks it to the totals, and shows them again at the size you had.",
-      "Looter: choose the modern look or the classic one, with the game's own frame, buttons and coin icons: \"Modern look\" on the Looter tab of /faa or in the window's Menu.",
     },
     changed = {
-      "Looter: the window has a new look: a clean dark panel with thin gray lines and flat buttons.",
-      "Looter: the window shows where the session began at the top, amounts as 78g 47s 64c, and the session time to the second. Menu is now beside Reset.",
+      "Looter: Pause, Reset and Menu share one row, the top right shows where the session began, and the session time counts in seconds.",
     },
     fixed = {
       "Options: notes under checkboxes no longer creep to the left, and the Looter tab's text is shorter.",

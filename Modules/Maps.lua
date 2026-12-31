@@ -160,12 +160,12 @@ local function AskText(title, text, onOK)
   if not input then
     input = ns.Window("FAAMapText", 320, 110, "")
     input:SetFrameStrata("DIALOG")
-    input.box = CreateFrame("EditBox", nil, input, "InputBoxTemplate")
+    input.box = ns.Edit(input)
     input.box:SetSize(270, 20)
     input.box:SetPoint("TOP", 2, -42)
     input.box:SetMaxLetters(MAX_LABEL)
     input.box:SetScript("OnEscapePressed", function() input:Hide() end)
-    input.ok = CreateFrame("Button", nil, input, "UIPanelButtonTemplate")
+    input.ok = ns.Button(input)
     input.ok:SetSize(100, 22)
     input.ok:SetPoint("BOTTOM", 0, 16)
     input.ok:SetText(OKAY)
@@ -547,7 +547,7 @@ local function BuildWindow()
   win.canvas:SetPoint("BOTTOMRIGHT", -16, 42)
   win.canvas.Phase = DrawWindow
   local function Button(text, w, point, x, onClick)
-    local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    local b = ns.Button(win)
     b:SetSize(w, 22)
     b:SetPoint(point, x, 15)
     b:SetText(text)
@@ -725,10 +725,9 @@ end
 -- beside the options window. Picking a tool or an ability takes a piece in
 -- hand; the next click on the map puts it there.
 --------------------------------------------------------------------------------
--- Fills P, the options page. BOX: the backdrop of its lists. SidePanel(P,
--- title) makes a panel beside the window; Recipient(box, what) reads who to
--- send to (both from Options.lua). Runs when the page is first opened.
-function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
+-- Fills P, the options page. SidePanel(P, title) makes a panel beside the
+-- window; Recipient(box, what) reads who to send to (both from Options.lua). Runs when the page is first opened.
+function ns.BuildMapsPage(P, SidePanel, Recipient)
   local LEFT, TOP, BOTTOM = 160, -56, 60 -- the map's edges on the page
   page = P
   P.boss = shown
@@ -738,7 +737,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
   local canvas, hint, undoButton, redoButton
 
   local function Button(parent, text, w, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    local b = ns.Button(parent)
     b:SetSize(w, 22)
     b:SetText(text)
     b:SetScript("OnClick", onClick)
@@ -989,7 +988,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
       if P:IsVisible() and P.boss == boss then DrawAbilities() end
     end)
   end
-  local raidDD = CreateFrame("DropdownButton", nil, P, "WowStyle1DropdownTemplate")
+  local raidDD = ns.Dropdown(P)
   raidDD:SetWidth(LEFT - 10)
   raidDD:SetPoint("TOPLEFT", 0, -2)
   raidDD:SetupMenu(function(_, root)
@@ -1000,10 +999,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
       end)
     end
   end)
-  local box = CreateFrame("Frame", nil, P, "BackdropTemplate")
-  box:SetBackdrop(BOX)
-  box:SetBackdropColor(0, 0, 0, 0.5)
-  box:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+  local box = ns.Box(P)
   box:SetPoint("TOPLEFT", 0, -34)
   box:SetSize(LEFT - 10, 13 * 24 + 12) -- room for the longest list
   local function DrawBosses()
@@ -1014,7 +1010,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
         b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 24)
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetAllPoints()
-        b.bg:SetColorTexture(0.23, 0.19, 0.09)
+        if ns.modern then b.bg:SetColorTexture(0.18, 0.18, 0.18) else b.bg:SetColorTexture(0.23, 0.19, 0.09) end
         b:SetHighlightTexture(WHITE)
         b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
         b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1119,7 +1115,7 @@ function ns.BuildMapsPage(P, BOX, SidePanel, Recipient)
   push:SetPoint("LEFT", show, "RIGHT", 4, 0)
   local send = Button(P, "Send", 54)
   send:SetPoint("BOTTOMRIGHT", 0, 4)
-  local nameBox = CreateFrame("EditBox", nil, P, "InputBoxTemplate")
+  local nameBox = ns.Edit(P)
   nameBox:SetSize(120, 20)
   nameBox:SetPoint("RIGHT", send, "LEFT", -6, 0)
   nameBox:SetAutoFocus(false)

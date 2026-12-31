@@ -13,7 +13,7 @@
   (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
   session gold tracker (Looter), a list of the enemies you fight
-  (EnemyFrames), a minimap icon (Minimap) and the options window (Options).
+  (EnemyFrames), a minimap icon (Minimap), the windows' look (Skin) and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -44,6 +44,7 @@ local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
   minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
   minimapShiftLeft = "options", minimapShiftRight = "tracker",
+  modern = false, -- the windows' look: flat and dark, or the game's own (see Skin.lua)
   optScale = 1, inspScale = 1, -- size of the options and Inspection windows (1: normal)
   navFolded = {}, -- the options sidebar's groups that are folded up: [name] = true
   -- Invites
@@ -102,7 +103,6 @@ local defaults = {
   -- Looter (see Looter.lua for what lootSes and lootLog hold)
   lootAH = true, -- value items at their Auctionator price when it is higher than the vendor's
   lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
-  lootModern = true, -- its window's look: the flat style, or the game's dialog style
   lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
   lootItems = "below", -- where the window lists the items: a key of ns.LISTS.lootItems
   lootOpen = {}, -- the gold per hour lines opened up to show their parts: vendor, auction = true
@@ -341,36 +341,17 @@ function ns.GroupUnits()
   return units
 end
 
--- New button in the flat style: dark with a thin gray edge. The caller sizes
--- and places it.
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-function ns.FlatButton(parent, text)
-  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  b:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
-  b:SetBackdropBorderColor(0.32, 0.32, 0.32, 1)
-  b:SetHighlightTexture(WHITE)
-  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
-  b:SetNormalFontObject("GameFontHighlight")
-  b:SetText(text)
-  return b
-end
-
--- New movable window in the game's dialog style, or the flat style (flat:
--- true), size w x h with a title. With a name, Escape closes it
--- (UISpecialFrames holds frame names). Returns the frame, hidden.
-function ns.Window(name, w, h, title, flat)
+-- New movable window in the look in use (see Skin.lua), size w x h with a
+-- title. With a name, Escape closes it (UISpecialFrames holds frame names).
+-- Returns the frame, hidden.
+function ns.Window(name, w, h, title)
   local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
   f:SetSize(w, h)
   f:SetPoint("CENTER")
   f:SetFrameStrata("HIGH")
   f:SetToplevel(true)
   f:SetClampedToScreen(true)
-  f.flat = flat
-  f:SetBackdrop(flat and { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
-    or { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
-    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
-    insets = { left = 11, right = 11, top = 11, bottom = 11 } })
+  ns.WindowLook(f, ns.modern and 0.94 or 1)
   f:EnableMouse(true)
   f:SetMovable(true)
   f:RegisterForDrag("LeftButton")
@@ -379,52 +360,42 @@ function ns.Window(name, w, h, title, flat)
   f:Hide()
   if name then tinsert(UISpecialFrames, name) end
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.title:SetText(title)
-  if flat then
-    f.title:SetPoint("TOPLEFT", 14, -10)
-    f.close = ns.FlatButton(f, "x")
-    f.close:SetSize(18, 18)
-    f.close:SetPoint("TOPRIGHT", -7, -7)
-    f.close:SetScript("OnClick", function() f:Hide() end)
-    return f
-  end
-  f.title:SetPoint("TOPLEFT", 20, -18)
   f.title:SetPoint("RIGHT", -36, 0)
   f.title:SetJustifyH("LEFT")
-  f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  f.close:SetPoint("TOPRIGHT", -4, -4)
+  f.title:SetText(title)
+  f.close = ns.CloseButton(f)
+  if ns.modern then
+    f.title:SetPoint("TOPLEFT", 14, -10)
+    f.close:SetPoint("TOPRIGHT", -7, -7)
+    local rule = f:CreateTexture(nil, "ARTWORK") -- under the title bar
+    rule:SetPoint("TOPLEFT", 1, -32)
+    rule:SetPoint("TOPRIGHT", -1, -32)
+    rule:SetHeight(1)
+    ns.LineLook(rule)
+  else
+    f.title:SetPoint("TOPLEFT", 20, -18)
+    f.close:SetPoint("TOPRIGHT", -4, -4)
+  end
   return f
 end
 
 -- Applies window f's opacity and lock settings (see ns.Adjustable).
 local function Look(f, key)
-  local alpha = db[key .. "Alpha"]
-  if f.flat then
-    f:SetBackdropColor(0.04, 0.04, 0.04, alpha)
-    f:SetBackdropBorderColor(0.4, 0.4, 0.4, alpha)
-  else
-    f:SetBackdropColor(1, 1, 1, alpha)
-    f:SetBackdropBorderColor(1, 1, 1, alpha)
-  end
+  ns.WindowAlpha(f, db[key .. "Alpha"])
   f.grip:SetShown(not db[key .. "Locked"])
 end
 
 -- Lets the player arrange window f (from ns.Window): drag it to move it, drag
 -- its corner to resize it (the caller sets the resize bounds), and a Menu
 -- button at the top right, filled by Menu(owner, root), which adds the look
--- settings with ns.LookMenu (the button is f.menu; in a flat window the caller
--- sizes and places it). key is the start of the window's settings: key .. "Win"
--- (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace() saves
--- its place and size after the caller changes them; f.Restore() applies the
--- saved place, size, opacity and lock.
+-- settings with ns.LookMenu (the button is f.menu). key is the start of the
+-- window's settings: key .. "Win" (its place and size), "Alpha", "Locked" and
+-- "FontSize". f.SavePlace() saves its place and size after the caller changes
+-- them.
 function ns.Adjustable(f, key, Menu)
-  function f.Restore()
-    local place = db[key .. "Win"]
-    f:ClearAllPoints()
-    f:SetPoint(place.point, UIParent, place.point, place.x, place.y)
-    f:SetSize(place.w, place.h)
-    Look(f, key)
-  end
+  local place = db[key .. "Win"]
+  f:ClearAllPoints()
+  f:SetPoint(place.point, UIParent, place.point, place.x, place.y)
   function f.SavePlace()
     local point, _, _, x, y = f:GetPoint()
     db[key .. "Win"] = { point = point, x = x, y = y, w = f:GetWidth(), h = f:GetHeight() }
@@ -439,18 +410,16 @@ function ns.Adjustable(f, key, Menu)
   f:SetScript("OnDragStop", Stop)
   f:SetResizable(true)
 
-  local menu = f.flat and ns.FlatButton(f, "Menu") or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  local menu = ns.Button(f)
+  menu:SetSize(56, 20)
+  menu:SetPoint("TOPRIGHT", -32, ns.modern and -6 or -12)
+  menu:SetText("Menu")
   menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
+  f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
   f.menu = menu
-  if not f.flat then
-    menu:SetSize(56, 20)
-    menu:SetPoint("TOPRIGHT", -32, -12)
-    menu:SetText("Menu")
-    f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
-  end
 
   -- Hidden while locked.
-  local inset = f.flat and 3 or 8
+  local inset = ns.modern and 3 or 8
   f.grip = CreateFrame("Button", nil, f)
   f.grip:SetSize(16, 16)
   f.grip:SetPoint("BOTTOMRIGHT", -inset, inset)
@@ -459,7 +428,7 @@ function ns.Adjustable(f, key, Menu)
   f.grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
   f.grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
   f.grip:SetScript("OnMouseUp", Stop)
-  f.Restore()
+  Look(f, key)
 end
 
 -- Lets the player scale window f, contents and all, by dragging a grip in its
@@ -474,7 +443,8 @@ function ns.Scalable(f, key)
   end
   local grip = CreateFrame("Button", nil, f)
   grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", -8, 8)
+  local inset = ns.modern and 3 or 8
+  grip:SetPoint("BOTTOMRIGHT", -inset, inset)
   grip:SetFrameLevel(f:GetFrameLevel() + 20) -- over the window's pages
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
@@ -611,10 +581,10 @@ function ns.Confirm(text, yesText, noText, onYes, onNo)
     ask.text = ask:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     ask.text:SetPoint("TOPLEFT", 20, -44)
     ask.text:SetPoint("RIGHT", -20, 0)
-    ask.yes = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.yes = ns.Button(ask)
     ask.yes:SetSize(110, 22)
     ask.yes:SetPoint("BOTTOMRIGHT", ask, "BOTTOM", -4, 18)
-    ask.no = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.no = ns.Button(ask)
     ask.no:SetSize(110, 22)
     ask.no:SetPoint("BOTTOMLEFT", ask, "BOTTOM", 4, 18)
     ask.no:SetScript("OnClick", function() ask:Hide() end)
@@ -811,6 +781,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
   if event == "ADDON_LOADED" and ... == addonName then
     self:UnregisterEvent(event)
     LoadDB(FAADB)
+    ns.modern = db.modern
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent(event)
     ns.me = ns.FullName("player")

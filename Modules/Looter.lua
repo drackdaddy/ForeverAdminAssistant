@@ -31,23 +31,21 @@ local db = ns.db
 --   an instance starts a fresh session and leaving ends it; the Tracker saves
 --   its totals on the run (see Tracker.lua). Such a session is marked auto
 --   until it is reset.
--- Window: "Looter" (the button on its options tab, or a minimap click): where the session began, the totals, Start/Pause, Reset and
---   Menu, and the items looted, most valuable first (hover one for its
---   tooltip). It can be moved, resized and locked, its
---   background made more or less see-through and its text size picked (see
---   ns.Adjustable). Its menu puts the items below, right or left of the
---   totals, or hides them (lootItems); the button under the others hides them
---   and brings them back (lootShown). The two gold per hour lines are closed at
---   first; clicking one opens it to show its parts (lootOpen). It has a modern look (the flat style)
---   and a classic one (the game's dialog style and coin icons), picked with
---   lootModern in its menu or on the options tab; each is a window of its own,
---   built when first used. Built when first opened.
+-- Window: "Looter" (the button on its options tab, or a minimap click): where
+--   the session began, the totals, Start/Pause, Reset and Menu, and the items
+--   looted, most valuable first (hover one for its tooltip). It can be moved,
+--   resized and locked, its background made more or less see-through and its
+--   text size picked (see ns.Adjustable). Its menu puts the items below, right
+--   or left of the totals, or hides them (lootItems); the button under the
+--   others hides them and brings them back (lootShown). The two gold per hour
+--   lines are closed at first; clicking one opens it to show its parts
+--   (lootOpen). Built when first opened.
 -- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT,
 --   TRADE_SHOW, TRADE_ACCEPT_UPDATE, UI_INFO_MESSAGE (shared with the
 --   Tracker, which handles the trade ones), QUEST_TURNED_IN,
 --   PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PLAYER_INTERACTION_MANAGER_FRAME_HIDE
 -- SavedVariables: lootAH, lootAuto, lootTrades, lootAlpha, lootLocked, lootFontSize,
---   lootModern, lootOpen, lootItems, lootShown, lootWin, lootKeep, and lootSes, the session: { t (when it
+--   lootOpen, lootItems, lootShown, lootWin, lootKeep, and lootSes, the session: { t (when it
 --   began), place (the instance or zone it began in), me (character), on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
 --   copper), value (items, copper), vendor (the same items at vendor prices),
@@ -79,10 +77,9 @@ local STATS = {
 }
 local GREY, GOLD = "|cff9d9d9d", "|cffffd100"
 local ROW_GAP = 6 -- a line is this much higher than its text
--- A look's measures in px: the window's side margins (pad), its title bar
--- (head), under its content (foot), and its frame's edge (edge).
-local MODERN = { pad = 14, head = 32, foot = 22, edge = 1 }
-local CLASSIC = { pad = 22, head = 42, foot = 26, edge = 11 }
+-- px, set for the look in use when the window is built: its side margins, its
+-- title bar, and under its content.
+local PAD, HEAD, FOOT
 -- The window's size (width, height) when the items move to each place.
 local SIDE = { 590, 312 }
 -- The history panel's columns (see ns.SetCells), for its list and for one
@@ -94,8 +91,7 @@ local HIDDEN_W = 340 -- its width when items beside the totals are hidden; its h
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
-local win -- the window in the look in use
-local wins = {} -- the windows built, by look (MODERN, CLASSIC)
+local win
 local history -- the history panel (see ns.BuildLootHistory)
 local viewed -- the session of lootLog it shows; nil: the list of them
 
@@ -121,7 +117,7 @@ end
 -- minus sign.
 local function Money(copper)
   if copper == 0 then return "-" end
-  if not win.flat then return ns.Coins(copper, db.lootFontSize - 1) end
+  if not ns.modern then return ns.Coins(copper, db.lootFontSize - 1) end
   local n = math.abs(copper)
   local g, s, c = math.floor(n / 10000), math.floor(n / 100) % 100, n % 100
   local text = g > 0 and ("%d|cffffd100g|r %02d|cffb8b8b8s|r %02d|cffd0824ac|r"):format(g, s, c)
@@ -369,7 +365,6 @@ end
 -- still fits them. The window grows or shrinks with the totals.
 local function Arrange()
   local px, file = db.lootFontSize, GameFontHighlight:GetFont()
-  local PAD, HEAD, FOOT = win.look.pad, win.look.head, win.look.foot
   win.status:SetFont(file, px, "")
   win.empty:SetFont(file, px, "")
   win.list:GetView():SetElementExtent(px + ROW_GAP)
@@ -492,11 +487,6 @@ local function Menu(_, root)
   for _, o in ipairs(ns.LISTS.lootItems) do
     items:CreateRadio(o[2], function() return db.lootItems == o[1] end, function() PlaceItems(o[1]) end)
   end
-  root:CreateCheckbox("Modern look", function() return db.lootModern end, function()
-    db.lootModern = not db.lootModern
-    ns.RestyleLooter()
-    return MenuResponse.CloseAll -- the menu belongs to the window just hidden
-  end)
   ns.LookMenu(root, win, "loot", function()
     Arrange()
     Redraw(true)
@@ -537,7 +527,7 @@ end
 -- at the list.
 function ns.BuildLootHistory(panel)
   history = panel
-  history.back = CreateFrame("Button", nil, history, "UIPanelButtonTemplate")
+  history.back = ns.Button(history)
   history.back:SetSize(56, 20)
   history.back:SetPoint("TOPRIGHT", -36, -16)
   history.back:SetText("Back")
@@ -566,32 +556,28 @@ function ns.BuildLootHistory(panel)
   end)
 end
 
--- A line on parent in the window's look, 1 px high until resized; the caller
--- places it.
+-- A dividing line on parent, 1 px high until resized; the caller places it.
 local function Rule(parent)
   local rule = parent:CreateTexture(nil, "ARTWORK")
-  if win.flat then rule:SetColorTexture(0.4, 0.4, 0.4, 0.5) else rule:SetColorTexture(1, 0.82, 0, 0.35) end
+  ns.LineLook(rule)
   rule:SetHeight(1)
   return rule
 end
 
--- A button on parent in the window's look, 22 px high.
+-- A button on parent, 22 px high.
 local function Button(parent, text)
-  local b = win.flat and ns.FlatButton(parent) or CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.Button(parent)
   b:SetHeight(22)
   b:SetText(text)
   return b
 end
 
--- Builds the window in look (MODERN or CLASSIC).
-local function BuildWindow(look)
-  local flat = look == MODERN
-  local PAD, HEAD, edge = look.pad, look.head, look.edge
-  win = ns.Window(flat and "FAALooterFrame" or "FAALooterClassicFrame", db.lootWin.w, db.lootWin.h, "Looter", flat)
-  wins[look], win.look = win, look
+local function BuildWindow()
+  PAD, HEAD, FOOT = 22, 40, 26
+  if ns.modern then PAD, HEAD, FOOT = 14, 32, 22 end
+  win = ns.Window("FAALooterFrame", db.lootWin.w, db.lootWin.h, "Looter")
   ns.Adjustable(win, "loot", Menu)
-  -- The title bar's text is centered between the frame's edge and the line.
-  local middle = -(edge + HEAD) / 2
+  local middle = ns.modern and -16 or -24 -- of the title bar
   win.title:ClearAllPoints()
   win.title:SetPoint("LEFT", win, "TOPLEFT", PAD, middle)
   win.place = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -600,9 +586,6 @@ local function BuildWindow(look)
   win.place:SetJustifyH("RIGHT")
   win.place:SetWordWrap(false)
   win.place:SetTextColor(0.68, 0.68, 0.68)
-  local head = Rule(win)
-  head:SetPoint("TOPLEFT", edge, -HEAD)
-  head:SetPoint("TOPRIGHT", -edge, -HEAD)
 
   local totals = CreateFrame("Frame", nil, win)
   win.totals = totals
@@ -645,12 +628,11 @@ local function BuildWindow(look)
     PlaceItems(db.lootItems == "hide" and db.lootShown.place or "hide")
   end)
   -- The three buttons in a row share the width.
-  local toggle, menu = win.toggle, win.menu
   local function Fit()
     local each = (totals:GetWidth() - 2 * PAD - 16) / 3
-    toggle:SetWidth(each)
+    win.toggle:SetWidth(each)
     reset:SetWidth(each)
-    menu:SetWidth(each)
+    win.menu:SetWidth(each)
   end
   totals:SetScript("OnSizeChanged", Fit)
   totals:SetScript("OnShow", Fit)
@@ -674,33 +656,10 @@ local function BuildWindow(look)
   win:SetScript("OnHide", function() ticker:Cancel() end)
 end
 
--- Makes win the window in the look picked, at the saved place and size.
-local function PickWindow()
-  local look = db.lootModern and MODERN or CLASSIC
-  win = wins[look]
-  if not win then
-    BuildWindow(look)
-  else
-    win.Restore()
-    win.bottom = nil -- the saved size already fits the lines open now
-    Arrange()
-  end
-end
-
 -- Opens or closes the window.
 function ns.ToggleLooter()
-  if not win then PickWindow() end
+  if not win then BuildWindow() end
   win:SetShown(not win:IsShown())
-end
-
--- Switches the window to the look picked with lootModern; also used by the
--- Looter tab.
-function ns.RestyleLooter()
-  if not win then return end
-  local open = win:IsShown()
-  win:Hide()
-  PickWindow()
-  win:SetShown(open)
 end
 
 --------------------------------------------------------------------------------

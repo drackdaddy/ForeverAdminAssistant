@@ -587,10 +587,9 @@ function ns.BuildCooldowns()
   win:SetPoint(db.cdPos.point, UIParent, db.cdPos.point, db.cdPos.x, db.cdPos.y)
   win:SetFrameStrata("MEDIUM")
   win:SetClampedToScreen(true)
-  win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+  ns.BoxLook(win)
   win:SetBackdropColor(0, 0, 0, 0.7)
-  win:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
+  if ns.modern then win:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) else win:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9) end
   win:EnableMouse(true)
   win:SetMovable(true)
   win:RegisterForDrag("LeftButton")

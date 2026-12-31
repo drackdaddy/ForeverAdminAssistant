@@ -7,6 +7,7 @@
 ## SavedVariables: FAADB
 
 Core\Core.lua
+Core\Skin.lua
 Modules\Invites.lua
 Modules\MasterLoot.lua
 Modules\AutoRoles.lua

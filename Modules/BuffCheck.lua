@@ -627,16 +627,17 @@ function ns.BuildBuffCheck()
   page = ns.InspectionPage("buffs", "Buff Inspection", ROW_W + 54, 560, ns.OpenBuffCheck)
   -- The red or green ring just inside the window's border, under its X.
   ring = CreateFrame("Frame", nil, page, "BackdropTemplate")
-  ring:SetPoint("TOPLEFT", 11, -11)
-  ring:SetPoint("BOTTOMRIGHT", -11, 11)
+  local inset = ns.modern and 1 or 11
+  ring:SetPoint("TOPLEFT", inset, -inset)
+  ring:SetPoint("BOTTOMRIGHT", -inset, inset)
   ring:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 3 })
   local close = page:GetParent().close
   close:SetFrameLevel(ring:GetFrameLevel() + 1)
   -- "Compact view" checkbox at the top right: ticked shows the compact view.
   local toggleLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  toggleLabel:SetPoint("TOPRIGHT", -34, -18)
+  toggleLabel:SetPoint("TOPRIGHT", -34, ns.modern and -10 or -18)
   toggleLabel:SetText("Compact view")
-  toggle = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  toggle = ns.Check(page)
   toggle:SetSize(24, 24)
   toggle:SetPoint("RIGHT", toggleLabel, "LEFT", -2, 0)
   toggle:SetScript("OnClick", function(self)
@@ -745,12 +746,12 @@ function ns.BuildBuffCheck()
   compactOnly[#compactOnly + 1] = Label("Buffs", GRID_X, FLAT_Y)
   compactOnly[#compactOnly + 1] = Label("Missing", GRID_X + BAR_W + 16, FLAT_Y)
 
-  local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  local scroll = ns.Scroll(page)
   scroll:SetPoint("TOPLEFT", LEFT, TOP)
   scroll:SetPoint("BOTTOMRIGHT", -36, 48)
   -- Refresh: reads everyone's buffs again and asks FAA users for their
   -- durability, weapons and spec.
-  local refresh = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+  local refresh = ns.Button(page)
   refresh:SetSize(90, 22)
   refresh:SetPoint("BOTTOMRIGHT", -28, 18)
   refresh:SetText("Refresh")

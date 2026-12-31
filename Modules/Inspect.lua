@@ -332,7 +332,7 @@ function ns.BuildInspect()
       local line = page:CreateTexture(nil, "ARTWORK")
       line:SetPoint("TOPLEFT", 18 + x, -62)
       line:SetSize(w, 1)
-      line:SetColorTexture(1, 0.82, 0, 0.35)
+      ns.LineLook(line)
     end
   end
   Header("Name", NAME_X)
@@ -343,7 +343,7 @@ function ns.BuildInspect()
     j = j + g[2]
   end
 
-  scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  scroll = ns.Scroll(page)
   scroll:SetPoint("TOPLEFT", 18, -70)
   scroll:SetPoint("BOTTOMRIGHT", -36, 48)
   body = CreateFrame("Frame", nil, scroll)
@@ -403,7 +403,7 @@ function ns.BuildInspect()
   status:SetPoint("BOTTOMLEFT", 22, 24)
   status:SetPoint("RIGHT", -120, 0)
   status:SetJustifyH("LEFT")
-  local refresh = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+  local refresh = ns.Button(page)
   refresh:SetSize(90, 22)
   refresh:SetPoint("BOTTOMRIGHT", -28, 18)
   refresh:SetText("Refresh")

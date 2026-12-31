@@ -201,14 +201,11 @@ local function InitRow(row, e)
   Put(#COLUMNS, e.status, e.color)
 end
 
--- Makes the list on parent, in a frame with backdrop, and returns the frame
+-- Makes the list on parent, in a box, and returns the box
 -- for the options window to place. text: the font string that gets the counts.
-function ns.BuildVersions(parent, backdrop, text)
+function ns.BuildVersions(parent, text)
   summary = text
-  box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  box:SetBackdrop(backdrop)
-  box:SetBackdropColor(0, 0, 0, 0.5)
-  box:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+  box = ns.Box(parent)
   for _, c in ipairs(COLUMNS) do
     local title = ColumnText(box, c, "GameFontNormal")
     title:SetPoint("TOPLEFT", 8 + c[2], -10)

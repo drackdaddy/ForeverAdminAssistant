@@ -4,6 +4,8 @@ Raid admin tools for **World of Warcraft: Forever**.
 
 Open the options with `/faa` or the minimap icon. Notes, Visual Maps, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has the slash commands and the minimap icon, and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom right corner to make it larger or smaller (right-click it for normal size). Buttons at the top right open **Version Check**, the **Change Log** and **About** (what FAA does, the Discord link).
 
+**Modern look**, to the left of Version Check, gives all of FAA's windows and the marks bar a flat, dark look instead of the game's own frames and buttons. It is off by default, and changing it needs a reload, which FAA offers to do.
+
 The minimap icon has four clicks, and you pick what each one opens under **General**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
 ## Features at a glance
@@ -234,7 +236,7 @@ Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` 
 - **Gold per hour:** two lines, one from the vendor total and one from the Auctionator total, over the time counted. Paused time doesn't count. Click a line to open or close its breakdown: looted gold, prices, trades and total.
 - The window lists every item looted, most valuable first. Hover one for its tooltip.
 - **Loot history** (on the tab): opens your past sessions in a window beside the options: when and where each began, its time and total. Click one for its totals and items, right-click it to delete it. Sessions are saved on **Reset** and when a new instance starts one. The last 25 are kept, for all characters; change that on the tab.
-- **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals. **Hide looted items** shrinks the window to the totals; click it again to bring the items back. **Modern look**, there and on the tab, switches between the flat dark window and the classic one with the game's own frame.
+- **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals. **Hide looted items** shrinks the window to the totals; click it again to bring the items back.
 - Items aren't counted while a vendor, mail, bank, guild bank or auction house window is open, since what you buy or take out isn't loot.
 - **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item prices, trades, totals and gold per hour.
 
