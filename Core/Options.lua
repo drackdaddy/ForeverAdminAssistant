@@ -32,7 +32,7 @@ local db = ns.db
 --   pullSec, pullSound, buffWindow, buffOpen, buffClose, buffFood, buffFlask, buffElixir,
 --   buffWeapon, buffEither, buffElixirs, buffCustom, buffSets, amMarks, amModifier, amEnemies, amResetCombat, amResetIdle, amRules,
 --   cdOn, cdGroupOnly, cdLocked, cdCompact, cdTrack,
---   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootAH, lootAuto, lootKeep, logOn,
+--   itOn, itMsg, itLimit, itKeep, itStats, itStatHide, itReset, itTradeMsg, lootModern, lootAH, lootAuto, lootKeep, logOn,
 --   logDungeons, and Enemy Frames' (see EnemyFrames.lua)
 --------------------------------------------------------------------------------
 local WIDTH, HEIGHT, NAV_W, HEAD_H = 840, 640, 150, 40
@@ -2013,6 +2013,8 @@ function ns.BuildOptions()
     ns.BuildLootHistory(log)
     Action("Loot history", function() log:SetShown(not log:IsShown()) end)
     Heading("Settings")
+    Toggle("Modern look", "lootModern", ns.RestyleLooter)
+    Note("A flat, dark Looter window. Untick it for the classic look, with the game's own frame, buttons and coins.")
     Toggle("Value items at Auctionator prices", "lootAH", Nothing)
     Note("Counts an item at its Auctionator price when that's higher than the vendor price. Needs Auctionator."
       .. " Items that bind when picked up always count at the vendor price.")

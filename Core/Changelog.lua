@@ -13,6 +13,7 @@ ns.CHANGELOG = {
   { version = "2.7.2", date = "2026-12-31",
     added = {
       "Looter: a button on the window hides the looted items, which shrinks it to the totals, and shows them again at the size you had.",
+      "Looter: choose the modern look or the classic one, with the game's own frame, buttons and coin icons: \"Modern look\" on the Looter tab of /faa or in the window's Menu.",
     },
     changed = {
       "Looter: the window has a new look: a clean dark panel with thin gray lines, flat buttons, and larger lines for gold per hour, the totals and the session time.",

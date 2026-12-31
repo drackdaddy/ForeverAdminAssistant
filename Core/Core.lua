@@ -102,6 +102,7 @@ local defaults = {
   -- Looter (see Looter.lua for what lootSes and lootLog hold)
   lootAH = true, -- value items at their Auctionator price when it is higher than the vendor's
   lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
+  lootModern = true, -- its window's look: the flat style, or the game's dialog style
   lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
   lootItems = "below", -- where the window lists the items: a key of ns.LISTS.lootItems
   lootShown = { place = "below", w = 340, h = 500 }, -- lootItems and the window's size before the items were hidden
@@ -413,11 +414,16 @@ end
 -- settings with ns.LookMenu (the button is f.menu; in a flat window the caller
 -- sizes and places it). key is the start of the window's settings: key .. "Win"
 -- (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace() saves
--- its place and size after the caller changes them.
+-- its place and size after the caller changes them; f.Restore() applies the
+-- saved place, size, opacity and lock.
 function ns.Adjustable(f, key, Menu)
-  local place = db[key .. "Win"]
-  f:ClearAllPoints()
-  f:SetPoint(place.point, UIParent, place.point, place.x, place.y)
+  function f.Restore()
+    local place = db[key .. "Win"]
+    f:ClearAllPoints()
+    f:SetPoint(place.point, UIParent, place.point, place.x, place.y)
+    f:SetSize(place.w, place.h)
+    Look(f, key)
+  end
   function f.SavePlace()
     local point, _, _, x, y = f:GetPoint()
     db[key .. "Win"] = { point = point, x = x, y = y, w = f:GetWidth(), h = f:GetHeight() }
@@ -452,7 +458,7 @@ function ns.Adjustable(f, key, Menu)
   f.grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
   f.grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
   f.grip:SetScript("OnMouseUp", Stop)
-  Look(f, key)
+  f.Restore()
 end
 
 -- Lets the player scale window f, contents and all, by dragging a grip in its
