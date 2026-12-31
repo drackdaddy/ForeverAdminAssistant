@@ -338,17 +338,34 @@ function ns.GroupUnits()
   return units
 end
 
--- New movable window in the game's dialog style, size w x h with a title.
--- With a name, Escape closes it (UISpecialFrames holds frame names). Returns
--- the frame, hidden.
-function ns.Window(name, w, h, title)
+-- New button in the flat style: dark with a thin bronze edge. The caller sizes
+-- and places it.
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+function ns.FlatButton(parent, text)
+  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+  b:SetBackdropColor(0.11, 0.09, 0.07, 0.9)
+  b:SetBackdropBorderColor(0.42, 0.32, 0.18, 1)
+  b:SetHighlightTexture(WHITE)
+  b:GetHighlightTexture():SetVertexColor(1, 0.75, 0.35, 0.14)
+  b:SetNormalFontObject("GameFontHighlight")
+  b:SetText(text)
+  return b
+end
+
+-- New movable window in the game's dialog style, or the flat style (flat:
+-- true), size w x h with a title. With a name, Escape closes it
+-- (UISpecialFrames holds frame names). Returns the frame, hidden.
+function ns.Window(name, w, h, title, flat)
   local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
   f:SetSize(w, h)
   f:SetPoint("CENTER")
   f:SetFrameStrata("HIGH")
   f:SetToplevel(true)
   f:SetClampedToScreen(true)
-  f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
+  f.flat = flat
+  f:SetBackdrop(flat and { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
+    or { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
     edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
     insets = { left = 11, right = 11, top = 11, bottom = 11 } })
   f:EnableMouse(true)
@@ -359,10 +376,19 @@ function ns.Window(name, w, h, title)
   f:Hide()
   if name then tinsert(UISpecialFrames, name) end
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.title:SetText(title)
+  if flat then
+    f.title:SetPoint("TOPLEFT", 14, -10)
+    f.title:SetTextColor(0.9, 0.68, 0.36)
+    f.close = ns.FlatButton(f, "x")
+    f.close:SetSize(18, 18)
+    f.close:SetPoint("TOPRIGHT", -7, -7)
+    f.close:SetScript("OnClick", function() f:Hide() end)
+    return f
+  end
   f.title:SetPoint("TOPLEFT", 20, -18)
   f.title:SetPoint("RIGHT", -36, 0)
   f.title:SetJustifyH("LEFT")
-  f.title:SetText(title)
   f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   f.close:SetPoint("TOPRIGHT", -4, -4)
   return f
@@ -371,17 +397,23 @@ end
 -- Applies window f's opacity and lock settings (see ns.Adjustable).
 local function Look(f, key)
   local alpha = db[key .. "Alpha"]
-  f:SetBackdropColor(1, 1, 1, alpha)
-  f:SetBackdropBorderColor(1, 1, 1, alpha)
+  if f.flat then
+    f:SetBackdropColor(0.05, 0.042, 0.035, alpha)
+    f:SetBackdropBorderColor(0.55, 0.42, 0.24, alpha)
+  else
+    f:SetBackdropColor(1, 1, 1, alpha)
+    f:SetBackdropBorderColor(1, 1, 1, alpha)
+  end
   f.grip:SetShown(not db[key .. "Locked"])
 end
 
 -- Lets the player arrange window f (from ns.Window): drag it to move it, drag
 -- its corner to resize it (the caller sets the resize bounds), and a Menu
 -- button at the top right, filled by Menu(owner, root), which adds the look
--- settings with ns.LookMenu (the button is f.menu). key is the start of the window's settings: key ..
--- "Win" (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace()
--- saves its place and size after the caller changes them.
+-- settings with ns.LookMenu (the button is f.menu; in a flat window the caller
+-- sizes and places it). key is the start of the window's settings: key .. "Win"
+-- (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace() saves
+-- its place and size after the caller changes them.
 function ns.Adjustable(f, key, Menu)
   local place = db[key .. "Win"]
   f:ClearAllPoints()
@@ -400,18 +432,21 @@ function ns.Adjustable(f, key, Menu)
   f:SetScript("OnDragStop", Stop)
   f:SetResizable(true)
 
-  local menu = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  menu:SetSize(56, 20)
-  menu:SetPoint("TOPRIGHT", -32, -12)
-  menu:SetText("Menu")
+  local menu = f.flat and ns.FlatButton(f, "Menu") or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
-  f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
   f.menu = menu
+  if not f.flat then
+    menu:SetSize(56, 20)
+    menu:SetPoint("TOPRIGHT", -32, -12)
+    menu:SetText("Menu")
+    f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
+  end
 
   -- Hidden while locked.
+  local inset = f.flat and 3 or 8
   f.grip = CreateFrame("Button", nil, f)
   f.grip:SetSize(16, 16)
-  f.grip:SetPoint("BOTTOMRIGHT", -8, 8)
+  f.grip:SetPoint("BOTTOMRIGHT", -inset, inset)
   f.grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   f.grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
   f.grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")

@@ -2,6 +2,12 @@
 
 Changes in each version of FAA - Forever Admin Assistant, newest first. The same list is in game: **Change Log** at the top right of the options window (`/faa`).
 
+## 2.7.2 (2026-12-31)
+
+### Changed
+- Looter: the window has a new look: a clean dark panel with thin bronze lines, flat buttons, and larger lines for gold per hour, the totals and the session time.
+- Looter: the window shows where the session began at the top, amounts as 78g 47s 64c, and the session time to the second. Menu is now beside Reset.
+
 ## 2.7.1 (2026-12-29)
 
 ### Removed
