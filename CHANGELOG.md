@@ -14,6 +14,7 @@ Changes in each version of FAA - Forever Admin Assistant, newest first. The same
 
 ### Fixed
 - Options: notes under checkboxes no longer creep to the left, and the Looter tab's text is shorter.
+- Visual Maps: the thin lines across the maps, where two map pictures meet, are gone.
 
 ## 2.7.1 (2026-12-29)
 

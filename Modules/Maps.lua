@@ -433,12 +433,17 @@ local function NewCanvas(parent, edit)
           local t = Take(tiles, n, NewTile)
           -- Later pictures go over earlier ones; a layer has 16 levels at most.
           t:SetDrawLayer("ARTWORK", math.min(7, math.floor(n / 9) - 8))
-          -- Clear outside the picture: turned pictures leave their box's corners empty.
-          t:SetTexture(p[1], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+          -- Clamped, so a picture's edge isn't faded: that shows as lines where two meet.
+          t:SetTexture(p[1], "CLAMP", "CLAMP")
           t:SetSize(p[4] or info.size[1], p[5] or info.size[2])
           t:ClearAllPoints()
           t:SetPoint("TOPLEFT", map, "TOPLEFT", p[2], -p[3])
           if p[6] then t:SetTexCoord(unpack(p, 6)) else t:SetTexCoord(unpack(info.coords)) end
+          local turn = info.turn or 0
+          t:SetVertexOffset(UPPER_LEFT_VERTEX, turn, 0)
+          t:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, -turn)
+          t:SetVertexOffset(LOWER_RIGHT_VERTEX, -turn, 0)
+          t:SetVertexOffset(LOWER_LEFT_VERTEX, 0, turn)
         end
       end
       HideRest(tiles, n)

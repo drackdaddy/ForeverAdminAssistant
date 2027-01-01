@@ -21,6 +21,7 @@ ns.CHANGELOG = {
     },
     fixed = {
       "Options: notes under checkboxes no longer creep to the left, and the Looter tab's text is shorter.",
+      "Visual Maps: the thin lines across the maps, where two map pictures meet, are gone.",
     },
   },
   { version = "2.7.1", date = "2026-12-29",
