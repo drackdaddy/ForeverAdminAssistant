@@ -24,7 +24,8 @@ local db = ns.db
 -- change secure frames wait for combat to end where they are applied (see
 -- MarksBar.lua). The header reads the version from the TOC. Drag its bottom
 -- right corner to scale it (see ns.Scalable).
--- SavedVariables: optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
+-- Events: PLAYER_REGEN_DISABLED (closes the reload prompt)
+-- SavedVariables: modern, optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
 --   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
@@ -171,9 +172,39 @@ function ns.BuildOptions()
   HeadButton("About", "about", -40)
   HeadButton("Change Log", "changelog", -156)
   -- To their left, the look of all windows (see Skin.lua). It changes on the
-  -- next reload, which the game only lets the player do, not an addon; until
-  -- then the label says so.
+  -- next reload, which a window offers. Until then the label asks for it too,
+  -- as the window can't open in combat.
   do
+    -- The game doesn't let addons reload the UI, so Reload now is a secure
+    -- button: the player's click runs /reload. The game locks a window holding
+    -- one in combat, so it closes just before.
+    local prompt
+    local function Ask()
+      if not prompt then
+        prompt = ns.Window("FAAReloadPrompt", 340, 114, "FAA")
+        prompt:SetFrameStrata("DIALOG")
+        prompt.text = prompt:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        prompt.text:SetPoint("TOP", 0, -46)
+        local reload = ns.Button(prompt, "SecureActionButtonTemplate")
+        reload:SetSize(110, 22)
+        reload:SetPoint("BOTTOMRIGHT", prompt, "BOTTOM", -4, 18)
+        reload:SetText("Reload now")
+        reload:RegisterForClicks("AnyUp", "AnyDown")
+        reload:SetAttribute("type", "macro")
+        reload:SetAttribute("macrotext", "/reload")
+        local later = ns.Button(prompt)
+        later:SetSize(110, 22)
+        later:SetPoint("BOTTOMLEFT", prompt, "BOTTOM", 4, 18)
+        later:SetText("Later")
+        later:SetScript("OnClick", function() prompt:Hide() end)
+      end
+      prompt.text:SetText(("The %s look needs a reload of the UI."):format(db.modern and "modern" or "classic"))
+      prompt:Show()
+    end
+    ns.On("PLAYER_REGEN_DISABLED", function()
+      if prompt then prompt:Hide() end
+    end)
+
     local label = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("RIGHT", HeadButton("Version Check", "versions", -272), "LEFT", -12, 0)
     label:SetText("Modern look")
@@ -186,7 +217,8 @@ function ns.BuildOptions()
       db.modern = self:GetChecked()
       local changed = db.modern ~= ns.modern
       label:SetText(changed and "|cffffd100Type /reload|r" or "Modern look")
-      if changed then ns.Print(("Type /reload to switch to the %s look."):format(db.modern and "modern" or "classic")) end
+      if InCombatLockdown() then return end
+      if changed then Ask() elseif prompt then prompt:Hide() end
     end)
   end
 

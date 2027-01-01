@@ -12,7 +12,7 @@ local _, ns = ...
 ns.CHANGELOG = {
   { version = "2.7.2", date = "2026-12-31",
     added = {
-      "Modern look for all of FAA's windows and the marks bar: flat and dark, with thin gray lines. Tick Modern look at the top of the options window, left of Version Check, then type /reload. Off by default: the classic look stays unless you change it.",
+      "Modern look for all of FAA's windows and the marks bar: flat and dark, with thin gray lines. Tick Modern look at the top of the options window, left of Version Check, then click Reload now. Off by default: the classic look stays unless you change it.",
       "Looter: two gold per hour lines, one at vendor prices and one at auction prices. Click a line to open its breakdown: looted gold, item prices, trades and total. Both are closed at first.",
       "Looter: a button on the window hides the looted items, which shrinks it to the totals, and shows them again at the size you had.",
     },
