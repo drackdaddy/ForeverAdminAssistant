@@ -21,9 +21,9 @@ local _, ns = ...
 -- then those of the box around a picture, and its corners are turn yards from
 -- the box's, clockwise.
 ns.MAPS = {
-  -- The Barrow Deeps (pictures of 128 yards, a hair larger to close gaps left by rounding)
+  -- The Barrow Deeps
   barrow = { w = 1625, h = 1400,
-    size = { 128.02, 128.02 }, coords = { 0, 1, 1, 1, 0, 0, 1, 0 },
+    size = { 128, 128 }, coords = { 0, 1, 1, 1, 0, 0, 1, 0 },
     pieces = {
       { 8111735, 1264.1, 585.25 }, { 8111713, 1003.84, 835.14 }, { 8111724, 1003.87, 427.59 },
       { 8111731, 1131.87, 427.59 }, { 8415543, 1273, 172.56 }, { 8111349, 1076.81, 495.77 },
