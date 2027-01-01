@@ -170,7 +170,9 @@ function ns.BuildOptions()
   end
   HeadButton("About", "about", -40)
   HeadButton("Change Log", "changelog", -156)
-  -- To their left, the look of all windows (see Skin.lua).
+  -- To their left, the look of all windows (see Skin.lua). It changes on the
+  -- next reload, which the game only lets the player do, not an addon; until
+  -- then the label says so.
   do
     local label = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("RIGHT", HeadButton("Version Check", "versions", -272), "LEFT", -12, 0)
@@ -182,9 +184,9 @@ function ns.BuildOptions()
     look:SetChecked(db.modern)
     look:SetScript("OnClick", function(self)
       db.modern = self:GetChecked()
-      if db.modern == ns.modern then return end
-      ns.Confirm(("The %s look needs a reload of the UI."):format(db.modern and "modern" or "classic"), "Reload now",
-        "Later", ReloadUI)
+      local changed = db.modern ~= ns.modern
+      label:SetText(changed and "|cffffd100Type /reload|r" or "Modern look")
+      if changed then ns.Print(("Type /reload to switch to the %s look."):format(db.modern and "modern" or "classic")) end
     end)
   end
 

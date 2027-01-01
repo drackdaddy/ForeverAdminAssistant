@@ -4,7 +4,7 @@ Raid admin tools for **World of Warcraft: Forever**.
 
 Open the options with `/faa` or the minimap icon. Notes, Visual Maps, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has the slash commands and the minimap icon, and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom right corner to make it larger or smaller (right-click it for normal size). Buttons at the top right open **Version Check**, the **Change Log** and **About** (what FAA does, the Discord link).
 
-**Modern look**, to the left of Version Check, gives all of FAA's windows and the marks bar a flat, dark look instead of the game's own frames and buttons. It is off by default, and changing it needs a reload, which FAA offers to do.
+**Modern look**, to the left of Version Check, gives all of FAA's windows and the marks bar a flat, dark look instead of the game's own frames and buttons. It is off by default, and it changes when you type `/reload`.
 
 The minimap icon has four clicks, and you pick what each one opens under **General**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
