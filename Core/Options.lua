@@ -24,7 +24,8 @@ local db = ns.db
 -- change secure frames wait for combat to end where they are applied (see
 -- MarksBar.lua). The header reads the version from the TOC. Drag its bottom
 -- right corner to scale it (see ns.Scalable).
--- SavedVariables: optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
+-- Events: PLAYER_REGEN_DISABLED (closes the reload prompt)
+-- SavedVariables: modern, optScale, minimapOff, minimapLeft, minimapRight, minimapShiftLeft,
 --   minimapShiftRight, navFolded, inviteOn, inviteWords, inviteExact, inviteFrom,
 --   inviteRaid, acceptFrom, mlConvert, mlAuto, mlList, asstOn, asstRanks, asstList,
 --   tankOn, notes, barOn, barGroupOnly, barRaidOnly,
@@ -51,13 +52,6 @@ local ICON_GROUPS = {
 }
 local EMOJI = "Interface\\AddOns\\" .. addonName .. "\\Assets\\Emoji\\"
 
--- Border and background of the text boxes and lists.
-local BOX = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
-  insets = { left = 3, right = 3, top = 3, bottom = 3 } }
--- The game's dark dialog frame, for the window and its side panels.
-local DIALOG = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
-  edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
-  insets = { left = 11, right = 11, top = 11, bottom = 11 } }
 local opt, Select
 
 -- r, g, b (0 to 1) and alpha a (1 when nil) for one of COLORS.
@@ -84,6 +78,7 @@ function ns.OpenOptions(tab)
 end
 
 function ns.BuildOptions()
+  if ns.modern then COLORS.border, COLORS.active = "3a3a3a", "2e2e2e" end
   -- Named so Escape can close it (UISpecialFrames holds frame names).
   opt = CreateFrame("Frame", "FAAOptionsFrame", UIParent, "BackdropTemplate")
   opt:SetSize(WIDTH, HEIGHT)
@@ -91,7 +86,7 @@ function ns.BuildOptions()
   opt:SetFrameStrata("HIGH")
   opt:SetToplevel(true)
   opt:SetClampedToScreen(true)
-  opt:SetBackdrop(DIALOG)
+  ns.WindowLook(opt, ns.modern and 0.94 or 1)
   opt:EnableMouse(true)
   opt:SetMovable(true)
   opt:RegisterForDrag("LeftButton")
@@ -100,9 +95,9 @@ function ns.BuildOptions()
   opt:Hide()
   tinsert(UISpecialFrames, "FAAOptionsFrame")
   ns.Scalable(opt, "optScale")
-  local close = CreateFrame("Button", nil, opt, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", -2, -4)
-  local INSET = 11
+  local close = ns.CloseButton(opt)
+  close:SetPoint("TOPRIGHT", ns.modern and -11 or -2, ns.modern and -11 or -4)
+  local INSET = ns.modern and 1 or 11 -- the border's width
 
   -- Header: a band across the top with the logo in a circle ringed in violet,
   -- the name and the version (read from the TOC so it is only set in one place).
@@ -165,16 +160,67 @@ function ns.BuildOptions()
   for _, info in ipairs(TABS) do NewPage(info[1]) end
 
   -- Header button that opens page key, its right edge x px from the header's.
+  -- Returns it.
   local function HeadButton(text, key, x)
-    local b = CreateFrame("Button", nil, opt, "UIPanelButtonTemplate")
+    local b = ns.Button(opt)
     b:SetSize(110, 22)
     b:SetText(text)
     b:SetPoint("RIGHT", head, "RIGHT", x, 0)
     b:SetScript("OnClick", function() Select(key) end)
+    return b
   end
   HeadButton("About", "about", -40)
   HeadButton("Change Log", "changelog", -156)
-  HeadButton("Version Check", "versions", -272)
+  -- To their left, the look of all windows (see Skin.lua). It changes on the
+  -- next reload, which a window offers. Until then the label asks for it too,
+  -- as the window can't open in combat.
+  do
+    -- The game doesn't let addons reload the UI, so Reload now is a secure
+    -- button: the player's click runs /reload. The game locks a window holding
+    -- one in combat, so it closes just before.
+    local prompt
+    local function Ask()
+      if not prompt then
+        prompt = ns.Window("FAAReloadPrompt", 340, 114, "FAA")
+        prompt:SetFrameStrata("DIALOG")
+        prompt.text = prompt:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        prompt.text:SetPoint("TOP", 0, -46)
+        local reload = ns.Button(prompt, "SecureActionButtonTemplate")
+        reload:SetSize(110, 22)
+        reload:SetPoint("BOTTOMRIGHT", prompt, "BOTTOM", -4, 18)
+        reload:SetText("Reload now")
+        reload:RegisterForClicks("AnyUp", "AnyDown")
+        reload:SetAttribute("type", "macro")
+        reload:SetAttribute("macrotext", "/reload")
+        local later = ns.Button(prompt)
+        later:SetSize(110, 22)
+        later:SetPoint("BOTTOMLEFT", prompt, "BOTTOM", 4, 18)
+        later:SetText("Later")
+        later:SetScript("OnClick", function() prompt:Hide() end)
+      end
+      prompt.text:SetText(("The %s look needs a reload of the UI."):format(db.modern and "modern" or "classic"))
+      prompt:Show()
+    end
+    ns.On("PLAYER_REGEN_DISABLED", function()
+      if prompt then prompt:Hide() end
+    end)
+
+    local label = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("RIGHT", HeadButton("Version Check", "versions", -272), "LEFT", -12, 0)
+    label:SetText("Modern look")
+    local look = ns.Check(opt)
+    look:SetSize(24, 24)
+    look:SetPoint("RIGHT", label, "LEFT", -2, 0)
+    look:SetHitRectInsets(0, -80, 0, 0) -- its name is clickable too
+    look:SetChecked(db.modern)
+    look:SetScript("OnClick", function(self)
+      db.modern = self:GetChecked()
+      local changed = db.modern ~= ns.modern
+      label:SetText(changed and "|cffffd100Type /reload|r" or "Modern look")
+      if InCombatLockdown() then return end
+      if changed then Ask() elseif prompt then prompt:Hide() end
+    end)
+  end
 
   ------------------------------------------------------------------------------
   -- Page builders
@@ -196,11 +242,11 @@ function ns.BuildOptions()
     return left, right
   end
 
-  -- Anchors region under the previous one (gap pixels down, x pixels in). A
-  -- stretched region also reaches the page's right edge, so text wraps there.
+  -- Anchors region under the previous one (gap pixels down, x pixels in; the
+  -- previous one's own indent, if any, is taken off). A stretched region also reaches the page's right edge, so text wraps there.
   local function Place(region, gap, x, stretch)
     if prev then
-      region:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", x or 0, -gap)
+      region:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", (x or 0) - (prev.indent or 0), -gap)
     else
       region:SetPoint("TOPLEFT", 4, -4)
     end
@@ -219,7 +265,7 @@ function ns.BuildOptions()
     Place(fs, 18, 0, true)
     local rule = page:CreateTexture(nil, "ARTWORK")
     rule:SetHeight(1)
-    rule:SetColorTexture(RGB("accent", 0.35))
+    ns.LineLook(rule)
     Place(rule, 4, 0, true)
   end
 
@@ -300,13 +346,13 @@ function ns.BuildOptions()
     control.label:SetPoint("LEFT", control, "LEFT", LABEL_X - indent, 0)
     control.label:SetText(label)
     control:SetScript("OnShow", RefreshControls)
-    Place(control, 6, indent - (prev and prev.indent or 0))
+    Place(control, 6, indent)
     controls[#controls + 1] = control
   end
 
   -- Checkbox drawn from get(); set(checked) runs after a click.
   local function Check(label, get, set, disabled)
-    local cb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+    local cb = ns.Check(page)
     cb:SetSize(26, 26)
     function cb:Draw() self:SetChecked(get()) end
     cb:SetScript("OnClick", function(self)
@@ -336,7 +382,7 @@ function ns.BuildOptions()
     local value = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     value:SetWidth(30)
     local function StepButton(text, dir)
-      local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+      local b = ns.Button(page)
       b:SetSize(24, 22)
       b:SetText(text)
       b:SetScript("OnClick", function()
@@ -366,7 +412,7 @@ function ns.BuildOptions()
   local function Choice(label, key, apply, disabled, x, w)
     local ch = CreateFrame("Frame", nil, page)
     ch:SetSize(26, 26)
-    local dd = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+    local dd = ns.Dropdown(page)
     dd:SetWidth(w or 170)
     dd:SetupMenu(function(_, root)
       for _, o in ipairs(ns.LISTS[key]) do
@@ -390,7 +436,7 @@ function ns.BuildOptions()
   local function Input(label, get, set, disabled, x, w)
     local c = CreateFrame("Frame", nil, page)
     c:SetSize(26, 26)
-    local eb = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+    local eb = ns.Edit(page)
     eb:SetSize(w or 240, 20)
     eb:SetAutoFocus(false)
     eb:SetScript("OnEnterPressed", eb.ClearFocus)
@@ -412,12 +458,11 @@ function ns.BuildOptions()
 
   -- Button placed under the previous piece, lined up with the labels.
   local function Action(text, onClick, w)
-    local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    local b = ns.Button(page)
     b:SetSize(w or 200, 22)
     b:SetText(text)
     b:SetScript("OnClick", onClick)
-    b.indent = 0
-    Place(b, 10, prev and prev.indent and -prev.indent or 0)
+    Place(b, 10)
     return b
   end
 
@@ -436,12 +481,12 @@ function ns.BuildOptions()
   local function SidePanel(p, text)
     local panel = CreateFrame("Frame", nil, p, "BackdropTemplate")
     panel:SetSize(360, HEIGHT)
-    panel:SetPoint("TOPLEFT", opt, "TOPRIGHT", -4, 0)
-    panel:SetBackdrop(DIALOG)
+    panel:SetPoint("TOPLEFT", opt, "TOPRIGHT", ns.modern and 4 or -4, 0)
+    ns.WindowLook(panel, ns.modern and 0.94 or 1)
     panel:EnableMouse(true)
     panel:Hide()
     p:HookScript("OnHide", function() panel:Hide() end)
-    CreateFrame("Button", nil, panel, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -2, -4)
+    ns.CloseButton(panel):SetPoint("TOPRIGHT", ns.modern and -7 or -2, ns.modern and -7 or -4)
     local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     fs:SetPoint("TOPLEFT", 22, -20)
     fs:SetText(text)
@@ -453,11 +498,8 @@ function ns.BuildOptions()
   -- (text) runs on every change the player types. Returns the border frame
   -- (to place and size) and the edit box.
   local function MultiEdit(parent, onChange)
-    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    box:SetBackdrop(BOX)
-    box:SetBackdropColor(0, 0, 0, 0.5)
-    box:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
-    local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+    local box = ns.Box(parent)
+    local sf = ns.Scroll(box)
     sf:SetPoint("TOPLEFT", 8, -8)
     sf:SetPoint("BOTTOMRIGHT", -28, 8)
     local eb = CreateFrame("EditBox", nil, sf)
@@ -512,7 +554,7 @@ function ns.BuildOptions()
   -- puts it back, and clicking selects it all for Ctrl+C. The template's art
   -- reaches 6 px left of the box, hence the offsets.
   local DISCORD = "https://discord.gg/Xja4mR87Bk"
-  local link = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+  local link = ns.Edit(page)
   link:SetSize(240, 20)
   link:SetAutoFocus(false)
   link:SetText(DISCORD)
@@ -660,6 +702,7 @@ function ns.BuildOptions()
   rankButton:SetScript("OnShow", DrawRanks)
   Note("Names, one per line:")
   NameList("asstList", 90)
+  Action("Set raid assistants now", ns.SetAssistants)
 
   Heading("Main tanks")
   Toggle("Prompt to Set Main Tanks", "tankOn", ns.ApplyAutoRoles)
@@ -676,7 +719,7 @@ function ns.BuildOptions()
   local selected, filter -- the note being edited; the raid shown in the list (nil = all)
   local DrawList, LoadNote, DrawPreview
 
-  local filterDD = CreateFrame("DropdownButton", nil, P, "WowStyle1DropdownTemplate")
+  local filterDD = ns.Dropdown(P)
   filterDD:SetWidth(LIST_W)
   filterDD:SetPoint("TOPLEFT", 0, -2)
   filterDD:SetupMenu(function(_, root)
@@ -692,14 +735,11 @@ function ns.BuildOptions()
     end
   end)
 
-  local listBox = CreateFrame("Frame", nil, P, "BackdropTemplate")
-  listBox:SetBackdrop(BOX)
-  listBox:SetBackdropColor(0, 0, 0, 0.5)
-  listBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+  local listBox = ns.Box(P)
   listBox:SetPoint("TOPLEFT", 0, -34)
   listBox:SetPoint("BOTTOMLEFT", 0, 34)
   listBox:SetWidth(LIST_W)
-  local listScroll = CreateFrame("ScrollFrame", nil, listBox, "UIPanelScrollFrameTemplate")
+  local listScroll = ns.Scroll(listBox)
   listScroll:SetPoint("TOPLEFT", 6, -6)
   listScroll:SetPoint("BOTTOMRIGHT", -26, 6)
   local listBody = CreateFrame("Frame", nil, listScroll)
@@ -707,7 +747,7 @@ function ns.BuildOptions()
   listScroll:SetScrollChild(listBody)
   local listRows = {}
 
-  local newNote = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  local newNote = ns.Button(P)
   newNote:SetSize(LIST_W, 22)
   newNote:SetPoint("BOTTOMLEFT", 0, 4)
   newNote:SetText("New note")
@@ -721,7 +761,7 @@ function ns.BuildOptions()
     fs:SetText(text)
   end
   Label("Title", -6)
-  local titleBox = CreateFrame("EditBox", nil, P, "InputBoxTemplate")
+  local titleBox = ns.Edit(P)
   titleBox:SetHeight(20)
   titleBox:SetPoint("TOPLEFT", X + 50, -2)
   titleBox:SetPoint("RIGHT", P, "RIGHT", -4, 0)
@@ -729,13 +769,13 @@ function ns.BuildOptions()
   titleBox:SetScript("OnEnterPressed", titleBox.ClearFocus)
   titleBox:SetScript("OnEscapePressed", titleBox.ClearFocus)
   Label("Raid", -42)
-  local raidBox = CreateFrame("EditBox", nil, P, "InputBoxTemplate")
+  local raidBox = ns.Edit(P)
   raidBox:SetSize(170, 20)
   raidBox:SetPoint("TOPLEFT", X + 50, -38)
   raidBox:SetAutoFocus(false)
   raidBox:SetScript("OnEnterPressed", raidBox.ClearFocus)
   raidBox:SetScript("OnEscapePressed", raidBox.ClearFocus)
-  local raidMenu = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  local raidMenu = ns.Button(P)
   raidMenu:SetSize(70, 22)
   raidMenu:SetPoint("LEFT", raidBox, "RIGHT", 8, 0)
   raidMenu:SetText("Raids")
@@ -748,7 +788,7 @@ function ns.BuildOptions()
   -- The one map that opens with the note. A flat list: the box then shows the
   -- picked boss by itself.
   Label("Map", -78)
-  local mapDD = CreateFrame("DropdownButton", nil, P, "WowStyle1DropdownTemplate")
+  local mapDD = ns.Dropdown(P)
   mapDD:SetWidth(220)
   mapDD:SetPoint("TOPLEFT", X + 45, -72)
   mapDD:SetupMenu(function(_, root)
@@ -773,14 +813,14 @@ function ns.BuildOptions()
   mapHint:SetText("Opens with the note, and is sent with it")
   mapHint:SetTextColor(RGB("muted"))
   local TOOLBAR_Y = -108
-  local helpButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  local helpButton = ns.Button(P)
   helpButton:SetSize(70, 22)
   helpButton:SetPoint("TOPRIGHT", P, "TOPRIGHT", 0, TOOLBAR_Y)
   helpButton:SetText("Help")
   local previewLabel = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   previewLabel:SetPoint("RIGHT", helpButton, "LEFT", -16, 0)
   previewLabel:SetText("Preview")
-  local preview = CreateFrame("CheckButton", nil, P, "UICheckButtonTemplate")
+  local preview = ns.Check(P)
   preview:SetSize(26, 26)
   preview:SetPoint("RIGHT", previewLabel, "LEFT", -2, 0)
 
@@ -884,7 +924,7 @@ function ns.BuildOptions()
     n.text, n.time = editor:GetText(), time()
     if db.noteShown == selected then ns.DrawNotes() end
   end
-  local membersButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  local membersButton = ns.Button(P)
   membersButton:SetSize(110, 22)
   membersButton:SetPoint("TOPLEFT", X + 88, TOOLBAR_Y)
   membersButton:SetText("Raid members")
@@ -903,7 +943,7 @@ function ns.BuildOptions()
       end
     end)
   end)
-  local iconsButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  local iconsButton = ns.Button(P)
   iconsButton:SetSize(80, 22)
   iconsButton:SetPoint("TOPLEFT", X, TOOLBAR_Y)
   iconsButton:SetText("Icons")
@@ -919,13 +959,10 @@ function ns.BuildOptions()
     end)
   end)
 
-  local previewBox = CreateFrame("Frame", nil, P, "BackdropTemplate")
-  previewBox:SetBackdrop(BOX)
-  previewBox:SetBackdropColor(0, 0, 0, 0.5)
-  previewBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+  local previewBox = ns.Box(P)
   previewBox:SetAllPoints(editBox)
   previewBox:Hide()
-  local previewScroll = CreateFrame("ScrollFrame", nil, previewBox, "UIPanelScrollFrameTemplate")
+  local previewScroll = ns.Scroll(previewBox)
   previewScroll:SetPoint("TOPLEFT", 8, -8)
   previewScroll:SetPoint("BOTTOMRIGHT", -28, 8)
   local previewBody = CreateFrame("Frame", nil, previewScroll)
@@ -934,7 +971,7 @@ function ns.BuildOptions()
 
   -- Bottom rows: show, share and delete; send to one player.
   local function Button(text, w, point, x, y)
-    local b = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+    local b = ns.Button(P)
     b:SetSize(w, 22)
     b:SetPoint(point, P, "BOTTOMLEFT", x, y)
     b:SetText(text)
@@ -946,13 +983,13 @@ function ns.BuildOptions()
   local sendLabel = P:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   sendLabel:SetPoint("BOTTOMLEFT", X, 10)
   sendLabel:SetText("Send to")
-  local nameBox = CreateFrame("EditBox", nil, P, "InputBoxTemplate")
+  local nameBox = ns.Edit(P)
   nameBox:SetSize(150, 20)
   nameBox:SetPoint("LEFT", sendLabel, "RIGHT", 12, 0)
   nameBox:SetAutoFocus(false)
   nameBox:SetScript("OnEnterPressed", nameBox.ClearFocus)
   nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
-  local sendButton = CreateFrame("Button", nil, P, "UIPanelButtonTemplate")
+  local sendButton = ns.Button(P)
   sendButton:SetSize(70, 22)
   sendButton:SetPoint("LEFT", nameBox, "RIGHT", 6, 0)
   sendButton:SetText("Send")
@@ -1098,7 +1135,7 @@ function ns.BuildOptions()
   ------------------------------------------------------------------------------
   pages.maps:SetScript("OnShow", function(self)
     self:SetScript("OnShow", nil)
-    ns.BuildMapsPage(self, BOX, SidePanel, Recipient)
+    ns.BuildMapsPage(self, SidePanel, Recipient)
   end)
 
   ------------------------------------------------------------------------------
@@ -1124,21 +1161,18 @@ function ns.BuildOptions()
       .. " right: press Ctrl+C to copy them. To import, paste them into the box and click " .. Key("Import")
       .. ". An imported note replaces yours with the same title; an imported map replaces yours for that boss.")
 
-    local listBox = CreateFrame("Frame", nil, IO, "BackdropTemplate")
-    listBox:SetBackdrop(BOX)
-    listBox:SetBackdropColor(0, 0, 0, 0.5)
-    listBox:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.8)
+    local listBox = ns.Box(IO)
     listBox:SetPoint("TOPLEFT", 0, -102)
     listBox:SetPoint("BOTTOMLEFT", 0, 62)
     listBox:SetWidth(IO_W)
-    local listScroll = CreateFrame("ScrollFrame", nil, listBox, "UIPanelScrollFrameTemplate")
+    local listScroll = ns.Scroll(listBox)
     listScroll:SetPoint("TOPLEFT", 6, -6)
     listScroll:SetPoint("BOTTOMRIGHT", -26, 6)
     local listBody = CreateFrame("Frame", nil, listScroll)
     listBody:SetSize(IO_W - 32, 1)
     listScroll:SetScrollChild(listBody)
 
-    local showDD = CreateFrame("DropdownButton", nil, IO, "WowStyle1DropdownTemplate")
+    local showDD = ns.Dropdown(IO)
     showDD:SetWidth(IO_W)
     showDD:SetPoint("TOPLEFT", 0, -70)
     showDD:SetupMenu(function(_, root)
@@ -1175,7 +1209,7 @@ function ns.BuildOptions()
         local id = item[1]
         local r = pickRows[i]
         if not r then
-          r = CreateFrame("CheckButton", nil, listBody, "UICheckButtonTemplate")
+          r = ns.Check(listBody)
           r:SetSize(ROW, ROW)
           r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
           r:SetHitRectInsets(0, -(IO_W - 32 - ROW), 0, 0) -- its name is clickable too
@@ -1217,7 +1251,7 @@ function ns.BuildOptions()
     end
 
     local function IOButton(label, point, x, y, onClick)
-      local b = CreateFrame("Button", nil, IO, "UIPanelButtonTemplate")
+      local b = ns.Button(IO)
       b:SetSize(122, 22)
       b:SetPoint(point, x, y)
       b:SetText(label)
@@ -1343,7 +1377,7 @@ function ns.BuildOptions()
     Note("It fades out this long after a ready check ends. 0 keeps it open.")
     -- Buttons opening each tab, side by side.
     local buffButton = Action("Buff Inspection", ns.OpenBuffCheck, 145)
-    local gearButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    local gearButton = ns.Button(page)
     gearButton:SetSize(145, 22)
     gearButton:SetPoint("LEFT", buffButton, "RIGHT", 8, 0)
     gearButton:SetText("Gear Inspection")
@@ -1386,13 +1420,13 @@ function ns.BuildOptions()
     local sendTo = sendRow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     sendTo:SetPoint("LEFT")
     sendTo:SetText("Send to")
-    local sendName = CreateFrame("EditBox", nil, sendRow, "InputBoxTemplate")
+    local sendName = ns.Edit(sendRow)
     sendName:SetSize(150, 20)
     sendName:SetPoint("LEFT", sendTo, "RIGHT", 12, 0)
     sendName:SetAutoFocus(false)
     sendName:SetScript("OnEnterPressed", sendName.ClearFocus)
     sendName:SetScript("OnEscapePressed", sendName.ClearFocus)
-    local sendSets = CreateFrame("Button", nil, sendRow, "UIPanelButtonTemplate")
+    local sendSets = ns.Button(sendRow)
     sendSets:SetSize(70, 22)
     sendSets:SetPoint("LEFT", sendName, "RIGHT", 6, 0)
     sendSets:SetText("Send")
@@ -1438,7 +1472,7 @@ function ns.BuildOptions()
     local ticks, dropdowns = {}, {}
     -- Clear buttons over the note at the panel's bottom (placed below).
     local function ClearButton(text)
-      local b = CreateFrame("Button", nil, setPanel, "UIPanelButtonTemplate")
+      local b = ns.Button(setPanel)
       b:SetSize(150, 22)
       b:SetText(text)
       return b
@@ -1484,7 +1518,7 @@ function ns.BuildOptions()
       local label = setPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
       label:SetPoint("TOPLEFT", 24, y - 6)
       label:SetText(text)
-      local dd = CreateFrame("DropdownButton", nil, setPanel, "WowStyle1DropdownTemplate")
+      local dd = ns.Dropdown(setPanel)
       dd:SetWidth(230)
       dd:SetPoint("TOPLEFT", 90, y)
       dd:SetupMenu(function(_, root)
@@ -1531,7 +1565,7 @@ function ns.BuildOptions()
     clearSet:SetPoint("BOTTOMLEFT", setNote, "TOPLEFT", 0, 10)
     clearAll:SetPoint("LEFT", clearSet, "RIGHT", 8, 0)
 
-    local scroll = CreateFrame("ScrollFrame", nil, setPanel, "UIPanelScrollFrameTemplate")
+    local scroll = ns.Scroll(setPanel)
     scroll:SetPoint("TOPLEFT", 18, -142)
     scroll:SetPoint("RIGHT", -40, 0)
     scroll:SetPoint("BOTTOM", clearSet, "TOP", 0, 10)
@@ -1544,7 +1578,7 @@ function ns.BuildOptions()
       head:SetText(kind[2])
       y = y - 26
       for _, c in ipairs(ns.CONSUMABLES[kind[1]]) do
-        local tick = CreateFrame("CheckButton", nil, list, "UICheckButtonTemplate")
+        local tick = ns.Check(list)
         tick:SetSize(24, 24)
         tick:SetPoint("TOPLEFT", 2, y)
         tick:SetHitRectInsets(0, -260, 0, 0) -- the icon and name are clickable too
@@ -1602,7 +1636,7 @@ function ns.BuildOptions()
     Place(row, r == 0 and 6 or 2, 0, true)
     for c = 1, r < 2 and 3 or 2 do
       local m = ns.MARK_ORDER[r * 3 + c]
-      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+      local cb = ns.Check(row)
       cb:SetSize(24, 24)
       cb:SetPoint("LEFT", (c - 1) * 100 - 4, 0)
       cb:SetScript("OnShow", function(self) self:SetChecked(db.amMarks[m]) end)
@@ -1654,7 +1688,7 @@ function ns.BuildOptions()
     headRule:SetHeight(1)
     headRule:SetPoint("TOPLEFT", 20, -68)
     headRule:SetPoint("TOPRIGHT", -20, -68)
-    headRule:SetColorTexture(RGB("accent", 0.35))
+    ns.LineLook(headRule)
 
     local fixedNote = fixedPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fixedNote:SetPoint("BOTTOMLEFT", 22, 20)
@@ -1664,12 +1698,12 @@ function ns.BuildOptions()
     fixedNote:SetTextColor(RGB("muted"))
     fixedNote:SetText("Type the name as the game shows it (any letter case). Names are read out of combat, so"
       .. " mark these before the pull.")
-    local add = CreateFrame("Button", nil, fixedPanel, "UIPanelButtonTemplate")
+    local add = ns.Button(fixedPanel)
     add:SetSize(120, 22)
     add:SetPoint("BOTTOMLEFT", fixedNote, "TOPLEFT", 0, 10)
     add:SetText("Add target")
 
-    local scroll = CreateFrame("ScrollFrame", nil, fixedPanel, "UIPanelScrollFrameTemplate")
+    local scroll = ns.Scroll(fixedPanel)
     scroll:SetPoint("TOPLEFT", 18, -74)
     scroll:SetPoint("RIGHT", -40, 0)
     scroll:SetPoint("BOTTOM", add, "TOP", 0, 10)
@@ -1696,7 +1730,7 @@ function ns.BuildOptions()
       local row = CreateFrame("Frame", nil, list)
       row:SetSize(300, ROW_H)
       row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-      row.name = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+      row.name = ns.Edit(row)
       row.name:SetSize(160, 20)
       row.name:SetPoint("LEFT", 6, 0)
       row.name:SetAutoFocus(false)
@@ -1708,7 +1742,7 @@ function ns.BuildOptions()
           SaveFixed()
         end
       end)
-      row.mark = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
+      row.mark = ns.Dropdown(row)
       row.mark:SetWidth(100)
       row.mark:SetPoint("LEFT", 172, 0)
       row.mark:SetupMenu(function(_, root)
@@ -1719,7 +1753,7 @@ function ns.BuildOptions()
           end)
         end
       end)
-      local remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
+      local remove = ns.CloseButton(row)
       remove:SetSize(24, 24)
       remove:SetPoint("LEFT", row.mark, "RIGHT", 2, 0)
       remove:SetScript("OnClick", function()
@@ -1793,7 +1827,7 @@ function ns.BuildOptions()
       local row = CreateFrame("Frame", nil, page)
       row:SetHeight(24)
       Place(row, i == 1 and 6 or 0, 0, true)
-      local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+      local cb = ns.Check(row)
       cb:SetSize(24, 24)
       cb:SetPoint("LEFT", -4, 0)
       cb:SetScript("OnShow", function(self) self:SetChecked(db.cdTrack[e.key]) end)
@@ -2014,17 +2048,15 @@ function ns.BuildOptions()
     Action("Loot history", function() log:SetShown(not log:IsShown()) end)
     Heading("Settings")
     Toggle("Value items at Auctionator prices", "lootAH", Nothing)
-    Note("Counts an item at its Auctionator price when that's higher than the vendor price. Needs Auctionator."
-      .. " Items that bind when picked up always count at the vendor price.")
+    Note("Uses an item's Auctionator price when it's higher than the vendor price. Needs Auctionator.")
     Toggle("Count trades", "lootTrades", Nothing)
-    Note("While a session is counting, money and items you get in a trade add to the totals, and what you give"
-      .. " away subtracts from them.")
+    Note("What you get in trades while counting adds to the totals; what you give away subtracts.")
     Toggle("Start and end with each instance", "lootAuto", Nothing, function() return not db.itOn end)
-    Note("Needs Instance Tracker on. Entering an instance starts a fresh session and moves the one you had to"
-      .. " the history; leaving ends it. Its totals are saved on the run: click the run in the Instance Tracker.")
+    Note("Needs Instance Tracker on. Entering starts a fresh session, leaving ends it. The run's details show its"
+      .. " totals.")
     Stepper("Sessions to keep", "lootKeep", 5, 100, 5, Nothing, nil, 220)
-    Note("A session is saved when you click Reset or a new instance starts one. Loot history lists them, for all"
-      .. " characters. Past this many, the oldest are deleted when the next is saved.")
+    Note("Saved on Reset and when a new instance starts one, for all characters. Past this many, the oldest are"
+      .. " deleted.")
 
     Begin(right)
     Heading("What it counts")
@@ -2034,14 +2066,13 @@ function ns.BuildOptions()
       Key("Vendor price") .. ": what the items you loot or get from quests sell for at a vendor. Crafted items"
         .. " don't count.",
       Key("Auctionator price") .. ": the same items at their Auctionator price, or the vendor price when that's"
-        .. " higher.",
+        .. " higher. Items that bind when picked up count at the vendor price.",
       Key("Trades") .. ": what you got minus what you gave, with Count trades on.",
       Key("Vendor total") .. ": looted gold plus the vendor price of your items, and trades.",
       Key("Auctionator total") .. ": looted gold plus the Auctionator price of your items, and trades.",
       Key("Paused windows") .. ": items aren't counted while a vendor, mail, bank, guild bank or auction house"
         .. " window is open, since what you buy or take out isn't loot.",
-      Key("Per hour") .. ": the Auctionator total over the time counted, or the vendor total without Auctionator."
-        .. " Paused time doesn't count.",
+      Key("Gold per hour") .. ": the vendor and Auctionator totals over the time counted. Paused time doesn't count.",
     })
     Heading("Credits")
     Text("Counts the way MoneyLooter by Will0w7 does (MIT license).")
@@ -2071,7 +2102,7 @@ function ns.BuildOptions()
     Begin(NewPage("versions"))
     Heading("Versions in your group")
     local counts = Text("")
-    local versions = ns.BuildVersions(page, BOX, counts)
+    local versions = ns.BuildVersions(page, counts)
     Place(versions, 8, 0, true)
     versions:SetPoint("BOTTOM", 0, 56)
     local note = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -2091,7 +2122,7 @@ function ns.BuildOptions()
   ------------------------------------------------------------------------------
   local log = NewPage("changelog")
   local SECTIONS = { { "added", "New" }, { "changed", "Changed" }, { "removed", "Removed" }, { "fixed", "Fixed" } }
-  local scroll = CreateFrame("ScrollFrame", nil, log, "UIPanelScrollFrameTemplate")
+  local scroll = ns.Scroll(log)
   scroll:SetPoint("TOPLEFT")
   scroll:SetPoint("BOTTOMRIGHT", -26, 0)
   local body = CreateFrame("Frame", nil, scroll)
@@ -2159,7 +2190,11 @@ function ns.BuildOptions()
     for name, r in pairs(groups) do
       local folded = db.navFolded[name] or false
       r:Mark(folded and openGroup == name)
-      r.fold:SetTexture("Interface\\Buttons\\UI-" .. (folded and "Plus" or "Minus") .. "Button-Up")
+      if ns.modern then
+        r.fold:SetText(folded and "+" or "-")
+      else
+        r.fold:SetTexture("Interface\\Buttons\\UI-" .. (folded and "Plus" or "Minus") .. "Button-Up")
+      end
     end
   end
 
@@ -2213,7 +2248,8 @@ function ns.BuildOptions()
         db.navFolded[name] = not db.navFolded[name] or nil
         DrawNav()
       end)
-      group.fold = group:CreateTexture(nil, "ARTWORK")
+      group.fold = ns.modern and group:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+        or group:CreateTexture(nil, "ARTWORK")
       group.fold:SetSize(14, 14)
       group.fold:SetPoint("RIGHT", -8, 0)
       groups[name] = group

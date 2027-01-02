@@ -65,7 +65,9 @@ local WORLD = {
 -- The world marker beside each TARGETS icon (same symbol), in bar order.
 local WORLD_ORDER = { 5, 6, 3, 2, 7, 1, 4, 8 }
 local WHITE = "Interface\\Buttons\\WHITE8X8"
-local LINE = { 0.35, 0.29, 0.16 } -- panel edge and dividers
+-- Colors, set for the look in use when the bar is built: the panel's edge and
+-- dividers, the group buttons, and the rule between TARGET and GROUND.
+local LINE, BUTTON, RULE
 local bar, grip, pull, pullEntry, rule, logo, logoLine, buttonsLine
 local waiting -- a change waits for combat to end
 local visibility -- the visibility state driver now set (see SetVisibility)
@@ -168,7 +170,7 @@ local function Layout()
       y = Columns(Buttons(y))
     end
     h = y + PAD
-    rule:SetGradient("VERTICAL", CreateColor(1, 0.82, 0, 0.05), CreateColor(1, 0.82, 0, 0.45))
+    rule:SetGradient("VERTICAL", CreateColor(RULE[1], RULE[2], RULE[3], 0.05), CreateColor(RULE[1], RULE[2], RULE[3], 0.45))
   else
     -- The group buttons and the rule start after the labels (or at the edge).
     local left, tilesX = compact and PAD or LABELS_X, compact and PAD or TILES_X
@@ -204,7 +206,7 @@ local function Layout()
     w, h = right + PAD, y + PAD
     At(logo, "TOPLEFT", PAD, h / 2 - 23)
     At(logoLine, "TOPLEFT", LABELS_X - 10, PAD, 1, h - 2 * PAD)
-    rule:SetGradient("HORIZONTAL", CreateColor(1, 0.82, 0, 0.45), CreateColor(1, 0.82, 0, 0.05))
+    rule:SetGradient("HORIZONTAL", CreateColor(RULE[1], RULE[2], RULE[3], 0.45), CreateColor(RULE[1], RULE[2], RULE[3], 0.05))
   end
   bar:SetSize(w, h)
 end
@@ -258,11 +260,11 @@ local function Action(key, text, narrow)
   local entry = { key, b, text, narrow }
   actions[#actions + 1] = entry
   b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  b:SetBackdropColor(0.12, 0.1, 0.06, 1)
+  b:SetBackdropColor(BUTTON[1], BUTTON[2], BUTTON[3], 1)
   b:SetBackdropBorderColor(LINE[1], LINE[2], LINE[3], 1)
   b:SetHighlightTexture(WHITE)
-  b:GetHighlightTexture():SetVertexColor(1, 0.82, 0, 0.12)
-  b:SetNormalFontObject("GameFontNormalSmall")
+  b:GetHighlightTexture():SetVertexColor(RULE[1], RULE[2], RULE[3], 0.12)
+  b:SetNormalFontObject(ns.modern and "GameFontHighlightSmall" or "GameFontNormalSmall")
   b:SetText(text)
   return b, entry
 end
@@ -322,6 +324,8 @@ function ns.RefreshMarksBar()
 end
 
 function ns.BuildMarksBar()
+  LINE, BUTTON, RULE = { 0.35, 0.29, 0.16 }, { 0.12, 0.1, 0.06 }, { 1, 0.82, 0 }
+  if ns.modern then LINE, BUTTON, RULE = { 0.32, 0.32, 0.32 }, { 0.1, 0.1, 0.1 }, { 1, 1, 1 } end
   bar = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate, BackdropTemplate")
   bar:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
   bar:SetBackdropColor(0.04, 0.04, 0.04, 0.88)

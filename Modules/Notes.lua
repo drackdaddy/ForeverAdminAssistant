@@ -437,14 +437,14 @@ function ns.BuildNotes()
   win:SetScript("OnSizeChanged", ns.DrawNotes)
 
   -- Closes and opens the shown note's map; hidden when it has none.
-  win.map = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  win.map = ns.Button(win)
   win.map:SetSize(46, 20)
   win.map:SetPoint("RIGHT", win.menu, "LEFT", -2, 0)
   win.map:SetText("Map")
   win.map:SetScript("OnClick", function() ns.ToggleNoteMap(db.notes[db.noteShown]) end)
   win.title:SetPoint("RIGHT", win.map, "LEFT", -6, 0)
 
-  scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+  scroll = ns.Scroll(win)
   scroll:SetPoint("TOPLEFT", 18, -40)
   scroll:SetPoint("BOTTOMRIGHT", -34, 18)
   body = CreateFrame("Frame", nil, scroll)

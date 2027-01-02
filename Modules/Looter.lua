@@ -23,8 +23,7 @@ local db = ns.db
 --   vendor, mail, bank, guild bank or auction house window is open, items
 --   aren't counted, as what you buy or take out isn't loot.
 -- Totals: one with the items at their vendor prices, one with Auctionator's
---   (both add the gold and trades). Gold per hour uses the Auctionator total,
---   or the vendor total without Auctionator's prices.
+--   (both add the gold and trades), and gold per hour for each.
 -- Trades: with lootTrades on, the money and items you get in a trade add to
 --   the totals and those you give subtract from them. The Tracker reads the
 --   trades (see Tracker.lua).
@@ -32,18 +31,21 @@ local db = ns.db
 --   an instance starts a fresh session and leaving ends it; the Tracker saves
 --   its totals on the run (see Tracker.lua). Such a session is marked auto
 --   until it is reset.
--- Window: "Looter" (the button on its options tab, or a minimap click): the
---   totals, Start/Pause and Reset, and the items looted, most valuable first
---   (hover one for its tooltip). It can be moved, resized and locked, its
---   background made more or less see-through and its text size picked (see
---   ns.Adjustable). Its menu puts the items below, right or left of the
---   totals, or hides them (lootItems). Built when first opened.
+-- Window: "Looter" (the button on its options tab, or a minimap click): where
+--   the session began, the totals, Start/Pause, Reset and Menu, and the items
+--   looted, most valuable first (hover one for its tooltip). It can be moved,
+--   resized and locked, its background made more or less see-through and its
+--   text size picked (see ns.Adjustable). Its menu puts the items below, right
+--   or left of the totals, or hides them (lootItems); the button under the
+--   others hides them and brings them back (lootShown). The two gold per hour
+--   lines are closed at first; clicking one opens it to show its parts
+--   (lootOpen). Built when first opened.
 -- Events (only while counting): CHAT_MSG_LOOT, CHAT_MSG_MONEY, PLAYER_LOGOUT,
 --   TRADE_SHOW, TRADE_ACCEPT_UPDATE, UI_INFO_MESSAGE (shared with the
 --   Tracker, which handles the trade ones), QUEST_TURNED_IN,
 --   PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PLAYER_INTERACTION_MANAGER_FRAME_HIDE
 -- SavedVariables: lootAH, lootAuto, lootTrades, lootAlpha, lootLocked, lootFontSize,
---   lootItems, lootWin, lootKeep, and lootSes, the session: { t (when it
+--   lootOpen, lootItems, lootShown, lootWin, lootKeep, and lootSes, the session: { t (when it
 --   began), place (the instance or zone it began in), me (character), on
 --   (counting), auto (started with an instance), secs (counted), money (gold,
 --   copper), value (items, copper), vendor (the same items at vendor prices),
@@ -64,18 +66,28 @@ local PAUSE = {
   [Enum.PlayerInteractionType.Banker] = true, [Enum.PlayerInteractionType.GuildBanker] = true,
   [Enum.PlayerInteractionType.Auctioneer] = true,
 }
-local STATS = { "Time", "Looted gold", "Vendor price", "Auctionator price", "Trades",
-  "Vendor total", "Auctionator total", "Per hour" }
-local TOTALS = { [6] = true, [7] = true } -- the totals' places in STATS
+-- The window's lines. fold: clicking it shows or hides the lines that are part
+-- of it, which are smaller and set in (a key of lootOpen).
+local STATS = {
+  { "Vendor gold per hour", fold = "vendor" }, { "Looted gold", part = "vendor" }, { "Vendor price", part = "vendor" },
+  { "Trades", part = "vendor" }, { "Vendor total", part = "vendor" },
+  { "Auction gold per hour", fold = "auction" }, { "Looted gold", part = "auction" },
+  { "Auctionator price", part = "auction" }, { "Trades", part = "auction" }, { "Auctionator total", part = "auction" },
+  { "Session time" },
+}
 local GREY, GOLD = "|cff9d9d9d", "|cffffd100"
 local ROW_GAP = 6 -- a line is this much higher than its text
+-- px, set for the look in use when the window is built: its side margins, its
+-- title bar, and under its content.
+local PAD, HEAD, FOOT
 -- The window's size (width, height) when the items move to each place.
-local SIDE = { 560, 278 }
+local SIDE = { 590, 312 }
 -- The history panel's columns (see ns.SetCells), for its list and for one
 -- session.
 local SESSION_COLUMNS = { { nil, 78 }, { nil, 112 }, { nil, 46, true }, { nil, 100, true } }
 local DETAIL_COLUMNS = { { nil, 238 }, { nil, 110, true } }
-local SIZES = { below = { 340, 474 }, right = SIDE, left = SIDE, hide = { 340, 266 } }
+local SIZES = { below = { 340, 400 }, right = SIDE, left = SIDE }
+local HIDDEN_W = 340 -- its width when items beside the totals are hidden; its height then fits the totals
 
 local since -- when counting time was last added up (GetTime), while counting
 local paused -- a PAUSE window is open
@@ -100,20 +112,37 @@ local function Auction()
   return db.lootAH and Auctionator and Auctionator.API and Auctionator.API.v1
 end
 
+-- Copper as text for the window: "78g 47s 64c" without leading zero coins, or
+-- with coin icons in the classic look; "-" when there is none. A loss has a red
+-- minus sign.
+local function Money(copper)
+  if copper == 0 then return "-" end
+  if not ns.modern then return ns.Coins(copper, db.lootFontSize - 1) end
+  local n = math.abs(copper)
+  local g, s, c = math.floor(n / 10000), math.floor(n / 100) % 100, n % 100
+  local text = g > 0 and ("%d|cffffd100g|r %02d|cffb8b8b8s|r %02d|cffd0824ac|r"):format(g, s, c)
+    or s > 0 and ("%d|cffb8b8b8s|r %02d|cffd0824ac|r"):format(s, c)
+    or ("%d|cffd0824ac|r"):format(c)
+  return copper > 0 and text or "|cffff4040-|r" .. text
+end
+
 -- Fills the window's totals and its buttons from the session.
 local function Draw()
   local s = db.lootSes
   AddTime()
-  local coin, auction = db.lootFontSize - 1, Auction()
+  local auction, sec = Auction(), math.floor(s.secs)
   local vendorTotal, auctionTotal = s.money + s.vendor + s.vendorTrades, s.money + s.value + s.trades
-  local values = { ns.Duration(s.secs), ns.Coins(s.money, coin), ns.Coins(s.vendor, coin),
-    auction and ns.Coins(s.value, coin) or "-", ns.Coins(auction and s.trades or s.vendorTrades, coin),
-    ns.Coins(vendorTotal, coin), auction and ns.Coins(auctionTotal, coin) or "-",
-    s.secs >= 60 and ns.Coins(math.floor((auction and auctionTotal or vendorTotal) / s.secs * 3600), coin) or "-" }
+  local function PerHour(total) return s.secs >= 60 and Money(math.floor(total / s.secs * 3600)) or "-" end
+  local values = {
+    PerHour(vendorTotal), Money(s.money), Money(s.vendor), Money(s.vendorTrades), Money(vendorTotal),
+    auction and PerHour(auctionTotal) or "-", Money(s.money), auction and Money(s.value) or "-",
+    auction and Money(s.trades) or "-", auction and Money(auctionTotal) or "-",
+    ("%02d:%02d:%02d"):format(math.floor(sec / 3600), math.floor(sec / 60) % 60, sec % 60) }
   for i, fs in ipairs(win.stats) do fs:SetText(values[i]) end
   win.toggle:SetText(s.on and "Pause" or s.secs > 0 and "Resume" or "Start")
+  win.place:SetText(s.place or "")
   win.status:SetText(not s.on and GREY .. "Not counting.|r"
-    or paused and GREY .. "Items aren't counted while this window is open.|r"
+    or paused and GREY .. "Items on hold while this window is open.|r"
     or s.auto and "Counting this instance." or "Counting.")
 end
 
@@ -328,56 +357,127 @@ local function InitRow(row, data)
   row.item:SetFont(file, px, "")
   row.worth:SetFont(file, px, "")
   row.item:SetText(ItemText(data, px + 2))
-  row.worth:SetText(ns.Coins(data.worth, px - 1))
+  row.worth:SetText(Money(data.worth))
 end
 
--- Applies the text size and the items' place: fonts, line spacing, where the
--- totals and the items go, and the smallest window that still fits them
--- (growing it if needed).
+-- Applies the text size, the lines opened and the items' place: fonts, line
+-- spacing, where the totals and the items go, and the smallest window that
+-- still fits them. The window grows or shrinks with the totals.
 local function Arrange()
   local px, file = db.lootFontSize, GameFontHighlight:GetFont()
-  for i, value in ipairs(win.stats) do
-    local y = -42 - (i - 1) * (px + ROW_GAP)
-    value:SetFont(file, px, "")
-    value:SetPoint("TOPRIGHT", -24, y)
-    value.label:SetFont(file, px, "")
-    value.label:SetPoint("TOPLEFT", 22, y)
-  end
   win.status:SetFont(file, px, "")
   win.empty:SetFont(file, px, "")
   win.list:GetView():SetElementExtent(px + ROW_GAP)
+  local y = HEAD + px + 16 -- down from the window's top
+  win.statusRule:SetPoint("TOPLEFT", PAD, -y)
+  win.statusRule:SetPoint("TOPRIGHT", -PAD, -y)
+  y = y + 9
+  for i, value in ipairs(win.stats) do
+    local stat = STATS[i]
+    local main, shown = not stat.part, not stat.part or db.lootOpen[stat.part] or false
+    local size = main and px + 1 or px - 1
+    value:SetShown(shown)
+    value.label:SetShown(shown)
+    if shown then
+      value:SetFont(file, size, "")
+      value:SetPoint("TOPRIGHT", -PAD, -y)
+      value.label:SetFont(file, size, "")
+      value.label:SetPoint("TOPLEFT", main and PAD or PAD + 12, -y)
+      if stat.fold then
+        value.label:SetText(stat[1] .. GREY .. (db.lootOpen[stat.fold] and " [-]|r" or " [+]|r"))
+        value.fold:SetPoint("TOPLEFT", PAD - 4, 3 - y)
+        value.fold:SetPoint("TOPRIGHT", 4 - PAD, 3 - y)
+        value.fold:SetHeight(size + 6)
+      end
+      y = y + size + (main and ROW_GAP + 2 or ROW_GAP)
+    end
+  end
+  win.toggle:SetPoint("TOPLEFT", PAD, -y - 4)
+  win.hide:SetText(db.lootItems == "hide" and "Show looted items" or "Hide looted items")
+  y = y + 54 -- the bottom of the buttons
+  local grown = y - (win.bottom or y)
+  win.bottom = y
 
-  local place, totals, items = db.lootItems, win.totals, win.items
-  local totalsW = math.max(250, px * 18)
-  local w, h = totalsW, 122 + px * 12
+  local place, totals, items, rule = db.lootItems, win.totals, win.items, win.rule
+  local beside = place == "right" or place == "left"
+  local totalsW = math.max(270, px * 22 - 10) + 2 * PAD
+  local w, h = totalsW, y + FOOT
   totals:ClearAllPoints()
   items:ClearAllPoints()
+  rule:ClearAllPoints()
   if place == "right" then
     totals:SetPoint("TOPLEFT")
     totals:SetPoint("BOTTOMLEFT")
-    items:SetPoint("TOPLEFT", totals, "TOPRIGHT", 0, -42)
-    items:SetPoint("BOTTOMRIGHT", win, -34, 26)
+    items:SetPoint("TOPLEFT", totals, "TOPRIGHT", PAD - 4, -HEAD - 8)
+    items:SetPoint("BOTTOMRIGHT", win, -PAD - 12, FOOT)
+    rule:SetPoint("TOP", totals, "TOPRIGHT", 0, -HEAD - 8)
+    rule:SetPoint("BOTTOM", totals, "BOTTOMRIGHT", 0, FOOT)
   elseif place == "left" then
     totals:SetPoint("TOPRIGHT")
     totals:SetPoint("BOTTOMRIGHT")
-    items:SetPoint("TOPLEFT", win, 18, -42)
-    items:SetPoint("BOTTOMRIGHT", totals, "BOTTOMLEFT", -16, 26)
+    items:SetPoint("TOPLEFT", PAD - 4, -HEAD - 8)
+    items:SetPoint("BOTTOMRIGHT", totals, "BOTTOMLEFT", -24, FOOT)
+    rule:SetPoint("TOP", totals, "TOPLEFT", 0, -HEAD - 8)
+    rule:SetPoint("BOTTOM", totals, "BOTTOMLEFT", 0, FOOT)
   else
     totals:SetAllPoints()
-    items:SetPoint("TOPLEFT", win.toggle, "BOTTOMLEFT", 0, -14)
-    items:SetPoint("BOTTOMRIGHT", win, -34, 26)
+    items:SetPoint("TOPLEFT", PAD - 4, -y - 18)
+    items:SetPoint("BOTTOMRIGHT", -PAD - 12, FOOT)
+    rule:SetPoint("TOPLEFT", win, PAD, -y - 10)
+    rule:SetPoint("TOPRIGHT", win, -PAD, -y - 10)
   end
-  if place == "right" or place == "left" then
+  if beside then
     totals:SetWidth(totalsW)
+    rule:SetWidth(1)
     w = totalsW + px * 16
-  elseif place == "below" then
-    h = 182 + px * 11
+  else
+    rule:SetHeight(1)
+    if place == "below" then h = y + 18 + 3 * (px + ROW_GAP) + FOOT end
   end
   items:SetShown(place ~= "hide")
-  win.rule:SetShown(place == "below")
-  win:SetResizeBounds(w, h, 1200, 1200)
-  win:SetSize(math.max(w, win:GetWidth()), math.max(h, win:GetHeight()))
+  win:SetResizeBounds(w, h, 1200, place == "hide" and h or 1200)
+  win:SetSize(math.max(w, win:GetWidth()), place == "hide" and h or math.max(h, win:GetHeight() + grown))
+  if place == "hide" then db.lootShown.h = db.lootShown.h + grown end
   win.SavePlace()
+end
+
+-- Anchors the window by its top corner on the totals' side (right: the right
+-- one), so the totals stay where they are when its size changes.
+local function Pin(right)
+  local top = win:GetTop() - UIParent:GetTop()
+  local x = right and win:GetRight() - UIParent:GetRight() or win:GetLeft() - UIParent:GetLeft()
+  local corner = right and "TOPRIGHT" or "TOPLEFT"
+  win:ClearAllPoints()
+  win:SetPoint(corner, UIParent, corner, x, top)
+end
+
+-- Shows or hides the parts of a gold per hour line (a key of lootOpen).
+local function Fold(key)
+  db.lootOpen[key] = not db.lootOpen[key] or nil
+  Pin(db.lootItems == "left")
+  Arrange()
+end
+
+-- Puts the items at place (a key of ns.LISTS.lootItems) and gives the window a
+-- size to match: hiding them shrinks it, and showing them again where they
+-- were restores its size.
+local function PlaceItems(place)
+  local old, shown = db.lootItems, db.lootShown
+  if place == old then return end
+  local w, h = win:GetWidth(), win:GetHeight()
+  if place == "hide" then
+    db.lootShown = { place = old, w = w, h = h }
+    w = old == "below" and w or HIDDEN_W
+  elseif old == "hide" and shown.place == place then
+    w, h = shown.w, shown.h
+  elseif SIZES[place] ~= SIZES[old] then -- right and left share a size
+    w, h = SIZES[place][1], SIZES[place][2]
+  end
+  Pin(place == "left" or old == "left")
+  win:SetSize(w, h)
+  db.lootItems = place
+  Arrange()
+  Redraw(true)
 end
 
 -- The window's menu: where the items go, opacity, text size and lock.
@@ -385,14 +485,7 @@ local function Menu(_, root)
   root:CreateTitle("Looter")
   local items = root:CreateButton("Items looted")
   for _, o in ipairs(ns.LISTS.lootItems) do
-    items:CreateRadio(o[2], function() return db.lootItems == o[1] end, function()
-      local size = SIZES[o[1]]
-      -- Right and left share a size, so swapping them keeps the player's own.
-      if size ~= SIZES[db.lootItems] then win:SetSize(size[1], size[2]) end
-      db.lootItems = o[1]
-      Arrange()
-      Redraw(true)
-    end)
+    items:CreateRadio(o[2], function() return db.lootItems == o[1] end, function() PlaceItems(o[1]) end)
   end
   ns.LookMenu(root, win, "loot", function()
     Arrange()
@@ -434,7 +527,7 @@ end
 -- at the list.
 function ns.BuildLootHistory(panel)
   history = panel
-  history.back = CreateFrame("Button", nil, history, "UIPanelButtonTemplate")
+  history.back = ns.Button(history)
   history.back:SetSize(56, 20)
   history.back:SetPoint("TOPRIGHT", -36, -16)
   history.back:SetText("Back")
@@ -463,43 +556,91 @@ function ns.BuildLootHistory(panel)
   end)
 end
 
+-- A dividing line on parent, 1 px high until resized; the caller places it.
+local function Rule(parent)
+  local rule = parent:CreateTexture(nil, "ARTWORK")
+  ns.LineLook(rule)
+  rule:SetHeight(1)
+  return rule
+end
+
+-- A button on parent, 22 px high.
+local function Button(parent, text)
+  local b = ns.Button(parent)
+  b:SetHeight(22)
+  b:SetText(text)
+  return b
+end
+
 local function BuildWindow()
+  PAD, HEAD, FOOT = 22, 40, 26
+  if ns.modern then PAD, HEAD, FOOT = 14, 32, 22 end
   win = ns.Window("FAALooterFrame", db.lootWin.w, db.lootWin.h, "Looter")
   ns.Adjustable(win, "loot", Menu)
+  local middle = ns.modern and -16 or -24 -- of the title bar
+  win.title:ClearAllPoints()
+  win.title:SetPoint("LEFT", win, "TOPLEFT", PAD, middle)
+  win.place = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  win.place:SetPoint("LEFT", win.title, "RIGHT", 12, 0)
+  win.place:SetPoint("RIGHT", win, "TOPRIGHT", -PAD - 20, middle)
+  win.place:SetJustifyH("RIGHT")
+  win.place:SetWordWrap(false)
+  win.place:SetTextColor(0.68, 0.68, 0.68)
+
   local totals = CreateFrame("Frame", nil, win)
   win.totals = totals
+  win.status = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  win.status:SetPoint("TOPLEFT", PAD, -HEAD - 8)
+  win.status:SetPoint("RIGHT", -PAD, 0)
+  win.status:SetJustifyH("LEFT")
+  win.status:SetWordWrap(false)
+  win.statusRule = Rule(totals)
   win.stats = {}
-  for i, name in ipairs(STATS) do
-    local value = totals:CreateFontString(nil, "OVERLAY", TOTALS[i] and "GameFontNormal" or "GameFontHighlight")
+  for i, stat in ipairs(STATS) do
+    local value = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     value.label = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    value.label:SetText(GREY .. name .. "|r")
+    value.label:SetText(stat[1] .. ":")
+    if stat.part then value.label:SetTextColor(0.68, 0.68, 0.68) end
+    if stat.fold then
+      value.fold = CreateFrame("Button", nil, totals)
+      value.fold:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+      value.fold:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+      value.fold:SetScript("OnClick", function() Fold(stat.fold) end)
+    end
     win.stats[i] = value
   end
-  win.status = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  win.status:SetPoint("TOPLEFT", win.stats[#STATS].label, "BOTTOMLEFT", 0, -10)
-  win.status:SetPoint("RIGHT", -22, 0)
-  win.status:SetJustifyH("LEFT")
 
-  win.toggle = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
-  win.toggle:SetSize(100, 22)
-  win.toggle:SetPoint("TOPLEFT", win.status, "BOTTOMLEFT", -4, -6)
+  win.toggle = Button(totals, "Start")
   win.toggle:SetScript("OnClick", function() Count(not db.lootSes.on) end)
-  local reset = CreateFrame("Button", nil, totals, "UIPanelButtonTemplate")
-  reset:SetSize(100, 22)
+  local reset = Button(totals, RESET)
   reset:SetPoint("LEFT", win.toggle, "RIGHT", 8, 0)
-  reset:SetText(RESET)
   reset:SetScript("OnClick", function()
     ns.Confirm("Save this Looter session in the history and start a new one?", RESET, CANCEL, function() Clear(nil) end)
   end)
+  win.menu:SetParent(totals)
+  win.menu:ClearAllPoints()
+  win.menu:SetHeight(22)
+  win.menu:SetPoint("LEFT", reset, "RIGHT", 8, 0)
+  win.hide = Button(totals, "")
+  win.hide:SetPoint("TOPLEFT", win.toggle, "BOTTOMLEFT", 0, -6)
+  win.hide:SetPoint("TOPRIGHT", win.menu, "BOTTOMRIGHT", 0, -6)
+  win.hide:SetScript("OnClick", function()
+    PlaceItems(db.lootItems == "hide" and db.lootShown.place or "hide")
+  end)
+  -- The three buttons in a row share the width.
+  local function Fit()
+    local each = (totals:GetWidth() - 2 * PAD - 16) / 3
+    win.toggle:SetWidth(each)
+    reset:SetWidth(each)
+    win.menu:SetWidth(each)
+  end
+  totals:SetScript("OnSizeChanged", Fit)
+  totals:SetScript("OnShow", Fit)
 
   win.items = CreateFrame("Frame", nil, win)
   win.list = ns.List(win.items, db.lootFontSize + ROW_GAP, "Frame", InitRow)
   win.list:SetAllPoints()
-  win.rule = win.items:CreateTexture(nil, "ARTWORK")
-  win.rule:SetPoint("BOTTOMLEFT", win.items, "TOPLEFT", 0, 5)
-  win.rule:SetPoint("BOTTOMRIGHT", win.items, "TOPRIGHT", 16, 5)
-  win.rule:SetHeight(1)
-  win.rule:SetColorTexture(1, 0.82, 0, 0.35)
+  win.rule = Rule(win.items)
   win.empty = win.items:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   win.empty:SetPoint("CENTER")
   win.empty:SetText("No items looted yet.")

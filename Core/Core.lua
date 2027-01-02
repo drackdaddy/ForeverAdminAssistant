@@ -13,7 +13,7 @@
   (Versions), a raid cooldown
   tracker (Cooldowns), a log of runs, characters and trades (Tracker), a
   session gold tracker (Looter), a list of the enemies you fight
-  (EnemyFrames), a minimap icon (Minimap) and the options window (Options).
+  (EnemyFrames), a minimap icon (Minimap), the windows' look (Skin) and the options window (Options).
 
   Forever runs the Midnight (12.x) UI engine and its addon restrictions. FAA
   never reads secret values (whispers whose text or sender is secret are
@@ -44,6 +44,7 @@ local defaults = {
   minimapOff = false, minimapAngle = 200, -- minimap icon; angle in degrees, counterclockwise from the right
   minimapLeft = "options", minimapRight = "notes", -- what each click on it opens (a key of WINDOWS)
   minimapShiftLeft = "options", minimapShiftRight = "tracker",
+  modern = false, -- the windows' look: flat and dark, or the game's own (see Skin.lua)
   optScale = 1, inspScale = 1, -- size of the options and Inspection windows (1: normal)
   navFolded = {}, -- the options sidebar's groups that are folded up: [name] = true
   -- Invites
@@ -104,7 +105,9 @@ local defaults = {
   lootAuto = false, -- start and end a session with each instance (with the Instance Tracker on)
   lootAlpha = 0.85, lootLocked = false, lootFontSize = 12, -- its window, like the notes window's
   lootItems = "below", -- where the window lists the items: a key of ns.LISTS.lootItems
-  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 474 },
+  lootOpen = {}, -- the gold per hour lines opened up to show their parts: vendor, auction = true
+  lootShown = { place = "below", w = 340, h = 400 }, -- lootItems and the window's size before the items were hidden
+  lootWin = { point = "CENTER", x = 0, y = 0, w = 340, h = 400 },
   lootTrades = false, -- count what you trade away and get in trades
   lootSes = { on = false, secs = 0, money = 0, value = 0, vendor = 0, trades = 0, vendorTrades = 0, items = {} },
   lootLog = {}, lootKeep = 25, -- the history, and how many sessions it keeps
@@ -338,9 +341,9 @@ function ns.GroupUnits()
   return units
 end
 
--- New movable window in the game's dialog style, size w x h with a title.
--- With a name, Escape closes it (UISpecialFrames holds frame names). Returns
--- the frame, hidden.
+-- New movable window in the look in use (see Skin.lua), size w x h with a
+-- title. With a name, Escape closes it (UISpecialFrames holds frame names).
+-- Returns the frame, hidden.
 function ns.Window(name, w, h, title)
   local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
   f:SetSize(w, h)
@@ -348,9 +351,7 @@ function ns.Window(name, w, h, title)
   f:SetFrameStrata("HIGH")
   f:SetToplevel(true)
   f:SetClampedToScreen(true)
-  f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", tile = true, tileSize = 32,
-    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
-    insets = { left = 11, right = 11, top = 11, bottom = 11 } })
+  ns.WindowLook(f, ns.modern and 0.94 or 1)
   f:EnableMouse(true)
   f:SetMovable(true)
   f:RegisterForDrag("LeftButton")
@@ -359,29 +360,38 @@ function ns.Window(name, w, h, title)
   f:Hide()
   if name then tinsert(UISpecialFrames, name) end
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.title:SetPoint("TOPLEFT", 20, -18)
   f.title:SetPoint("RIGHT", -36, 0)
   f.title:SetJustifyH("LEFT")
   f.title:SetText(title)
-  f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  f.close:SetPoint("TOPRIGHT", -4, -4)
+  f.close = ns.CloseButton(f)
+  if ns.modern then
+    f.title:SetPoint("TOPLEFT", 14, -10)
+    f.close:SetPoint("TOPRIGHT", -7, -7)
+    local rule = f:CreateTexture(nil, "ARTWORK") -- under the title bar
+    rule:SetPoint("TOPLEFT", 1, -32)
+    rule:SetPoint("TOPRIGHT", -1, -32)
+    rule:SetHeight(1)
+    ns.LineLook(rule)
+  else
+    f.title:SetPoint("TOPLEFT", 20, -18)
+    f.close:SetPoint("TOPRIGHT", -4, -4)
+  end
   return f
 end
 
 -- Applies window f's opacity and lock settings (see ns.Adjustable).
 local function Look(f, key)
-  local alpha = db[key .. "Alpha"]
-  f:SetBackdropColor(1, 1, 1, alpha)
-  f:SetBackdropBorderColor(1, 1, 1, alpha)
+  ns.WindowAlpha(f, db[key .. "Alpha"])
   f.grip:SetShown(not db[key .. "Locked"])
 end
 
 -- Lets the player arrange window f (from ns.Window): drag it to move it, drag
 -- its corner to resize it (the caller sets the resize bounds), and a Menu
 -- button at the top right, filled by Menu(owner, root), which adds the look
--- settings with ns.LookMenu (the button is f.menu). key is the start of the window's settings: key ..
--- "Win" (its place and size), "Alpha", "Locked" and "FontSize". f.SavePlace()
--- saves its place and size after the caller changes them.
+-- settings with ns.LookMenu (the button is f.menu). key is the start of the
+-- window's settings: key .. "Win" (its place and size), "Alpha", "Locked" and
+-- "FontSize". f.SavePlace() saves its place and size after the caller changes
+-- them.
 function ns.Adjustable(f, key, Menu)
   local place = db[key .. "Win"]
   f:ClearAllPoints()
@@ -400,18 +410,19 @@ function ns.Adjustable(f, key, Menu)
   f:SetScript("OnDragStop", Stop)
   f:SetResizable(true)
 
-  local menu = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  local menu = ns.Button(f)
   menu:SetSize(56, 20)
-  menu:SetPoint("TOPRIGHT", -32, -12)
+  menu:SetPoint("TOPRIGHT", -32, ns.modern and -6 or -12)
   menu:SetText("Menu")
   menu:SetScript("OnClick", function(self) MenuUtil.CreateContextMenu(self, Menu) end)
   f.title:SetPoint("RIGHT", menu, "LEFT", -6, 0)
   f.menu = menu
 
   -- Hidden while locked.
+  local inset = ns.modern and 3 or 8
   f.grip = CreateFrame("Button", nil, f)
   f.grip:SetSize(16, 16)
-  f.grip:SetPoint("BOTTOMRIGHT", -8, 8)
+  f.grip:SetPoint("BOTTOMRIGHT", -inset, inset)
   f.grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   f.grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
   f.grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
@@ -432,7 +443,8 @@ function ns.Scalable(f, key)
   end
   local grip = CreateFrame("Button", nil, f)
   grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", -8, 8)
+  local inset = ns.modern and 3 or 8
+  grip:SetPoint("BOTTOMRIGHT", -inset, inset)
   grip:SetFrameLevel(f:GetFrameLevel() + 20) -- over the window's pages
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
@@ -569,10 +581,10 @@ function ns.Confirm(text, yesText, noText, onYes, onNo)
     ask.text = ask:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     ask.text:SetPoint("TOPLEFT", 20, -44)
     ask.text:SetPoint("RIGHT", -20, 0)
-    ask.yes = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.yes = ns.Button(ask)
     ask.yes:SetSize(110, 22)
     ask.yes:SetPoint("BOTTOMRIGHT", ask, "BOTTOM", -4, 18)
-    ask.no = CreateFrame("Button", nil, ask, "UIPanelButtonTemplate")
+    ask.no = ns.Button(ask)
     ask.no:SetSize(110, 22)
     ask.no:SetPoint("BOTTOMLEFT", ask, "BOTTOM", 4, 18)
     ask.no:SetScript("OnClick", function() ask:Hide() end)
@@ -769,6 +781,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
   if event == "ADDON_LOADED" and ... == addonName then
     self:UnregisterEvent(event)
     LoadDB(FAADB)
+    ns.modern = db.modern
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent(event)
     ns.me = ns.FullName("player")

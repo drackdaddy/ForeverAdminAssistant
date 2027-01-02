@@ -4,6 +4,8 @@ Raid admin tools for **World of Warcraft: Forever**.
 
 Open the options with `/faa` or the minimap icon. Notes, Visual Maps, Invites, Auto Set, Inspection, Cooldowns, Logging and Import/Export are under **Raid Tools** in the sidebar. **General** has the slash commands and the minimap icon, and **Enemy Frames** has **General** and **Config**; click a group to fold it up. Drag the window's bottom right corner to make it larger or smaller (right-click it for normal size). Buttons at the top right open **Version Check**, the **Change Log** and **About** (what FAA does, the Discord link).
 
+**Modern look**, to the left of Version Check, gives all of FAA's windows and the marks bar a flat, dark look instead of the game's own frames and buttons. It is off by default, and it changes after a reload, which FAA offers when you tick it.
+
 The minimap icon has four clicks, and you pick what each one opens under **General**: left-click (options), right-click (notes), Shift + left-click (options) and Shift + right-click (Instance Tracker).
 
 ## Features at a glance
@@ -36,7 +38,7 @@ While you lead a raid, FAA can hand out roles for you. It only adds roles, never
 
 - **Auto Enable Master Loot:** switches loot to Master Looter when your party becomes a raid.
 - **Auto Set Master Looter:** gives master loot to the first person on your priority list who is in the raid (or asks you to pick). A raid warning tells everyone who it is.
-- **Auto Set Raid Assistants:** promotes everyone in the guild ranks you pick, plus everyone on your list.
+- **Auto Set Raid Assistants:** promotes everyone in the guild ranks you pick, plus everyone on your list. **Set raid assistants now** does it on the spot, and says in chat who was set.
 - **Prompt to Set Main Tanks:** when you lead a raid with no main tank, a window lists the raid (tanks first). Click **Set** next to each main tank; the game only allows this by clicking. Open the window any time with **Choose main tanks** or `/faa tanks`.
 
 ## Raid notes
@@ -231,10 +233,10 @@ Counts the gold you make in a session. Open **Looter** in the sidebar of `/faa` 
 - **Trades** (turn on **Count trades** on the tab): while a session is counting, money and items you get in a trade add to the totals, and what you give away subtracts from them. Items count at the same prices as loot.
 - **Vendor total:** looted gold plus the vendor price of your items, and trades.
 - **Auctionator total** (with Auctionator installed): looted gold plus the Auctionator price of your items, and trades.
-- **Per hour:** the Auctionator total over the time counted, or the vendor total without Auctionator. Paused time doesn't count.
+- **Gold per hour:** two lines, one from the vendor total and one from the Auctionator total, over the time counted. Paused time doesn't count. Click a line to open or close its breakdown: looted gold, prices, trades and total.
 - The window lists every item looted, most valuable first. Hover one for its tooltip.
 - **Loot history** (on the tab): opens your past sessions in a window beside the options: when and where each began, its time and total. Click one for its totals and items, right-click it to delete it. Sessions are saved on **Reset** and when a new instance starts one. The last 25 are kept, for all characters; change that on the tab.
-- **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals (or hide them).
+- **Looter window:** move it, drag its bottom right corner to resize it, and use its **Menu** to change the opacity and text size, lock it, or move the items looted to the right or left of the totals. **Hide looted items** shrinks the window to the totals; click it again to bring the items back.
 - Items aren't counted while a vendor, mail, bank, guild bank or auction house window is open, since what you buy or take out isn't loot.
 - **Start and end with each instance** (needs the Instance Tracker on): entering an instance starts a fresh session and leaving ends it. Each run's details in the Instance Tracker show its looted gold, item prices, trades, totals and gold per hour.
 

@@ -10,6 +10,22 @@ local _, ns = ...
 -- and fixed lists (any may be left out).
 --------------------------------------------------------------------------------
 ns.CHANGELOG = {
+  { version = "2.7.2", date = "2026-12-31",
+    added = {
+      "Modern look for all of FAA's windows and the marks bar: flat and dark, with thin gray lines. Tick Modern look at the top of the options window, left of Version Check, then click Reload now. Off by default: the classic look stays unless you change it.",
+      "Looter: two gold per hour lines, one at vendor prices and one at auction prices. Click a line to open its breakdown: looted gold, item prices, trades and total. Both are closed at first.",
+      "Looter: a button on the window hides the looted items, which shrinks it to the totals, and shows them again at the size you had.",
+      "Auto Set: a Set raid assistants now button, which says in chat who was set.",
+    },
+    changed = {
+      "Looter: Pause, Reset and Menu share one row, the top right shows where the session began, and the session time counts in seconds.",
+    },
+    fixed = {
+      "Auto Set: raid assistants by guild rank are set wherever the raider is. FAA could only read the rank of players near you.",
+      "Options: notes under checkboxes no longer creep to the left, and the Looter tab's text is shorter.",
+      "Visual Maps: the thin lines across the maps, where two map pictures meet, are gone.",
+    },
+  },
   { version = "2.7.1", date = "2026-12-29",
     removed = {
       "Visual Maps: the voice that read your plans aloud on Play, with its Voice button and menu. Play now shows each phase for 3 seconds.",

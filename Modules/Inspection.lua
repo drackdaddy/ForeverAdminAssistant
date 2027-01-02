@@ -70,7 +70,7 @@ function ns.InspectionPage(key, label, w, h, open)
   if lastTab then
     tab:SetPoint("LEFT", lastTab, "RIGHT", 14, 0)
   else
-    tab:SetPoint("TOPLEFT", 16, -12)
+    tab:SetPoint("TOPLEFT", 16, ns.modern and -9 or -12)
   end
   lastTab = tab
   tab.line = tab:CreateTexture(nil, "ARTWORK")
