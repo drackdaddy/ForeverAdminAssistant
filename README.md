@@ -38,7 +38,7 @@ While you lead a raid, FAA can hand out roles for you. It only adds roles, never
 
 - **Auto Enable Master Loot:** switches loot to Master Looter when your party becomes a raid.
 - **Auto Set Master Looter:** gives master loot to the first person on your priority list who is in the raid (or asks you to pick). A raid warning tells everyone who it is.
-- **Auto Set Raid Assistants:** promotes everyone in the guild ranks you pick, plus everyone on your list.
+- **Auto Set Raid Assistants:** promotes everyone in the guild ranks you pick, plus everyone on your list. **Set raid assistants now** does it on the spot, and says in chat who was set.
 - **Prompt to Set Main Tanks:** when you lead a raid with no main tank, a window lists the raid (tanks first). Click **Set** next to each main tank; the game only allows this by clicking. Open the window any time with **Choose main tanks** or `/faa tanks`.
 
 ## Raid notes

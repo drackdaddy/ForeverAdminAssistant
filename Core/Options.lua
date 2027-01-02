@@ -702,6 +702,7 @@ function ns.BuildOptions()
   rankButton:SetScript("OnShow", DrawRanks)
   Note("Names, one per line:")
   NameList("asstList", 90)
+  Action("Set raid assistants now", ns.SetAssistants)
 
   Heading("Main tanks")
   Toggle("Prompt to Set Main Tanks", "tankOn", ns.ApplyAutoRoles)
